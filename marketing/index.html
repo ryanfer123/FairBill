@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FairBill — A clearer hospital bill</title>
+<meta name="description" content="FairBill helps patients in India read itemised hospital bills, check charges against their records, and prepare questions backed by evidence.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f2e5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fairbill-ui-sans.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="style.css?v=paper-1"><script defer src="app.js?v=paper-1"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="header"><div class="wrap nav">
+<a class="brand" href="#top" aria-label="FairBill home"><img src="assets/mark.svg" alt="" width="36" height="36"><span>FairBill</span></a>
+<nav aria-label="Main navigation"><a href="#how">How it works</a><a href="#privacy">Privacy</a></nav>
+<a class="button outline small" href="https://github.com/ryanfer123/FairBill#build-android">Android setup</a>
+</div></header>
+<main id="main" tabindex="-1">
+<section class="hero wrap" id="top" aria-labelledby="hero-title">
+<div class="hero-copy plate">
+<div class="hero-title-row">
+<h1 id="hero-title">Check your hospital bill</h1>
+<div class="hero-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4 2 2 4-4"/></svg></div>
+</div>
+<p>Read the charges, check them against your records, and take questions backed by evidence to the billing desk.</p>
+<div class="hero-actions"><a class="button primary" href="#sample">Walk through a bill <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 12h12m-5-5 5 5-5 5"/></svg></a></div>
+<p class="hero-platform">For itemised hospital bills in India. Available as an Android project.</p>
+</div>
+<figure class="hero-figure">
+<div class="hero-screen plate">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="assets/screen-summary-dark.webp">
+<img src="assets/screen-summary-light.webp" width="540" height="765" alt="FairBill’s Android home screen with options to scan a bill, upload a file, paste itemised text or enter charges manually." fetchpriority="high">
+</picture>
+</div>
+<figcaption>FairBill home screen on a Samsung phone.</figcaption>
+</figure>
+</section>
+<section class="sample" id="sample" aria-labelledby="sample-title"><div class="wrap sample-grid">
+<div class="sample-copy"><h2 id="sample-title">What changes when you add proof?</h2>
+<p>Two charges look alike on a bill. A second lab order can explain the repeat while a separate quantity question stays open.</p>
+<p class="sample-note"><span></span> Fictional example. No upload or sign-in.</p></div>
+<div class="audit plate"><div class="audit-head"><div><h3>Review the charges</h3></div><span class="revision" id="revision">Revision 1</span></div>
+<ol class="review-stages" aria-label="Illustrative evidence timeline">
+<li id="stageBill" aria-current="step"><span class="stage-mark" aria-hidden="true"></span><span><strong>Invoice reviewed</strong><small id="stageBillState">Current step</small></span></li>
+<li id="stageOrder"><span class="stage-mark" aria-hidden="true"></span><span><strong>Lab order added</strong><small id="stageOrderState">Not added yet</small></span></li>
+</ol><div class="audit-totals"><div><span>Original invoice</span><strong>₹13,300</strong></div><div><span>Conditional total</span><strong id="conditional">₹11,900</strong></div></div>
+<div class="finding" id="duplicateFinding"><span class="finding-icon" id="duplicateIcon" aria-hidden="true">?</span><div class="finding-content"><strong>Possible duplicate lab charge</strong><span id="duplicateSource">Invoice · page 1, lines 4–5</span></div><span class="status" id="duplicateStatus">₹900 question</span></div>
+<div class="finding"><span class="finding-icon" aria-hidden="true">?</span><div class="finding-content"><strong>Quantity differs from the order</strong><span>Invoice and lab order · quantity</span></div><span class="status">₹500 question</span></div>
+<p class="audit-note" id="auditNote">The conditional total shows what would change if billing accepts both questions.</p>
+<div class="audit-actions"><button id="addOrder" class="button primary" type="button" hidden>Add second lab order</button><button id="resetExample" class="button text-button" type="button" hidden>Reset example</button></div>
+<p id="announcement" class="sr" role="status" aria-live="polite"></p><noscript><p class="audit-note">With a second lab order, the duplicate question is withdrawn and the conditional total becomes ₹12,800.</p></noscript>
+</div></div></section>
+<section class="how wrap" id="how" aria-labelledby="how-title">
+<div><h2 id="how-title">From bill to billing desk</h2><p class="how-intro">Check the numbers and take the source along.</p></div>
+<div class="steps">
+<article><div class="step-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M8 10h8m-8 4h8"/></svg></div><div><h3>Scan and confirm</h3><p>Take a photo, upload a file, or paste itemised text. Check extracted charges against the original.</p></div></article>
+<article><div class="step-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM15 3v5h4m-10 6 2 2 4-4"/></svg></div><div><h3>Find the questions</h3><p>Check repeated charges, quantities, and insurer deductions. Open the source lines behind a finding.</p></div></article>
+<article><div class="step-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4zm4 5h8m-8 3h5"/></svg></div><div><h3>Prepare your response</h3><p>Review a billing letter or call script, or save a redacted evidence PDF. You decide whether to contact billing.</p></div></article>
+</div>
+<figure class="workflow-figure">
+<div class="product-gallery">
+<div class="gallery-label">Inside a bill review</div>
+<div class="gallery-card"><img class="app-shot" src="assets/screen-confirm.webp" width="560" height="1137" loading="lazy" alt="Earlier FairBill confirmation screen where extracted document charges can be checked and corrected."><span>Confirm the charges</span></div>
+<div class="gallery-card"><img class="app-shot" src="assets/screen-evidence.webp" width="560" height="1137" loading="lazy" alt="Earlier FairBill Evidence screen showing a confirmed hospital invoice, itemised charges and source lines."><span>Read the evidence</span></div>
+</div>
+<figcaption>Earlier Android build shown with fictional charges.</figcaption>
+</figure>
+</section>
+<section class="trust" id="privacy" aria-labelledby="trust-title"><div class="wrap trust-grid">
+<div><h2 id="trust-title">You choose what to share</h2><p class="how-intro">Review what’s in the packet before you save or share it. This site never asks for your bill.</p></div>
+<div class="faq">
+<details><summary>Does this website take uploads?</summary><p>No. This site explains FairBill with a fictional example. It never asks for a bill or personal information.</p></details>
+<details><summary>Does a flagged charge mean I was overcharged?</summary><p>No. A finding is a question for the billing team. The conditional total shows what could change if the questions are accepted, not confirmed savings.</p></details>
+<details><summary>How do I get the Android app?</summary><p>Follow the <a href="https://github.com/ryanfer123/FairBill#build-android">Android build instructions</a> in the project’s GitHub repository.</p></details>
+</div>
+</div></section>
+</main>
+<footer class="footer"><div class="wrap footer-grid"><a class="brand" href="#top" aria-label="FairBill home"><img src="assets/mark.svg" alt="" width="32" height="32"><span>FairBill</span></a><p>Built by Team Honey Potato for AgenticX.</p><nav aria-label="Project links"><a href="https://github.com/ryanfer123/FairBill">GitHub</a><a href="https://fairbill-api.onrender.com/privacy">App privacy</a></nav></div></footer>
+</body></html>
