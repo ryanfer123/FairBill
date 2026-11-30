@@ -7,6 +7,7 @@ import android.util.AtomicFile
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.security.MessageDigest
 import javax.net.ssl.HttpsURLConnection
@@ -19,6 +20,7 @@ internal object FairBillModelFiles {
   private const val checksum = "3d95ada2a122c9c0b42803317239b64b262ac9226a307ff895b3d87eec0c2acd"
   private const val adapterBytes = 525_600L
   private const val adapterChecksum = "04b49b951cf93162f8e74633c9f920a8882106484c89b4516234fc059142589c"
+  private const val attemptTimeout = 15L * 60 * 1000
   private const val freeSpaceReserve = 256L * 1024 * 1024
   private const val modelUrl =
     "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/" +
@@ -107,6 +109,8 @@ internal object FairBillModelFiles {
       throw error
     } catch (_: MeteredConnection) {
       progress = Progress("metered", partial.length())
+    } catch (_: SocketTimeoutException) {
+      progress = Progress("timeout", partial.length())
     } catch (_: IOException) {
       progress = Progress(if (directory.usableSpace < freeSpaceReserve) "storage_error" else "network_error", partial.length())
     } catch (_: Exception) {
@@ -117,7 +121,8 @@ internal object FairBillModelFiles {
   private suspend fun transfer(partial: File, connectivity: ConnectivityManager, allowMetered: Boolean) {
     val offset = partial.length()
     progress = Progress("downloading", offset)
-    val connection = open(offset)
+    val deadline = SystemClock.elapsedRealtime() + attemptTimeout
+    val connection = open(offset, deadline)
     try {
       val response = connection.responseCode
       val start = when (response) {
@@ -141,6 +146,7 @@ internal object FairBillModelFiles {
           var lastUpdate = 0L
           while (true) {
             currentCoroutineContext().ensureActive()
+            remaining(deadline)
             val count = input.read(buffer)
             if (count < 0) break
             if (received + count > bytes) throw IOException("Unexpected model size")
@@ -162,7 +168,7 @@ internal object FairBillModelFiles {
     }
   }
 
-  private fun open(offset: Long): HttpsURLConnection {
+  private fun open(offset: Long, deadline: Long): HttpsURLConnection {
     var url = URL(modelUrl)
     repeat(6) {
       val host = url.host.lowercase()
@@ -172,8 +178,8 @@ internal object FairBillModelFiles {
       }
       val connection = url.openConnection() as HttpsURLConnection
       connection.instanceFollowRedirects = false
-      connection.connectTimeout = 15_000
-      connection.readTimeout = 20_000
+      connection.connectTimeout = minOf(15_000L, remaining(deadline)).toInt()
+      connection.readTimeout = minOf(20_000L, remaining(deadline)).toInt()
       connection.setRequestProperty("Accept-Encoding", "identity")
       if (offset > 0) connection.setRequestProperty("Range", "bytes=$offset-")
       try {
@@ -187,6 +193,12 @@ internal object FairBillModelFiles {
       connection.disconnect()
     }
     throw IOException("Too many download redirects")
+  }
+
+  private fun remaining(deadline: Long): Long {
+    val remaining = deadline - SystemClock.elapsedRealtime()
+    if (remaining <= 0) throw SocketTimeoutException("The model download attempt timed out")
+    return remaining
   }
 
   private suspend fun sha256(file: File): String {

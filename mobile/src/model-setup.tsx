@@ -13,6 +13,7 @@ const copy = {
   downloading: ['Downloading FairBill’s model', 'You can close FairBill and continue the download when you reopen it.'],
   verifying: ['Verifying the model', 'FairBill checks the downloaded weights before loading its trained adapter.'],
   metered: ['Connect to Wi-Fi to download', 'Wi-Fi avoids using your mobile data allowance. You can also use your current connection.'],
+  timeout: ['The download took too long', 'Your progress is saved. Retry to continue from where you left off.'],
   network_error: ['The download was interrupted', 'Check your connection and retry. FairBill keeps the bytes it already downloaded.'],
   storage_error: ['Free up storage to continue', 'FairBill needs about 2.6 GB of free space to finish model setup.'],
   integrity_error: ['The model could not be verified', 'FairBill discarded the download. Try again to get a fresh copy.'],
@@ -28,6 +29,7 @@ export function ModelSetup({ onReady }: { onReady: () => void }) {
   const [progress, setProgress] = useState(initial);
   const alive = useRef(false);
   const current = useRef<symbol | undefined>(undefined);
+  const meteredApproved = useRef(false);
   const done = useRef(onReady);
   done.current = onReady;
 
@@ -39,6 +41,7 @@ export function ModelSetup({ onReady }: { onReady: () => void }) {
 
   async function prepare(allowMetered: boolean) {
     if (current.current) return;
+    meteredApproved.current = allowMetered;
     const request = Symbol();
     current.current = request;
     try {
@@ -118,7 +121,7 @@ export function ModelSetup({ onReady }: { onReady: () => void }) {
           <Button label="Check for Wi-Fi" icon="refresh-cw" onPress={() => void prepare(false)} />
           <Button label="Download using this connection" tone="light" onPress={() => void prepare(true)} />
         </View> : !busy && progress.state !== 'unsupported' &&
-          <Button label="Retry model setup" icon="refresh-cw" onPress={() => void prepare(false)} />}
+          <Button label="Retry model setup" icon="refresh-cw" onPress={() => void prepare(meteredApproved.current)} />}
       </Card>
     </ScrollView>
   </Screen>;

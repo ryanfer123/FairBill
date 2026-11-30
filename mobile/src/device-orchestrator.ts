@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import type { WorkflowTool } from './workflow-tools';
 
 export type ModelSetupState = {
-  state: 'checking' | 'downloading' | 'verifying' | 'ready' | 'metered' | 'network_error'
+  state: 'checking' | 'downloading' | 'verifying' | 'ready' | 'metered' | 'timeout' | 'network_error'
     | 'storage_error' | 'integrity_error' | 'setup_error' | 'unsupported';
   downloaded: number;
   total: number;
