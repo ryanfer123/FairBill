@@ -12,6 +12,7 @@ import { documentPreview, rememberDocumentPreview } from '../../src/document-pre
 import { importedDocument } from '../../src/import-result';
 import type { ScanStage } from '../../src/scan-preview';
 import { Illustration } from '../../src/illustrations';
+import { ReviewArt } from '../../src/review-art';
 import { CaseActions } from '../../src/case-actions';
 import { CaseAssistant, type AssistantAction, type SavedPlan } from '../../src/case-assistant';
 import { Assistance, AssistanceSources } from '../../src/assistance';
@@ -397,7 +398,7 @@ export default function CaseScreen() {
         {canAddEvidence && <Button label="Add evidence" icon="plus" onPress={addEvidence} disabled={!!busy} />}
       </>}
       {activeTab === 'Timeline' && <>
-        <View style={ui.between}><Text accessibilityRole="header" style={ui.title}>Timeline</Text><Illustration name="history" /></View>
+        <View style={ui.between}><Text accessibilityRole="header" style={[ui.title, ui.grow]}>Timeline</Text><ReviewArt name="calendar" /></View>
         <Timeline data={data} onRevision={(entry) => setOverlay({ type: 'revision', revision: entry })} />
       </>}
     </ScrollView>

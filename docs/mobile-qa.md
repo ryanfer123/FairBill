@@ -77,5 +77,6 @@ The Samsung was used for navigation only in the case library. The preview expans
 ## Android 0.2.1 layout verification
 
 - The Samsung SM-S942B received an in-place hosted APK update. Summary, Upload, Paste, Cases and Android Back passed in Light and Dark. At 125% system text, all intake actions were reachable above the dock. The check did not submit a bill or change saved cases.
-- The public ARM64 APK matches the handset build except for signing metadata. It uses the same release certificate as 0.2.0. APK SHA-256 `aee39c332909b511b8367dd1e55ea7f8195e1d581bd48ed8be6d489cf3fc0606`.
+- The public ARM64 APK matches the handset build except for signing metadata. It uses the same release certificate as 0.2.0. APK SHA-256 `1557d151706fc160e3a7f23a5adc7f6ca50f6603934f3358813bcdc94273c62d`.
 - Local checks passed 131 backend and 21 mobile tests, TypeScript and the isolated PostgreSQL verification. Browser checks covered the final Samsung captures in both themes, viewport widths of 320–1440 px, 200% text, keyboard navigation and the evidence walkthrough.
+- The final standalone APK rendered the casebook, calendar and evidence artwork via the Kotlin view in Settings → What’s new in both themes on the Samsung. This check covered the shared renderer without opening a patient case. The SVG fallback remains available on iOS and in Expo Go.

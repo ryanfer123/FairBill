@@ -9,6 +9,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { CaseListRow } from './case-list-row';
 import { caseLibrary, type CaseFilter } from './case-library';
 import { CaseTray } from './case-tray';
+import { ReviewArt } from './review-art';
 import { createCasePageRequests, mergeCasePage, syncArchivePage, type CaseCursor } from './case-page-state';
 import { accountUser, cloudBuild } from './cloud-auth';
 import { deleteCase, request, type CasePage } from './api';
@@ -202,7 +203,7 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
       {full && !archiveView && hasMatches && <Button label="Show recent cases" tone="ghost" disabled={busy}
         onPress={() => setFull(false)} />}
       {!busy && !error && !hasMatches && <View style={styles.empty}>
-        <CaseTray />
+        {archiveView ? <CaseTray /> : <ReviewArt name="casebook" />}
         <Text accessibilityRole="header" style={ui.heading}>{archiveView && filter === 'all' ? 'No archived cases here'
           : filter === 'complete' ? 'No reviewed cases here' : filter === 'open' ? 'No cases in review here' : 'No cases yet'}</Text>
         <Text style={ui.body}>{after ? 'Load more cases to check the next page.'

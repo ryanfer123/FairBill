@@ -4,6 +4,7 @@ import { AppIcon, type IconName } from './icons';
 import { font } from './typography';
 import { BillReviewSteps } from './first-run';
 import { AppearanceChoices } from './appearance';
+import { ReviewArt } from './review-art';
 import { GuestReview } from './guest-review';
 import Constants from 'expo-constants';
 import { useEffect, useRef, useState } from 'react';
@@ -103,7 +104,7 @@ const panelTitles = { main: 'Settings', management: 'Account management', appear
 
 const releaseChanges = [
   { title: 'An easier way to start a review', detail: 'Scan from the top of Summary, or choose Upload a file or Paste text from the new list.' },
-  { title: 'A clearer case library', detail: 'If a list has no cases, the page explains how to start a review or where to look next.' },
+  { title: 'New review illustrations', detail: 'Look for the casebook in empty lists, a calendar on Timeline, and stacked documents in Evidence.' },
   { title: 'True-black dark mode', detail: 'Black backgrounds and neutral cards. Choose Light, Dark, or System in Appearance.' },
   { title: 'A profile icon you pick', detail: 'Choose a character in Profile. Save it to see it in the app header.' },
   { title: 'Keep or discard edits', detail: 'FairBill’s own confirmations let you keep editing or leave without saving.' },
@@ -223,6 +224,11 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
         {releaseChanges.map(({ title, detail }, index) => <View key={title} style={ui.stack}>
           {index > 0 && <Divider />}
           <Text accessibilityRole="header" style={ui.label}>{title}</Text>
+          {title === 'New review illustrations' && <View style={settings.reviewArtwork}>
+            <ReviewArt name="casebook" />
+            <ReviewArt name="calendar" />
+            <ReviewArt name="evidence" />
+          </View>}
           <Text style={ui.body}>{detail}</Text>
         </View>)}
       </Card>}
@@ -258,5 +264,6 @@ const useSettings = themedStyles(({ color }) => StyleSheet.create({
   title: { color: color.ink, fontFamily: font.display, fontSize: 31, lineHeight: 38 },
   group: { backgroundColor: color.card, borderWidth: 1, borderColor: color.outline, borderRadius: 12, overflow: 'hidden' },
   row: { minHeight: 54, paddingHorizontal: 16, paddingVertical: 12, gap: 14, alignItems: 'center', flexDirection: 'row' },
+  reviewArtwork: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   pressed: { opacity: 0.62 },
 }));

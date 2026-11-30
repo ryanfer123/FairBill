@@ -5,9 +5,9 @@ import { Chip } from 'react-native-paper';
 import Animated from 'react-native-reanimated';
 import { evidenceReveal } from './motion';
 import { AppIcon } from './icons';
-import { Illustration } from './illustrations';
+import { ReviewArt } from './review-art';
 import { KINDS, money, type Case } from './api';
-import { Badge, Button, EmptyState } from './ui';
+import { Badge, Button, Card } from './ui';
 
 const previewLimit = 8;
 
@@ -17,7 +17,10 @@ export function EvidenceDocuments({ data, busy, onOpen }:
   const styles = useStyles();
   const [selected, setSelected] = useState<string>();
   const document = data.documents.find((item) => item.id === selected) ?? data.documents[0];
-  if (!document) return <EmptyState>No documents in this case yet.</EmptyState>;
+  if (!document) return <Card>
+    <ReviewArt name="evidence" />
+    <Text style={ui.body}>No documents in this case yet.</Text>
+  </Card>;
 
   const current = data.revision === data.investigated_revision;
   const citedRows = new Set(current ? data.findings.filter((finding) => finding.status === 'active')
@@ -41,8 +44,8 @@ export function EvidenceDocuments({ data, busy, onOpen }:
       </View>
     </View>
     <Animated.View key={document.id} entering={evidenceReveal} style={styles.paper}>
+      <ReviewArt name="evidence" />
       <View style={ui.between}>
-        <Illustration name="evidence" size={44} />
         <View style={ui.grow}>
           <Text accessibilityRole="header" style={ui.heading}>{title(document)}</Text>
           <Text style={ui.small}>{document.pages.length} {document.pages.length === 1 ? 'page' : 'pages'} · {document.rows.length} {document.rows.length === 1 ? 'line' : 'lines'}</Text>
