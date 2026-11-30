@@ -20,6 +20,8 @@ import { accountUser, cloudBuild, confirmSignInLink, readProfileIcon, requestSig
 import { Button, Card, Divider, IconButton, Input, LoadingState, Mark, Message, Screen, SectionHeader, Sheet } from './ui';
 
 const privacyUrl: string | undefined = Constants.expoConfig?.extra?.fairbillPrivacyUrl;
+const hostedOrigin: string | undefined = Constants.expoConfig?.extra?.fairbillHostedApi;
+const contactsUrl = privacyUrl && hostedOrigin ? `${hostedOrigin}/help-contacts` : undefined;
 const appVersion = Constants.expoConfig?.version;
 
 export function SignIn({ restoring }: { restoring: boolean }) {
@@ -309,6 +311,8 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
           <View style={settings.group}>
             <SettingRow label="What’s new" icon="layers" disabled={busy} onPress={() => show('whatsNew')} /><Divider />
             <SettingRow label="Help with a bill" icon="message-circle" disabled={busy} onPress={() => show('help')} /><Divider />
+            {contactsUrl && <><SettingRow label="Useful contacts" icon="phone" external disabled={busy}
+              onPress={() => void run(() => Linking.openURL(contactsUrl))} /><Divider /></>}
             <SettingRow label="Service status" icon="alert-circle" disabled={busy} onPress={() => show('status')} /><Divider />
             <SettingRow label="About FairBill" icon="file-text" disabled={busy} onPress={() => show('about')} />
             {hostedBuild && <><Divider /><SettingRow label="Tester access" icon="key" disabled={busy} onPress={() => show('invite')} /></>}

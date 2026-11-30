@@ -48,6 +48,11 @@ def privacy():
     return page("FairBill privacy notice", notice.format(contact=escape(contact)))
 
 
+@app.get("/help-contacts")
+def help_contacts():
+    return page("Useful contacts", (PAGE_ASSETS / "help_contacts.html").read_text())
+
+
 @app.get("/delete-account")
 def delete_account_page():
     origin = os.getenv("FAIRBILL_SUPABASE_URL", "")
