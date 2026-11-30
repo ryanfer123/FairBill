@@ -4,7 +4,7 @@ import { AppIcon } from './icons';
 import { cloudBuild } from './cloud-auth';
 import { pickDocument, type CaptureMethod, type PickedDocument } from './document-picker';
 import { useRef, useState } from 'react';
-import { Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Document, Kind, KINDS, money, newImportId, parseRupees, Row, RowType } from './api';
 import { ScanPreview, type ScanStage } from './scan-preview';
 import { CaptureOptions } from './capture-options';
@@ -72,7 +72,7 @@ export function Intake({ busy, startKind, onClose, onPaste, onFile, discarding, 
       <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
         <View style={ui.stack}>
           <Text style={ui.title}>Add a document</Text>
-          <Text style={ui.body}>{cloudBuild ? 'Choose the document type, then scan or import it for review.'
+          <Text style={ui.body}>{cloudBuild ? 'Select the type so FairBill can find the right lines.'
             : 'Choose the type first, then scan or import a synthetic document for review.'}</Text>
         </View>
         {error ? <Message text={error} /> : null}
@@ -95,7 +95,8 @@ export function Intake({ busy, startKind, onClose, onPaste, onFile, discarding, 
             multiline maxLength={20000} editable={!disabled} />
           <Button label="Review pasted text" icon="arrow-right" tone="ghost" disabled={disabled || !body.trim()} onPress={() => void paste()} />
         </Card>
-        {busy && <><LoadingState label={discarding ? 'Finishing discard…' : 'Reading document…'} /><Button label="Discard import" tone="ghost" disabled={discarding} onPress={onDiscard} /></>}
+        {busy && <><LoadingState label={discarding ? 'Discarding the import' : 'Finding document lines'} icon="file-text" />
+          <Button label="Discard import" tone="ghost" disabled={discarding} onPress={onDiscard} /></>}
       </ScrollView>
     </KeyboardAvoidingView>}
   </Sheet>;
@@ -138,6 +139,8 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
     onDiscard: () => Promise<void>; onReplace: () => Promise<void>; original?: PickedDocument; initialRowId?: string; readOnly?: boolean }) {
   const { ui, color } = useFairBillTheme();
   const styles = useStyles();
+  const { width, fontScale } = useWindowDimensions();
+  const stackAmount = width / fontScale < 300;
   const [rows, setRows] = useState(doc.rows);
   const [source, setSource] = useState(!doc.rows.length);
   const [addLines, setAddLines] = useState(false);
@@ -151,21 +154,32 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
   const [showOriginal, setShowOriginal] = useState(false);
   const [previewUnavailable, setPreviewUnavailable] = useState(false);
   const scroll = useRef<ScrollView>(null);
-  const ledgerTop = useRef(0);
+  const ledgerTop = useRef<number | null>(null);
   const sourceTop = useRef(0);
   const rowOffsets = useRef<Record<string, number>>({});
+  const sourceFocused = useRef(false);
   const mediaType = original?.type ?? doc.media_type;
   const photo = original?.type.startsWith('image/') && !previewUnavailable ? original : undefined;
   const hasSourceText = doc.pages.some(page => page.trim());
   const chargeCount = rows.filter(row => row.type === 'charge').length;
-  const title = doc.confirmed ? 'Document lines' : doc.kind === 'invoice' ? 'Check your charges' : 'Check the extracted lines';
+  const title = doc.kind === 'invoice' ? (doc.confirmed ? 'Confirmed charges' : 'Check your charges')
+    : doc.kind === 'settlement' ? (doc.confirmed ? 'Confirmed deductions' : 'Check the deductions')
+    : doc.confirmed ? 'Confirmed lines' : 'Check the extracted lines';
   const sourceLabel = mediaType === 'application/pdf' ? 'Imported PDF'
     : mediaType?.startsWith('image/') ? 'Scanned or imported image' : 'Pasted text';
 
   function returnToRow(rowId: string) {
     Keyboard.dismiss();
     const offset = rowOffsets.current[rowId];
-    if (offset !== undefined) scroll.current?.scrollTo({ y: Math.max(0, ledgerTop.current + offset - 12), animated: false });
+    if (offset !== undefined) scroll.current?.scrollTo({ y: Math.max(0, (ledgerTop.current ?? 0) + offset - 12), animated: false });
+  }
+
+  function focusLinkedLine() {
+    if (!initialRowId || sourceFocused.current || ledgerTop.current === null
+        || rowOffsets.current[initialRowId] === undefined) return;
+    sourceFocused.current = true;
+    const y = Math.max(0, ledgerTop.current + rowOffsets.current[initialRowId] - 12);
+    requestAnimationFrame(() => scroll.current?.scrollTo({ y, animated: false }));
   }
 
   function edit(row: Row) {
@@ -284,9 +298,8 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
     <Button label="Cancel row edit" tone="ghost" onPress={cancelEdit} />
   </View> : null;
 
-  const selectedRow = rows.find((row) => row.id === initialRowId);
   const itemCount = doc.kind === 'invoice' ? chargeCount : rows.length;
-  const itemName = doc.kind === 'invoice' ? 'charge' : 'line';
+  const itemName = doc.kind === 'invoice' ? 'charge' : doc.kind === 'settlement' ? 'deduction' : 'line';
 
   return <Sheet title={doc.id === 'second-order' ? 'Second lab order' : KINDS[doc.kind]} onClose={close}
     confirmation={leave ? {
@@ -304,21 +317,20 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
     } : undefined}>
     <KeyboardAvoidingView style={ui.grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView ref={scroll} contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
-        <NativePanel stage={changed || editing ? 'Unsaved edits' : doc.confirmed ? 'Confirmed' : readOnly ? 'Document preview' : 'Confirm the charges'}
+        <NativePanel stage={changed || editing ? 'Unsaved edits' : doc.confirmed ? undefined : readOnly ? 'Document preview' : 'Needs confirmation'}
           title={title}
-          detail={!doc.confirmed && !readOnly ? 'Compare the charges with your bill. Tap a line to see its source or use the pencil to make a correction.' : undefined}
+          detail={!doc.confirmed && !readOnly ? 'Compare each line with the document before confirming.' : undefined}
           metadata={`${sourceLabel} · ${itemCount} ${itemName}${itemCount === 1 ? '' : 's'}`} />
-        {(photo || hasSourceText) && <Button label={photo ? 'Go to original image' : 'Go to extracted text'}
+        {(photo || hasSourceText) && <Button label={photo ? 'Original image' : 'Extracted text'}
           icon={photo ? 'image' : 'file-text'} tone="light" onPress={() => {
             if (photo) setShowOriginal(true);
             else setSource(true);
             scroll.current?.scrollTo({ y: sourceTop.current, animated: false });
           }} />}
-        {selectedRow && <Animated.View entering={evidenceReveal} style={[ui.stack, styles.highlight]}>
-          <Text style={ui.label}>Linked source · Page {selectedRow.page}, line {selectedRow.line}</Text>
-          <CurrencyText selectable style={ui.body}>{doc.pages[selectedRow.page - 1]?.split(/\r?\n/)[selectedRow.line - 1] || 'No text found on this line.'}</CurrencyText>
-        </Animated.View>}
-        {rows.length > 0 ? <View style={styles.ledger} onLayout={(event) => { ledgerTop.current = event.nativeEvent.layout.y; }}>
+        {rows.length > 0 ? <View style={styles.ledger} onLayout={(event) => {
+          ledgerTop.current = event.nativeEvent.layout.y;
+          focusLinkedLine();
+        }}>
           {rows.map((row, index) => {
             const isTotal = row.type === 'invoice_total';
             const isOpen = openLine === row.id;
@@ -328,17 +340,23 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
               isTotal || row.type === 'charge' ? '' : ROW_LABEL[row.type], flagged ? 'Needs review' : '',
               row.received === false ? 'Service not received' : ''].filter(Boolean).join(' · ');
             return <View key={row.id} style={[index > 0 && styles.lineRule, isTotal && styles.totalStrip]}
-              onLayout={(event) => { rowOffsets.current[row.id] = event.nativeEvent.layout.y; }}>
+              onLayout={(event) => {
+                rowOffsets.current[row.id] = event.nativeEvent.layout.y;
+                if (row.id === initialRowId) focusLinkedLine();
+              }}>
               <View style={styles.rowActions}>
                 <Pressable accessibilityRole="button" accessibilityLabel={`Source for ${row.description}, page ${row.page}, line ${row.line}`}
                   accessibilityValue={{ text: [row.amount !== null ? money(row.amount) : '', detail].filter(Boolean).join(', ') }}
                   accessibilityHint="Opens the source text and available actions" accessibilityState={{ expanded: isOpen }}
                   onPress={() => setOpenLine(isOpen ? null : row.id)} style={({ pressed }) => [styles.ledgerLine, pressed && styles.pressed]}>
-                  <View style={styles.lineSummary}>
-                    <Text style={isTotal ? styles.totalLabel : styles.lineTitle}>{row.description}</Text>
-                    {!!detail && <CurrencyText style={ui.small}>{detail}</CurrencyText>}
+                  <View style={[styles.lineContent, stackAmount && styles.stackedLine]}>
+                    <View style={styles.lineSummary}>
+                      <Text style={isTotal ? styles.totalLabel : styles.lineTitle}>{row.description}</Text>
+                      {!!detail && <CurrencyText style={ui.small}>{detail}</CurrencyText>}
+                    </View>
+                    {row.amount !== null && <Text style={[styles.amount, !stackAmount && styles.inlineAmount,
+                      isTotal && styles.totalAmount]}>{money(row.amount)}</Text>}
                   </View>
-                  {row.amount !== null && <Text style={[styles.amount, isTotal && styles.totalAmount]}>{money(row.amount)}</Text>}
                   <AppIcon name={isOpen ? 'chevron-up' : 'chevron-down'} size={15} color={color.muted} />
                 </Pressable>
                 {!readOnly && !editing && !busy && <IconButton label={`Edit ${row.description}, line ${index + 1}`}
@@ -348,10 +366,11 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
                 <Text style={ui.small}>Check this extraction against the bill.</Text>
               </View>}
               {isOpen && <Animated.View entering={evidenceReveal} style={styles.lineDetails}>
-                <Text style={ui.kicker}>Page {row.page}, line {row.line}</Text>
+                <Text style={ui.label}>Source · Page {row.page}, line {row.line}</Text>
                 <CurrencyText selectable style={styles.quote}>{doc.pages[row.page - 1]?.split(/\r?\n/)[row.line - 1]?.trim()
                   || 'No text found on this line.'}</CurrencyText>
-                {!!row.reference && <Text style={ui.small}>{row.reference}</Text>}
+                {!!row.reference && <Text style={ui.small}>{row.type === 'deduction' || row.type === 'clause'
+                  ? `Policy clause ${row.reference}` : `Reference ${row.reference}`}</Text>}
                 {!readOnly && row.type === 'charge' && <Pressable accessibilityRole="checkbox" accessibilityLabel="I did not receive this service"
                   disabled={!!editing || busy} accessibilityState={{ checked: row.received === false, disabled: !!editing || busy }}
                   onPress={() => setRows((current) => current.map((item) => item.id === row.id
@@ -408,8 +427,9 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
           {!readOnly && !doc.confirmed && <Button label="Discard unconfirmed import" icon="trash-2" tone="destructive"
             disabled={busy || !!editing} onPress={() => void discard()} />}
       </ScrollView>
-      {!editing && !readOnly && <ActionBar>
-          <Button label={doc.kind === 'invoice' ? 'Confirm charges' : 'Confirm document lines'} icon="check"
+      {!editing && !readOnly && (!doc.confirmed || changed) && <ActionBar>
+          <Button label={doc.confirmed ? 'Save corrections' : doc.kind === 'invoice' ? 'Confirm charges'
+            : doc.kind === 'settlement' ? 'Confirm deductions' : 'Confirm document lines'} icon="check"
             disabled={!rows.length || !!editing} busy={busy} onPress={() => void confirm()} />
       </ActionBar>}
     </KeyboardAvoidingView>
@@ -422,12 +442,15 @@ const useStyles = themedStyles(({ color }) => StyleSheet.create({
   rowActions: { flexDirection: 'row', alignItems: 'center', paddingRight: 6 },
   lineWarning: { paddingHorizontal: 16, paddingBottom: 8 },
   originalImage: { width: '100%', height: 300, backgroundColor: color.surfaceContainer, borderRadius: 12 },
-  ledgerLine: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingVertical: 16, paddingHorizontal: 15, gap: 8, minHeight: 60 },
-  lineSummary: { flexGrow: 1, flexBasis: 125, gap: 3 },
+  ledgerLine: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingVertical: 13, paddingHorizontal: 13, gap: 8, minHeight: 60 },
+  lineContent: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  stackedLine: { flexDirection: 'column', alignItems: 'stretch' },
+  lineSummary: { flexShrink: 1, flexGrow: 1, minWidth: 0, gap: 3 },
   lineTitle: { fontFamily: font.semibold, fontSize: 17, lineHeight: 22, color: color.ink },
   amount: { fontFamily: font.uiSans, fontSize: 15, color: color.ink, fontVariant: ['tabular-nums'], flexShrink: 1 },
+  inlineAmount: { maxWidth: '56%', textAlign: 'right' },
   totalStrip: { backgroundColor: color.primaryContainer },
-  totalLabel: { fontFamily: font.display, fontSize: 23, color: color.onPrimaryContainer },
+  totalLabel: { fontFamily: font.semibold, fontSize: 17, color: color.onPrimaryContainer },
   totalAmount: { fontSize: 17, color: color.onPrimaryContainer },
   lineDetails: { gap: 8, paddingHorizontal: 16, paddingTop: 2, paddingBottom: 16 },
   quote: { borderLeftWidth: 2, borderLeftColor: color.primary, paddingLeft: 10, fontFamily: font.regular, color: color.ink, fontSize: 15, lineHeight: 21 },
@@ -436,7 +459,6 @@ const useStyles = themedStyles(({ color }) => StyleSheet.create({
   empty: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line, paddingVertical: 17, gap: 6 },
   original: { gap: 5 },
   raw: { fontFamily: font.mono, fontSize: 13, lineHeight: 20, color: color.ink },
-  highlight: { padding: 12, backgroundColor: color.tertiaryContainer, borderRadius: 8 },
   option: { minHeight: 48, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 12 },
   selected: { backgroundColor: color.secondaryContainer },
 }));

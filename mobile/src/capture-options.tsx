@@ -6,9 +6,9 @@ import { AppIcon, type IconName } from './icons';
 import { Button, Divider } from './ui';
 
 const alternatives = [
-  { method: 'file', label: 'Choose file from device', icon: 'upload' },
-  { method: 'photo', label: 'Choose existing photo', icon: 'image' },
-] as const satisfies readonly { method: CaptureMethod; label: string; icon: IconName }[];
+  { method: 'file', label: 'Choose file from device', detail: 'PDF, JPEG or PNG', icon: 'upload' },
+  { method: 'photo', label: 'Choose existing photo', detail: 'From your photos', icon: 'image' },
+] as const satisfies readonly { method: CaptureMethod; label: string; detail: string; icon: IconName }[];
 
 export function CaptureOptions({ pending, disabled, onChoose }:
   { pending?: CaptureMethod; disabled: boolean; onChoose: (method: CaptureMethod) => void }) {
@@ -16,17 +16,20 @@ export function CaptureOptions({ pending, disabled, onChoose }:
   const styles = useStyles();
   return <View style={styles.list}>
     <View style={styles.scan}>
-      <Button label="Scan bill photo" icon="camera" busy={pending === 'camera'} disabled={disabled}
+      <Button label="Scan document" icon="camera" busy={pending === 'camera'} disabled={disabled}
         onPress={() => onChoose('camera')} />
       <Text style={[ui.small, styles.hint]}>{Platform.OS === 'android' ? 'Hold the page steady for auto capture.' : 'Keep the full page in frame.'}</Text>
     </View>
-    {alternatives.map(({ method, label, icon }) => <View key={method}>
+    {alternatives.map(({ method, label, detail, icon }) => <View key={method}>
       <Divider />
       <TouchableRipple accessibilityRole="button" accessibilityLabel={label}
         accessibilityState={{ disabled, busy: pending === method }} disabled={disabled} onPress={() => onChoose(method)}>
         <View style={styles.row}>
           <AppIcon name={icon} size={22} color={color.primary} />
-          <Text style={[ui.label, ui.grow]}>{label}</Text>
+          <View style={ui.grow}>
+            <Text style={ui.label}>{label}</Text>
+            <Text style={ui.small}>{detail}</Text>
+          </View>
           {pending === method ? <ActivityIndicator size="small" color={color.primary} />
             : <AppIcon name="chevron-right" size={18} color={color.muted} />}
         </View>

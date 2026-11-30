@@ -6,16 +6,15 @@ import Svg, { Path } from 'react-native-svg';
 import type { PickedDocument } from './document-picker';
 import { ReviewArt } from './review-art';
 import { surfaceReveal } from './motion';
-import { ActionBar, Button, Message } from './ui';
-import { NativePanel } from './native-panel';
+import { ActionBar, Button, Card, LoadingState, Message } from './ui';
 
 export type ScanStage = 'preparing' | 'reading' | 'processing';
 
 const copy = {
-  preparing: { title: 'Preparing the file', detail: 'Getting the selected document ready to read.' },
-  reading: { title: 'Reading the image on this phone', detail: 'Looking for text in the captured page.' },
-  processing: { title: 'Extracting document lines', detail: 'You’ll compare the extracted lines with your bill next.' },
-  discarding: { title: 'Discarding the import', detail: 'Clearing this import from the case.' },
+  preparing: { title: 'Preparing the file', detail: undefined },
+  reading: { title: 'Reading the photo on this phone', detail: 'Looking for the itemised lines.' },
+  processing: { title: 'Finding document lines', detail: 'You’ll compare the extracted lines with your document next.' },
+  discarding: { title: 'Discarding the import', detail: undefined },
 };
 
 export type ImportRecovery = {
@@ -27,6 +26,7 @@ export type ImportRecovery = {
 };
 
 function recoveryTitle(message: string) {
+  if (/already in the case/i.test(message)) return 'Document already added';
   if (/could not reach|connection|offline/i.test(message)) return 'Connection interrupted';
   if (/no readable|unreadable|invalid (?:image|pdf)|could not decode/i.test(message)) return 'The file couldn’t be read';
   return 'The import couldn’t finish';
@@ -42,40 +42,52 @@ function ViewfinderCorners() {
 
 export function ScanPreview({ asset, stage, discarding, onDiscard, recovery }:
   { asset: PickedDocument; stage: ScanStage; discarding: boolean; onDiscard: () => void; recovery?: ImportRecovery }) {
-  const { ui } = useFairBillTheme();
+  const { color, ui } = useFairBillTheme();
   const styles = useStyles();
   const [failedPreview, setFailedPreview] = useState(false);
   const status = discarding ? 'discarding' : stage;
   const { title, detail } = copy[status];
   const showPhoto = asset.type.startsWith('image/') && !failedPreview;
+  const pdf = asset.type === 'application/pdf';
+  const duplicate = !!recovery && /already in the case/i.test(recovery.message);
   return <View style={ui.grow}>
     <ScrollView contentContainerStyle={[ui.content, styles.content]}>
-      <NativePanel stage="Read the document"
-        title={recovery ? recoveryTitle(recovery.message) : title}
-        detail={recovery ? undefined : detail}
-        metadata={asset.type === 'application/pdf' ? 'PDF' : 'Photo'}
-        busy={!recovery} />
-      <Animated.View entering={surfaceReveal} style={styles.frame}
-        accessibilityLabel={showPhoto ? 'Selected bill image' : 'Selected document'} accessible>
-        {showPhoto ? <Image source={{ uri: asset.uri }} resizeMode="contain" style={styles.photo}
-          onError={() => setFailedPreview(true)} /> : <ReviewArt name="scan-bill" />}
+      <Card tone="tonal">
+        {recovery
+          ? <Text accessibilityRole="header" style={ui.heading}>{recoveryTitle(recovery.message)}</Text>
+          : <LoadingState label={title} detail={detail} icon={status === 'discarding' ? 'trash-2' : 'file-text'} />}
+      </Card>
+      {showPhoto ? <Animated.View entering={surfaceReveal} style={styles.frame} accessibilityLabel="Selected bill image" accessible>
+        <Image source={{ uri: asset.uri }} resizeMode="contain" style={styles.photo} onError={() => setFailedPreview(true)} />
         <View pointerEvents="none" style={StyleSheet.absoluteFill}><ViewfinderCorners /></View>
-      </Animated.View>
-      <Text style={ui.small}>{showPhoto ? 'Selected photo' : 'Selected document'}</Text>
+      </Animated.View> : <View style={styles.file}>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <ReviewArt name="bill" size={44} />
+        </View>
+        <View style={ui.grow}>
+          <Text style={ui.label} numberOfLines={2} ellipsizeMode="middle">{asset.name}</Text>
+          <Text style={[ui.small, { color: color.muted }]}>{pdf ? 'PDF document' : 'Selected file'}</Text>
+        </View>
+      </View>}
       {recovery && <>
         <Message text={recovery.message} />
-        <Button label={recovery.replaceLabel} tone="light" onPress={recovery.onReplace} />
-        <Button label="Type it manually" tone="ghost" onPress={recovery.onPaste} />
+        {!duplicate && <>
+          <Button label={recovery.replaceLabel} tone="light" onPress={recovery.onReplace} />
+          <Button label="Type it manually" tone="ghost" onPress={recovery.onPaste} />
+        </>}
       </>}
     </ScrollView>
     <ActionBar>{recovery
-      ? <Button label="Retry this file" icon="refresh-cw" onPress={recovery.onRetry} />
+      ? <Button label={duplicate ? recovery.replaceLabel : 'Retry this file'} icon={duplicate ? 'upload' : 'refresh-cw'}
+        onPress={duplicate ? recovery.onReplace : recovery.onRetry} />
       : <Button label="Discard import" icon="x" tone="ghost" disabled={discarding} onPress={onDiscard} />}</ActionBar>
   </View>;
 }
 
 const useStyles = themedStyles(({ color }) => StyleSheet.create({
   content: { maxWidth: 500, paddingTop: 24 },
+  file: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14,
+    backgroundColor: color.card, borderWidth: 1, borderColor: color.line, borderRadius: 12 },
   frame: { aspectRatio: 1.24, maxHeight: 260, backgroundColor: color.scanFrame, borderRadius: 12,
     borderWidth: 1, borderColor: color.outline,
     overflow: 'hidden', justifyContent: 'center', alignItems: 'center' },

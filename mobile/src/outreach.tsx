@@ -113,8 +113,8 @@ export function Outreach({ action, draft, receipt, approved, busy, error, live =
             <View style={ui.row}>
               <Illustration name={call ? 'identity' : 'letter'} size={42} />
               <View style={ui.grow}>
-                <SectionHeader>{call ? 'Review the call plan' : 'Review the exact letter'}</SectionHeader>
-                <Text style={ui.small}>{!live && receipt ? 'Recorded in simulation' : approved ? 'Approved' : 'Draft'}</Text>
+                <SectionHeader>{call ? 'What to ask on the call' : 'Review the exact letter'}</SectionHeader>
+                <Text style={ui.small}>{!live && receipt ? 'Recorded in simulation' : approved ? 'Exact wording approved' : 'Draft for this case revision'}</Text>
               </View>
             </View>
           </Card>
@@ -129,7 +129,9 @@ export function Outreach({ action, draft, receipt, approved, busy, error, live =
             </>}
             {editing && <Text style={ui.small}>Saving new wording requires a new approval.</Text>}
           </Card>
-          {!approved && !editing && <Text style={ui.body}>Approval applies to this exact wording and case revision.</Text>}
+          {!approved && !editing && <Text style={ui.body}>{live
+            ? 'Read the draft before approving it. Approval alone doesn’t contact billing.'
+            : 'Approval applies to this exact wording and case revision.'}</Text>}
           {live && approved && !editing && <Card>
             <Input label={call ? 'Billing phone number' : 'Billing email address'} value={destination}
               onChangeText={setDestination} keyboardType={call ? 'phone-pad' : 'email-address'}

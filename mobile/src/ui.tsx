@@ -63,12 +63,20 @@ export function EmptyState({ children }: { children: ReactNode }) {
   return <Card><Text style={ui.body}>{children}</Text></Card>;
 }
 
-export function LoadingState({ label }: { label: string }) {
+export function LoadingState({ label, detail, icon }: { label: string; detail?: string; icon?: IconName }) {
   const { ui, color } = useFairBillTheme();
   const styles = useStyles();
   const reduceMotion = useReducedMotion();
   return <View accessibilityLiveRegion="polite" accessibilityState={{ busy: true }} style={ui.stack}>
-    <Text style={ui.label}>{label}</Text>
+    <View style={ui.row}>
+      {icon && <View style={styles.loadingIcon} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <AppIcon name={icon} size={20} color={color.primary} />
+      </View>}
+      <View style={[ui.grow, styles.loadingCopy]}>
+        <Text style={ui.label}>{label}</Text>
+        {detail && <Text style={ui.small}>{detail}</Text>}
+      </View>
+    </View>
     {reduceMotion ? <View style={styles.progressTrack} />
       : <ProgressBar indeterminate color={color.primary} importantForAccessibility="no" style={styles.progressTrack} />}
   </View>;
@@ -210,6 +218,9 @@ const useStyles = themedStyles(({ color }) => StyleSheet.create({
   badge: { maxWidth: '100%', alignSelf: 'flex-start', borderRadius: 99, paddingVertical: 5, paddingHorizontal: 9 },
   badgeText: { fontFamily: font.semibold, fontSize: 12 },
   progressTrack: { height: 4, borderRadius: 4, backgroundColor: color.secondaryContainer, overflow: 'hidden' },
+  loadingIcon: { alignItems: 'center', justifyContent: 'center', width: 40, height: 40,
+    borderRadius: radius.control, backgroundColor: color.secondaryContainer },
+  loadingCopy: { gap: 3 },
   dismiss: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   error: { padding: 12, backgroundColor: color.errorContainer, flexDirection: 'row', gap: 8,
     borderRadius: 12, alignItems: 'center' },

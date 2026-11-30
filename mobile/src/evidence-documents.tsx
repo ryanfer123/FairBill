@@ -27,7 +27,9 @@ export function EvidenceDocuments({ data, busy, onOpen }:
     .flatMap((finding) => finding.evidence.filter((item) => item.document_id === document.id).map((item) => item.row_id)) : []);
   const corrected = current && data.findings.some((finding) => finding.status === 'withdrawn'
     && finding.evidence.some((item) => item.document_id === document.id && item.relation === 'contradicts'));
-  const total = document.rows.filter((row) => row.type === 'invoice_total');
+  const totals = document.rows.filter((row) => row.type === 'invoice_total');
+  const total = document.confirmed && totals.length === 1 ? totals[0] : undefined;
+  const detailRows = document.rows.filter((row) => row.id !== total?.id);
   const title = (item: Case['documents'][number]) => item.id === 'second-order' ? 'Second lab order' : KINDS[item.kind];
 
   return <>
@@ -44,20 +46,28 @@ export function EvidenceDocuments({ data, busy, onOpen }:
       </View>
     </View>
     <Animated.View key={document.id} entering={evidenceReveal} style={styles.paper}>
-      <ReviewArt name="evidence" />
       <View style={ui.between}>
         <View style={ui.grow}>
           <Text accessibilityRole="header" style={ui.heading}>{title(document)}</Text>
           <Text style={ui.small}>{document.pages.length} {document.pages.length === 1 ? 'page' : 'pages'} · {document.rows.length} {document.rows.length === 1 ? 'line' : 'lines'}</Text>
         </View>
-        <Badge tone={document.confirmed ? 'green' : 'amber'}>{document.confirmed ? 'Confirmed' : 'Needs review'}</Badge>
+        <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+          <ReviewArt name="evidence" size={46} />
+        </View>
       </View>
+      <Badge tone={document.confirmed ? 'green' : 'amber'}>{document.confirmed ? 'Confirmed' : 'Needs review'}</Badge>
       {corrected && <Text style={styles.corrected}>Explains the repeat charge</Text>}
-      {document.confirmed && total.length === 1 && total[0]?.amount != null && <View style={styles.totalStrip}>
-        <Text style={ui.label}>Invoice total</Text>
-        <Text selectable style={[ui.money, styles.total]}>{money(total[0].amount)}</Text>
-      </View>}
-      {document.rows.slice(0, previewLimit).map((row) => {
+      {total && <Pressable style={({ pressed }) => [styles.totalStrip, pressed && styles.pressed]} disabled={busy}
+        accessibilityRole="button" accessibilityLabel="Open invoice total source"
+        accessibilityValue={{ text: money(total.amount) }} onPress={() => onOpen(document.id, total.id)}>
+        <View style={ui.grow}>
+          <Text style={ui.label}>Invoice total</Text>
+          <Text style={ui.small}>Page {total.page} · Line {total.line}</Text>
+        </View>
+        <Text style={[ui.money, styles.total]}>{money(total.amount)}</Text>
+        <AppIcon name="chevron-right" size={16} color={color.primary} />
+      </Pressable>}
+      {detailRows.slice(0, previewLimit).map((row) => {
         const cited = citedRows.has(row.id);
         return <Pressable accessibilityRole="button" accessibilityHint="Opens the document at this source line"
           key={row.id} disabled={busy} onPress={() => onOpen(document.id, row.id)}
@@ -70,7 +80,7 @@ export function EvidenceDocuments({ data, busy, onOpen }:
           <AppIcon name="chevron-right" size={16} color={color.primary} />
         </Pressable>;
       })}
-      {document.rows.length > previewLimit && <Text style={ui.small}>Showing {previewLimit} of {document.rows.length} lines.</Text>}
+      {detailRows.length > previewLimit && <Text style={ui.small}>Showing {previewLimit} of {detailRows.length} detail lines.</Text>}
       <Button label={document.confirmed ? 'Open full document' : 'Confirm document lines'} icon="file-text" tone="ghost"
         disabled={busy} onPress={() => onOpen(document.id)} />
     </Animated.View>
@@ -86,7 +96,7 @@ const useStyles = themedStyles(({ color, ui }) => StyleSheet.create({
   pressed: { opacity: 0.75 },
   amount: { flexShrink: 1, maxWidth: '46%', textAlign: 'right' },
   totalStrip: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: color.primaryContainer, padding: 12, borderRadius: 10, gap: 6, marginVertical: 4 },
+    backgroundColor: color.primaryContainer, padding: 12, borderRadius: 10, gap: 6, marginVertical: 4, minHeight: 48 },
   total: { fontSize: 19, color: color.onPrimaryContainer },
   corrected: { ...ui.small, color: color.primary },
 }));

@@ -105,3 +105,11 @@ The Samsung was used for navigation only in the case library. The preview expans
 - The guarded case swipe from 0.2.4 still revealed Delete during an intentional drag. Android Back cancelled the confirmation. No bills were opened, saved or modified in these checks.
 - The APK built with Kotlin and passed TypeScript, 131 backend and 21 mobile tests, and isolated database checks. The signed ARM64 APK SHA-256 is `1176efa85f0e5e198ce4ba2e7cf33ec54f5038256db9669fd43bc1d37e8adfac`.
 - The website’s What’s New section used matching appearance screenshots in both themes. Browser checks passed at widths from 320 to 1440 pixels and at 200% text, including keyboard navigation and the evidence walkthrough.
+
+## Android 1.0 review flow checkpoint
+
+- The same-signer hosted APK was installed in place on the Samsung SM-S942B and the handset checksum matched `3bebc9430a6f7d2e1e06078fed0b3d24c4d4a68f30c83af4d581185097299c27`. The backend, app permissions and existing sign-in were preserved.
+- Verified upload and paste entry, Android picker cancellation, invoice and settlement source lines, Back from linked evidence, and the ₹1,200 deduction displayed separately from the ₹1,23,830 invoice total. Evidence links land on the cited row in read-only mode, and full documents still provide editing.
+- The loading screenshot was captured during a real PDF request. The screen kept the selected file and discard action visible. The duplicate fixture was rejected, the recovery action appeared, and the fictional case kept its two confirmed documents.
+- Next steps opened the saved unsent letter, prepared an unapproved billing call script, and opened the redacted PDF preview. Open, Save and Share actions were present. This pass stopped at preview with no contact or sharing.
+- The release build, TypeScript, 141 backend tests, 21 mobile tests and isolated PostgreSQL checks passed. Physical paper capture, iOS and the new loading screen with Android Reduce Motion were outside this pass.

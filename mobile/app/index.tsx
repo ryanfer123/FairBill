@@ -391,16 +391,22 @@ export default function Home() {
           : <KeyboardAvoidingView style={ui.grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
             {error ? <Message text={error} onClose={() => setError('')} /> : null}
-            <Text style={ui.body}>Choose the page that lists each service and its charge. You’ll confirm the extracted amounts next.</Text>
-            <View style={styles.note}>
-              <AppIcon name="lock" size={16} color={color.primary} />
-              <Text style={[ui.small, ui.grow]}>{cloudBuild ? 'Bills are saved to your private account.' : 'Use fictional documents in this build.'}</Text>
-            </View>
+            <Card>
+              <View style={ui.between}>
+                <View style={ui.grow}>
+                  <Text accessibilityRole="header" style={ui.heading}>{capture === 'upload' ? 'Choose an itemised bill' : 'Paste the list of charges'}</Text>
+                  <Text style={ui.body}>Include the service names, quantities and amounts.</Text>
+                </View>
+                <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                  <ReviewArt name="bill" size={52} />
+                </View>
+              </View>
+            </Card>
             {capture === 'upload' ? <View style={styles.linkGroup}>
-              <CaseLink title="Choose file from device" label="Choose file from device" icon="upload" disabled={!!busy}
+              <CaseLink title="Choose file from device" label="Choose file from device" detail="PDF, JPEG or PNG" icon="upload" disabled={!!busy}
                 pending={busy === 'file'} onPress={() => void start('file')} />
               <Divider />
-              <CaseLink title="Choose existing photo" label="Choose existing photo" icon="image" disabled={!!busy}
+              <CaseLink title="Choose existing photo" label="Choose existing photo" detail="From your photos" icon="image" disabled={!!busy}
                 pending={busy === 'photo'} onPress={() => void start('photo')} />
             </View> : <Card>
               <Input label="Itemised bill text" accessibilityLabel="Itemised bill text" value={text} onChangeText={setText}
@@ -408,6 +414,10 @@ export default function Home() {
               <Button label="Read bill lines" icon="arrow-right" busy={busy === 'paste'} disabled={!!busy || !text.trim()} onPress={() => void start('paste')} />
               {busy === 'paste' && <Button label="Discard import" tone="ghost" disabled={discarding} onPress={discardImport} />}
             </Card>}
+            <View style={styles.note}>
+              <AppIcon name="lock" size={16} color={color.primary} />
+              <Text style={[ui.small, ui.grow]}>{cloudBuild ? 'Bills are saved to your private account.' : 'Use fictional documents in this build.'}</Text>
+            </View>
           </ScrollView>
         </KeyboardAvoidingView>}
       </Sheet>}

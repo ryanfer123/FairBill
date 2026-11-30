@@ -122,7 +122,7 @@ export default function CaseScreen() {
     <View style={ui.content}>
       <IconButton label="Back to FairBill" icon="arrow-left" onPress={() => router.back()} />
       {error ? <><Message text={error} /><Button label="Retry" icon="refresh-cw" onPress={() => void refresh()} /></>
-        : <LoadingState label="Loading case" />}
+        : <Card tone="tonal"><LoadingState label="Opening your case" icon="file-text" /></Card>}
     </View>
   </Screen>;
 
@@ -323,21 +323,29 @@ export default function CaseScreen() {
     <ScrollView key={activeTab === 'Review' ? `review-${revision}` : activeTab} contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
       {error && !overlay ? <Message text={error} onClose={() => setError('')} /> : null}
       {activeTab === 'Review' && <>
-        {ready ? <ReviewHeadline data={data} animate={revealedRevision === revision} /> : <>
-          <Text accessibilityRole="header" style={ui.title}>Case review</Text>
-          <View style={ui.card}>
-            <Text style={ui.small}>{pending ? 'Step 2 of 3 · Confirm charges' : hasInvoice ? 'Step 3 of 3 · Check the bill' : 'Step 1 of 3 · Add a bill'}</Text>
-            <Text style={ui.label}>{pending ? `Confirm ${KINDS[pending.kind].toLowerCase()}` : hasInvoice ? 'Charges confirmed' : 'Add your hospital invoice'}</Text>
-            <Text style={ui.body}>{pending ? 'Compare each charge with the original and correct any misreads.' : hasInvoice
-              ? 'Your confirmed charges are ready to check for billing questions.'
+        {busy === 'investigate' ? <Card tone="tonal">
+          <LoadingState label="Checking the confirmed evidence" detail="This check uses the lines you reviewed." icon="search" />
+        </Card> : ready ? <ReviewHeadline data={data} animate={revealedRevision === revision} /> :
+          <Card tone="tonal">
+            <View style={ui.between}>
+              <View style={ui.grow}>
+                <Text style={ui.small}>{pending ? 'Needs confirmation' : hasInvoice ? 'Ready to check' : 'Start a review'}</Text>
+                <Text accessibilityRole="header" style={ui.heading}>{pending ? `Confirm ${KINDS[pending.kind].toLowerCase()}`
+                  : hasInvoice ? 'Charges confirmed' : 'Add your hospital invoice'}</Text>
+              </View>
+              <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                <ReviewArt name={hasInvoice && !pending ? 'reviewed-bill' : 'bill'} size={48} />
+              </View>
+            </View>
+            <Text style={ui.body}>{pending ? 'Compare the extracted lines with the original and correct any misreads.' : hasInvoice
+              ? data.history.length ? 'Run the check again to include the new evidence.' : 'Check the confirmed charges for billing questions.'
               : 'Scan a printed invoice, import a file, or paste the text to start.'}</Text>
             {pending ? <Button label={pending.kind === 'invoice' ? 'Check extracted charges' : 'Check this document'} icon="arrow-right" disabled={!!busy}
                 onPress={() => setOverlay({ type: 'review', id: pending.id })} />
               : hasInvoice ? <Button label={data.history.length ? 'Check again with new evidence' : 'Check for billing issues'} icon="search"
-                busy={busy === 'investigate'} disabled={!!busy} onPress={() => void run()} />
+                disabled={!!busy} onPress={() => void run()} />
                 : canAddEvidence && <Button label="Add invoice" icon="plus" onPress={addEvidence} />}
-          </View>
-        </>}
+          </Card>}
         {ready && <ReviewChange data={data} onEvidence={openEvidence}
           onRevision={item => setOverlay({ type: 'revision', revision: item })} />}
         <ScenarioCard data={data} stale={!ready} onEvidence={openEvidence} />
@@ -413,7 +421,8 @@ export default function CaseScreen() {
       discarding={discarding} onDiscard={() => { cancelRequested.current = true; uploadControl.current?.abort(); setDiscarding(true); }}
       onPaste={importEvidence} onFile={importEvidence} />}
     {reviewing && overlay?.type === 'review' && <Review key={reviewing.id} doc={reviewing}
-      initialRowId={overlay.rowId} original={documentPreview(data.id, reviewing.id)} readOnly={hostedBuild || !!overlay.returnTo || (cloudBuild && data.sample)} busy={!!busy}
+      initialRowId={overlay.rowId} original={documentPreview(data.id, reviewing.id)}
+      readOnly={hostedBuild || !!overlay.rowId || !!overlay.returnTo || (cloudBuild && data.sample)} busy={!!busy}
       onClose={() => { if (overlay.returnTo) setOverlay(overlay.returnTo); else close(); }} onConfirm={confirm}
       onDiscard={async () => {
         await update('discard', `/documents/${reviewing.id}/discard`, { revision });
@@ -462,13 +471,13 @@ export default function CaseScreen() {
         try { await update('edit-letter', '/drafts/letter', { revision, text }, 'PATCH'); }
         catch (cause) { report(cause); throw cause; }
       } : undefined} />}
-    {overlay?.type === 'packet' && <Sheet title="Redacted packet" onClose={close}>
+    {overlay?.type === 'packet' && <Sheet title="Redacted PDF preview" onClose={close}>
       <ScrollView contentContainerStyle={ui.content}>
         <Animated.View entering={evidenceReveal}>
           <Card tone="tonal">
             <View style={ui.row}>
               <Illustration name="packet" size={48} />
-              <View style={ui.grow}><SectionHeader>What’s in the PDF</SectionHeader></View>
+              <View style={ui.grow}><SectionHeader>Check before sharing</SectionHeader></View>
             </View>
             <Text style={ui.body}>{live
               ? 'Findings, amounts, source locations and revision history. Uploaded text and approved letters are omitted.'

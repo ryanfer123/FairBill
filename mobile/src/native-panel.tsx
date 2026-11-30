@@ -16,7 +16,7 @@ const AndroidPanel = useAndroidViews
 export function NativePanel(copy: PanelCopy) {
   const { color, dark, ui } = useFairBillTheme();
 
-  if (AndroidPanel) return <AndroidPanel style={{ minHeight: 104 }} content={{
+  if (AndroidPanel) return <AndroidPanel style={{ minHeight: copy.stage || copy.detail || copy.busy ? 104 : 76 }} content={{
     ...copy, dark, ink: color.ink, muted: color.muted, accent: color.primary, surface: color.card, outline: color.outline,
   }} />;
 

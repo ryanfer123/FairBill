@@ -104,17 +104,20 @@ export function ReviewHeadline({ data, animate }: { data: Case; animate: boolean
   const { ui } = useFairBillTheme();
   const styles = useStyles();
   const active = data.findings.filter((finding) => finding.check !== 'settlement' && finding.status === 'active');
-  const title = active.length ? `${active.length} open billing ${active.length === 1 ? 'question' : 'questions'}` : 'No open billing questions';
+  const insurance = data.findings.filter((finding) => finding.check === 'settlement' && finding.status === 'active').length;
+  const title = active.length ? `${active.length} open billing ${active.length === 1 ? 'question' : 'questions'}`
+    : insurance ? `${insurance} insurance ${insurance === 1 ? 'deduction' : 'deductions'} to review` : 'No open billing questions';
+  const detail = active.length ? 'Open a question to see the charges and records behind it.'
+    : insurance ? 'No open questions about the hospital charges.' : 'FairBill checked the confirmed charges.';
   return <Animated.View entering={animate ? surfaceReveal : undefined} style={styles.reviewHeadline}>
     <View style={ui.between}>
       <View style={[ui.grow, styles.headlineCopy]}>
         <Text style={ui.label}>Review complete</Text>
         <Text accessibilityRole="header" style={ui.heading}>{title}</Text>
-        <Text style={ui.body}>{active.length > 0 ? 'Open a question to see the charges and records behind it.'
-          : 'FairBill checked the confirmed charges.'}</Text>
+        <Text style={ui.body}>{detail}</Text>
       </View>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Illustration name="balance" size={52} />
+        <Illustration name={!active.length && insurance ? 'evidence' : 'balance'} size={52} />
       </View>
     </View>
   </Animated.View>;
@@ -262,7 +265,7 @@ export function Evidence({ entry, canOpenSource, onSource, onClose }:
         <Badge tone={source.relation === 'contradicts' ? 'amber' : source.relation === 'supports' ? 'green' : 'neutral'}>
           {RELATION[source.relation]}
         </Badge>
-        <Text style={ui.label}>{KINDS[source.document_kind]} · {source.row_id}</Text>
+        <Text style={ui.label}>{KINDS[source.document_kind]}</Text>
         <Text style={ui.small}>Page {source.page} · Line {source.line}
           {source.basis === 'patient_confirmed' ? ' · Patient-edited row' : ''}</Text>
         <Disclosure label={opened === index ? 'Hide source line' : 'View source line'} open={opened === index}
@@ -270,8 +273,8 @@ export function Evidence({ entry, canOpenSource, onSource, onClose }:
           <Animated.View entering={evidenceReveal}>
             <CurrencyText selectable style={styles.excerpt}>{source.quote || 'No source excerpt is available for this row.'}</CurrencyText>
           </Animated.View>
-          <Text selectable style={styles.hash}>Source fingerprint {source.sha256.slice(0, 12)}</Text>
           {canOpenSource(source) && <Button label="Open document at this line" icon="file-text" tone="ghost" onPress={() => onSource(source)} />}
+          <Text selectable style={styles.hash}>Source fingerprint {source.sha256.slice(0, 12)}</Text>
         </Disclosure>
       </Card>)}
       {!entry.evidence.length && <EmptyState>No source excerpts are available for this finding.</EmptyState>}

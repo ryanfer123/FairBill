@@ -1,24 +1,25 @@
 import { useFairBillTheme, themedStyles } from './theme';
 import { Illustration } from './illustrations';
-import { font } from './typography';
 import { AppIcon, type IconName } from './icons';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Action, Case } from './api';
-import { Badge, Button, Divider } from './ui';
+import { Badge, Card } from './ui';
 
 type Icon = IconName;
 
-function ActionRow({ title, label, detail, icon, busy, disabled, onPress }:
-  { title: string; label: string; detail: string; icon: Icon; busy: boolean; disabled: boolean; onPress: () => void }) {
+function ActionRow({ title, label, detail, status, icon, busy, disabled, onPress }:
+  { title: string; label: string; detail: string; status?: string; icon: Icon; busy: boolean; disabled: boolean; onPress: () => void }) {
   const { color, ui } = useFairBillTheme();
   const styles = useStyles();
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={detail}
+    accessibilityValue={status ? { text: status } : undefined}
     accessibilityState={{ busy, disabled }} disabled={disabled} onPress={onPress}
     style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
     <View style={styles.icon}><AppIcon name={icon} size={20} color={color.primary} /></View>
     <View style={ui.grow}>
       <Text style={ui.label}>{title}</Text>
       <Text style={ui.small}>{detail}</Text>
+      {status && <View style={styles.status}><Badge tone="neutral">{status}</Badge></View>}
     </View>
     {busy ? <ActivityIndicator color={color.primary} /> : <AppIcon name="chevron-right" size={20} color={color.primary} />}
   </Pressable>;
@@ -33,61 +34,44 @@ function outreachStatus(data: Case, action: Action) {
 
 export function CaseActions({ data, busy, live, prepare, preview }:
   { data: Case; busy: string; live: boolean; prepare: (action: Action) => void; preview: () => void }) {
-  const { ui, color } = useFairBillTheme();
-  const styles = useStyles();
+  const { ui } = useFairBillTheme();
   const letter = outreachStatus(data, 'letter');
   const call = outreachStatus(data, 'call');
   const letterSent = letter.receipt?.state === 'completed';
-  const letterState = letterSent ? 'Sent' : letter.approved ? 'Approved' : letter.draft ? 'Draft' : 'Ready to draft';
+  const letterState = letterSent ? 'Simulated send complete' : letter.approved ? 'Wording approved' : letter.draft ? 'Draft saved' : undefined;
   const callState = call.receipt?.outcome === 'identity_failed' ? 'Ended before identity verification'
     : call.receipt?.state === 'completed' ? 'Call complete'
     : call.receipt?.state === 'awaiting_identity' ? 'Identity verification required'
     : call.receipt ? 'Call in progress'
-    : call.approved ? 'Approved' : call.draft ? 'Draft' : 'Ready to prepare';
-  const letterSteps = [
-    { label: 'Drafted', done: !!letter.draft },
-    { label: 'Exact wording approved', done: letter.approved },
-    ...(live ? [] : [{ label: 'Sent', done: letterSent }]),
-  ];
+    : call.approved ? 'Wording approved' : call.draft ? 'Draft saved' : undefined;
   return <>
-    <View style={ui.between}>
-      <View style={[ui.grow, ui.stack]}>
-        <Text accessibilityRole="header" style={ui.title}>Act on your findings</Text>
-        {!live && <Badge tone="amber">Simulated outreach</Badge>}
+    <Card tone="tonal">
+      <View style={ui.between}>
+        <View style={ui.grow}>
+          <Text accessibilityRole="header" style={ui.heading}>Next steps</Text>
+          <Text style={ui.body}>{live ? 'Choose how to follow up. Nothing is sent from here.' : 'Practise following up on this case.'}</Text>
+        </View>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Illustration name="letter" size={50} />
+        </View>
       </View>
-      <Illustration name="letter" size={58} />
-    </View>
-    <View style={styles.actionList}>
-      <ActionRow title="1. Clarification letter" label="Draft clarification letter" icon="mail"
-        detail={letterState} disabled={!!busy} busy={busy === 'draft-letter'} onPress={() => prepare('letter')} />
-      <View style={styles.steps}>
-        {letterSteps.map((step) => <View style={ui.row} key={step.label}>
-          <AppIcon name={step.done ? 'check-circle' : 'square'} size={16} color={step.done ? color.primary : color.muted} />
-          <Text style={ui.small}>{step.label} · {step.done ? 'Complete' : 'Pending'}</Text>
-        </View>)}
-      </View>
-      {letter.draft && <View style={styles.preview}>
-        <Text style={ui.kicker}>Letter excerpt</Text>
-        <Text numberOfLines={3} style={styles.paperCopy}>{letter.draft.text}</Text>
-        <Button label="Review exact letter" icon="file-text" tone="ghost" disabled={!!busy} onPress={() => prepare('letter')} />
-      </View>}
-      <Divider />
-      <ActionRow title={live ? '2. Billing call script' : '2. Three-way call'} label={live ? 'Review billing call script' : 'Review three-way call plan'} icon="phone-call"
-        detail={callState} disabled={!!busy} busy={busy === 'draft-call'} onPress={() => prepare('call')} />
-      <Divider />
-      <ActionRow title="3. Redacted evidence packet" label="Preview evidence packet" icon="share-2"
-        detail="Preview the redactions before sharing." disabled={!!busy} busy={busy === 'preview'} onPress={preview} />
-    </View>
+      {!live && <Badge tone="amber">Simulated outreach</Badge>}
+    </Card>
+    <ActionRow title="Clarification letter" label={letter.draft ? 'Review exact letter' : 'Draft clarification letter'} icon="mail"
+      detail="Put your questions to billing in writing." status={letterState}
+      disabled={!!busy} busy={busy === 'draft-letter'} onPress={() => prepare('letter')} />
+    <ActionRow title={live ? 'Billing call script' : 'Three-way call'} label={live ? 'Review billing call script' : 'Review three-way call plan'} icon="phone-call"
+      detail={live ? 'Prepare what to ask before you dial.' : 'Rehearse the call and identity check.'} status={callState}
+      disabled={!!busy} busy={busy === 'draft-call'} onPress={() => prepare('call')} />
+    <ActionRow title="Redacted evidence packet" label="Preview evidence packet" icon="file-text"
+      detail="Preview a copy of the case with private details removed." disabled={!!busy} busy={busy === 'preview'} onPress={preview} />
   </>;
 }
 
 const useStyles = themedStyles(({ color }) => StyleSheet.create({
-  preview: { backgroundColor: color.card, borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.line, borderRadius: 12, padding: 14, marginBottom: 12, gap: 8 },
-  paperCopy: { color: color.ink, fontFamily: font.editorial, fontSize: 19, lineHeight: 24 },
-  actionList: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
-  steps: { paddingLeft: 52, paddingBottom: 14, gap: 5 },
-  row: { minHeight: 64, flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 6 },
+  row: { minHeight: 72, flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12,
+    backgroundColor: color.card, borderWidth: 1, borderColor: color.line, borderRadius: 12 },
+  status: { marginTop: 6 },
   icon: { backgroundColor: color.secondaryContainer, borderRadius: 12, padding: 10 },
   pressed: { opacity: 0.7 },
 }));
