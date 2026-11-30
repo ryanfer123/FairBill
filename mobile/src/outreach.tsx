@@ -2,13 +2,51 @@ import { useFairBillTheme, themedStyles } from './theme';
 import { Illustration } from './illustrations';
 import { font } from './typography';
 import { AppIcon } from './icons';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { requireOptionalNativeModule } from 'expo';
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Action, Draft, Receipt } from './api';
+import { accountUser } from './cloud-auth';
+import { CityChoices } from './city-choices';
+import { HospitalChoices } from './hospital-choices';
+import { cityInfo, readCity, type City } from './india-cities';
+import { hospitalDirectory } from './india-coverage';
+import { hospitalOutreach } from './hospital-outreach';
+import { billingSubject, callPaths, emailUrl, matchesApprovedDraft, prepareHandoff, type Handoff } from './outreach-plan';
 import { ActionBar, Badge, Button, Card, CurrencyText, Divider, EmptyState, Input, Message, SectionHeader, Sheet } from './ui';
 
 export type SimulationStep = 'start' | 'identity' | 'identity_failed' | 'finish';
 const speakerNames = { system: 'Call status', patient: 'Patient', advocate: 'Advocate', billing: 'Billing desk' };
+const dialer = Platform.OS === 'android' ? requireOptionalNativeModule<{
+  openDialer(number: string): Promise<void>;
+}>('FairBillPanel') : null;
+
+function CallGuide({ preview, followUp, letter }: { preview?: () => void; followUp?: () => void; letter?: () => void }) {
+  const { ui } = useFairBillTheme();
+  const [open, setOpen] = useState(false);
+  const [outcome, setOutcome] = useState<keyof typeof callPaths>();
+  const next = outcome ? callPaths[outcome] : undefined;
+  return <Card>
+    <SectionHeader>Call guide</SectionHeader>
+    <Text style={ui.body}>Use your case script, then tell FairBill what happened for a next step.</Text>
+    <Button label={open ? 'Hide call guide' : 'Guide me through the call'} icon={open ? 'chevron-up' : 'chevron-down'}
+      tone="light" onPress={() => setOpen(value => !value)} />
+    {open && <>
+      <Text style={ui.label}>What happened?</Text>
+      {Object.entries(callPaths).map(([key, route]) => <Button key={key} label={route.label}
+        icon={outcome === key ? 'check' : undefined} tone={outcome === key ? 'light' : 'ghost'}
+        onPress={() => setOutcome(key as keyof typeof callPaths)} />)}
+      {next && <View style={ui.stack} accessibilityLiveRegion="polite">
+        <Divider />
+        <Text style={ui.label}>{next.title}</Text>
+        <Text style={ui.body}>{next.detail}</Text>
+        {outcome === 'documents' && preview && <Button label="Preview redacted evidence" icon="file-text" tone="light" onPress={preview} />}
+        {outcome === 'reference' && followUp && <Button label="Plan a billing follow-up" icon="arrow-right" tone="light" onPress={followUp} />}
+        {outcome === 'unavailable' && letter && <Button label="Prepare a clarification email" icon="mail" tone="light" onPress={letter} />}
+      </View>}
+    </>}
+  </Card>;
+}
 
 function Turn({ speaker, patient, children }: { speaker: string; patient?: boolean; children: ReactNode }) {
   const { ui, color } = useFairBillTheme();
@@ -52,10 +90,11 @@ function Transcript({ draft, receipt }: { draft: Draft; receipt: Receipt }) {
   </View>;
 }
 
-export function Outreach({ action, draft, receipt, approved, busy, error, live = false, onDismissError, onClose, onApprove, onAuthorize, onWithdrawApproval, onSimulate, onEdit }:
+export function Outreach({ action, draft, receipt, approved, busy, error, live = false, onDismissError, onClose, onApprove, onAuthorize, onWithdrawApproval, onSimulate, onEdit, onPreview, onFollowUp, onLetter }:
   { action: Action; draft?: Draft; receipt?: Receipt; approved: boolean; busy: string; error: string; live?: boolean;
     onDismissError: () => void; onClose: () => void; onApprove: () => void;
-    onAuthorize?: () => Promise<void>; onWithdrawApproval?: () => void;
+    onAuthorize?: (draft: Draft) => Promise<void>; onWithdrawApproval?: () => void;
+    onPreview?: () => void; onFollowUp?: () => void; onLetter?: () => void;
     onSimulate: (step: SimulationStep) => void; onEdit?: (text: string) => Promise<void> }) {
   const { ui } = useFairBillTheme();
   const styles = useStyles();
@@ -63,7 +102,17 @@ export function Outreach({ action, draft, receipt, approved, busy, error, live =
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
   const [destination, setDestination] = useState('');
+  const [city, setCity] = useState<City | undefined>(() => readCity(accountUser()?.user_metadata?.home_city));
+  const [choosingCity, setChoosingCity] = useState(!city);
+  const [hospital, setHospital] = useState('');
+  const [confirmation, setConfirmation] = useState<Handoff>();
+  const [opening, setOpening] = useState(false);
   const [handoffError, setHandoffError] = useState('');
+  const openingApp = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const campus = city ? hospitalDirectory[city].find(item => item.id === hospital) : undefined;
+  const contact = campus ? hospitalOutreach[campus.id]?.[call ? 'phone' : 'email'] : undefined;
   const activeCall = call && !!receipt;
   const pending = receipt?.state === 'awaiting_identity';
   const complete = receipt?.state === 'completed';
@@ -79,35 +128,70 @@ export function Outreach({ action, draft, receipt, approved, busy, error, live =
     }
   }
 
-  async function openPhoneApp() {
-    if (!approved || !draft || !live || busy) return;
+  function reviewHandoff() {
+    if (!approved || !draft || !live || busy || openingApp.current) return;
     setHandoffError('');
-    const target = call ? destination.replace(/[\s()-]/g, '') : destination.trim();
-    if (call ? !/^\+?\d{6,15}$/.test(target) : !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(target)) {
-      setHandoffError(call ? 'Enter the billing desk’s phone number.' : 'Enter the billing desk’s email address.');
+    try { setConfirmation(prepareHandoff(draft, destination)); }
+    catch (cause) { setHandoffError((cause as Error).message); }
+  }
+
+  async function openPhoneApp() {
+    if (!confirmation || !live || busy || openingApp.current) return;
+    if (!onAuthorize || !matchesApprovedDraft(approved, draft, confirmation.draft)) {
+      setConfirmation(undefined);
+      setHandoffError('The approved draft changed. Review the current wording before continuing.');
       return;
     }
-    try { await onAuthorize?.(); }
-    catch (cause) {
-      setHandoffError((cause as Error).message);
-      return;
-    }
+    openingApp.current = true;
+    setOpening(true);
+    setHandoffError('');
     try {
-      const url = call ? `tel:${target}`
-        : `mailto:${encodeURIComponent(target.split('@')[0]!)}@${target.split('@')[1]}?subject=Hospital%20bill%20clarification&body=${encodeURIComponent(draft.text)}`;
-      await Linking.openURL(url);
-    } catch {
-      setHandoffError(call ? 'Your phone could not open the dialer.' : 'Your phone could not open an email app.');
+      await onAuthorize(confirmation.draft);
+      if (!mounted.current) return;
+      try {
+        if (!call) await Linking.openURL(emailUrl(confirmation));
+        else if (Platform.OS === 'android') {
+          if (!dialer?.openDialer) throw new Error('Dialer unavailable');
+          await dialer.openDialer(confirmation.target);
+        } else await Linking.openURL(`tel:${confirmation.target}`);
+        setConfirmation(undefined);
+      } catch {
+        setHandoffError(call ? 'Your phone could not open the dialer.' : 'Your phone could not open an email app.');
+      }
+    } catch (cause) {
+      if (mounted.current) setHandoffError((cause as Error).message);
+    } finally {
+      openingApp.current = false;
+      if (mounted.current) setOpening(false);
     }
   }
 
-  return <Sheet title={call ? live ? 'Billing call script' : 'Three-way call plan' : 'Clarification letter'} onClose={onClose}>
+  const title = confirmation ? call ? 'Confirm phone number' : 'Confirm email draft'
+    : call ? live ? 'Billing call script' : 'Three-way call plan' : 'Clarification letter';
+  return <Sheet title={title} onClose={() => {
+    if (openingApp.current) return;
+    if (confirmation) { setConfirmation(undefined); setHandoffError(''); }
+    else onClose();
+  }}>
     <KeyboardAvoidingView style={ui.grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.content}>
+    <ScrollView key={confirmation ? 'confirm' : 'draft'} keyboardShouldPersistTaps="handled" contentContainerStyle={ui.content}>
       {!live && <Badge tone="amber">Simulated outreach</Badge>}
       {error ? <Message text={error} onClose={onDismissError} /> : null}
       {handoffError ? <Message text={handoffError} onClose={() => setHandoffError('')} /> : null}
-      {!draft ? <EmptyState>The draft for this revision is unavailable. Close this view and prepare a new draft.</EmptyState>
+      {confirmation ? <>
+        <Card tone="tonal">
+          <SectionHeader>{call ? 'Number to open in Phone' : 'Address to open in Mail'}</SectionHeader>
+          <Text style={ui.label} selectable>{confirmation.target}</Text>
+          {contact?.value === confirmation.target && <Text style={ui.small}>{campus?.name} · {contact.desk}</Text>}
+          {!call && <Text style={ui.small}>Subject · {billingSubject}</Text>}
+          <Text style={ui.body}>{call ? 'Review the number. You choose whether to dial from the phone app.'
+            : 'Check the recipient and wording. Your email app opens a draft for you to send.'}</Text>
+        </Card>
+        {!call && <Card>
+          <SectionHeader>Exact approved message</SectionHeader>
+          <CurrencyText selectable style={ui.body}>{confirmation.draft.text}</CurrencyText>
+        </Card>}
+      </> : !draft ? <EmptyState>The draft for this revision is unavailable. Close this view and prepare a new draft.</EmptyState>
         : activeCall && receipt ? <Transcript draft={draft} receipt={receipt} /> : <>
           <Card tone="tonal">
             <View style={ui.row}>
@@ -132,12 +216,39 @@ export function Outreach({ action, draft, receipt, approved, busy, error, live =
           {!approved && !editing && <Text style={ui.body}>{live
             ? 'Read the draft before approving it. Approval alone doesn’t contact billing.'
             : 'Approval applies to this exact wording and case revision.'}</Text>}
+          {live && call && <CallGuide preview={onPreview} followUp={onFollowUp} letter={onLetter} />}
           {live && approved && !editing && <Card>
+            <SectionHeader>{call ? 'Find a hospital number' : 'Find a hospital email'}</SectionHeader>
+            {city && <Button label={choosingCity ? 'Keep this city' : `Treatment city · ${cityInfo(city).name}`}
+              icon="chevron-down" tone="ghost" onPress={() => setChoosingCity(show => !show)} />}
+            {choosingCity && <CityChoices value={city} onChange={next => {
+              if (next !== city) { setHospital(''); setDestination(''); }
+              setCity(next);
+              setChoosingCity(false);
+            }} />}
+            {city && <HospitalChoices key={city} city={city} value={hospital} onChange={next => {
+              if (next !== hospital) setDestination('');
+              setHospital(next);
+            }} />}
+            {contact ? <>
+              <Text selectable style={ui.label}>{contact.value}</Text>
+              <Text style={ui.small}>{contact.desk}. Ask this office to direct your enquiry to billing if needed.</Text>
+              <Button label={call ? 'Use this number' : 'Use this address'} tone="light" icon="check"
+                onPress={() => { setDestination(contact.value); setHandoffError(''); }} />
+              <Button label="Open official contact source" tone="ghost" icon="external-link" onPress={() => {
+                void Linking.openURL(contact.source).catch(() => setHandoffError('The official contact page could not open.'));
+              }} />
+            </> : campus && <>
+              <Text style={ui.small}>{call ? 'There is no verified number for this campus in FairBill.' : 'There is no verified email for this campus in FairBill.'}</Text>
+              <Button label="Open hospital’s official source" tone="ghost" icon="external-link" onPress={() => {
+                void Linking.openURL(campus.source.url).catch(() => setHandoffError('The official contact page could not open.'));
+              }} />
+            </>}
             <Input label={call ? 'Billing phone number' : 'Billing email address'} value={destination}
               onChangeText={setDestination} keyboardType={call ? 'phone-pad' : 'email-address'}
               autoCapitalize="none" autoCorrect={false} maxLength={call ? 30 : 320} />
-            <Text style={ui.small}>{call ? 'Check the number against your bill. You place the call in your dialer.'
-              : 'Check the address against your bill. You send the letter from your email app.'}</Text>
+            <Text style={ui.small}>{call ? 'You can use the number printed on your bill.'
+              : 'You can enter a billing address from your bill. Confirm the right inbox before sharing medical details.'}</Text>
             {onWithdrawApproval && <Button label="Withdraw approval" tone="ghost" disabled={!!busy}
               onPress={() => { setDestination(''); onWithdrawApproval(); }} />}
           </Card>}
@@ -148,14 +259,18 @@ export function Outreach({ action, draft, receipt, approved, busy, error, live =
         </>}
     </ScrollView>
     {draft && !terminal && <ActionBar>
-      {editing ? <>
+      {confirmation ? <>
+        <Button label={call ? 'Confirm and open Phone' : 'Confirm and open Mail'} icon={call ? 'phone' : 'mail'}
+          busy={opening} disabled={!!busy || opening} onPress={() => void openPhoneApp()} />
+        <Button label="Back to draft" tone="ghost" disabled={opening} onPress={() => { setConfirmation(undefined); setHandoffError(''); }} />
+      </> : editing ? <>
         <Button label="Save letter edits" icon="check" busy={busy === 'edit-letter'}
           disabled={!text.trim() || text === draft.text || !!busy} onPress={() => void saveEdit()} />
         <Button label="Cancel edit" tone="ghost" disabled={!!busy} onPress={() => setEditing(false)} />
       </> : !approved ? <Button label="Approve exact wording" icon="check"
         busy={busy === 'approve'} disabled={!!busy} onPress={onApprove} />
-        : live ? <Button label={call ? 'Open phone dialer' : 'Open email draft'} icon={call ? 'phone' : 'mail'}
-          disabled={!!busy || !destination.trim()} onPress={() => void openPhoneApp()} />
+        : live ? <Button label={call ? 'Review phone number' : 'Review email and recipient'} icon={call ? 'phone' : 'mail'}
+          disabled={!!busy || !destination.trim()} onPress={reviewHandoff} />
         : !receipt ? <Button label={call ? 'Start simulated call' : 'Simulate sending letter'}
           icon={call ? 'phone-call' : 'send'} busy={busy === 'simulation'} disabled={!!busy} onPress={() => onSimulate('start')} />
           : activeCall && <>

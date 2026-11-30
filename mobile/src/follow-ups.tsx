@@ -22,11 +22,11 @@ function localDate() {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-export function FollowUps({ data, onUpdate, onClose }:
-  { data: Case; onUpdate: (updated: Case) => void; onClose: () => void }) {
+export function FollowUps({ data, initialTitle = '', onUpdate, onClose }:
+  { data: Case; initialTitle?: string; onUpdate: (updated: Case) => void; onClose: () => void }) {
   const { ui } = useFairBillTheme();
   const [editing, setEditing] = useState<FollowUp>();
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(initialTitle);
   const [dueOn, setDueOn] = useState(localDate);
   const [status, setStatus] = useState<Status>('open');
   const [reference, setReference] = useState('');

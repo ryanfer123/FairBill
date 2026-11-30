@@ -49,7 +49,7 @@ export function CaseActions({ data, busy, live, prepare, preview }:
       <View style={ui.between}>
         <View style={ui.grow}>
           <Text accessibilityRole="header" style={ui.heading}>Next steps</Text>
-          <Text style={ui.body}>{live ? 'Choose how to follow up. Nothing is sent from here.' : 'Practise following up on this case.'}</Text>
+          <Text style={ui.body}>{live ? 'Prepare an email, plan a call, or review what you want to share with billing.' : 'Practise following up on this case.'}</Text>
         </View>
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Illustration name="letter" size={50} />
@@ -58,10 +58,10 @@ export function CaseActions({ data, busy, live, prepare, preview }:
       {!live && <Badge tone="amber">Simulated outreach</Badge>}
     </Card>
     <ActionRow title="Clarification letter" label={letter.draft ? 'Review exact letter' : 'Draft clarification letter'} icon="mail"
-      detail="Put your questions to billing in writing." status={letterState}
+      detail={live ? 'Review the wording and the hospital email before opening Mail.' : 'Put your questions to billing in writing.'} status={letterState}
       disabled={!!busy} busy={busy === 'draft-letter'} onPress={() => prepare('letter')} />
     <ActionRow title={live ? 'Billing call script' : 'Three-way call'} label={live ? 'Review billing call script' : 'Review three-way call plan'} icon="phone-call"
-      detail={live ? 'Prepare what to ask before you dial.' : 'Rehearse the call and identity check.'} status={callState}
+      detail={live ? 'Find the right desk, read a script, and get a next step based on the reply.' : 'Rehearse the call and identity check.'} status={callState}
       disabled={!!busy} busy={busy === 'draft-call'} onPress={() => prepare('call')} />
     <ActionRow title="Redacted evidence packet" label="Preview evidence packet" icon="file-text"
       detail="Preview a copy of the case with private details removed." disabled={!!busy} busy={busy === 'preview'} onPress={preview} />

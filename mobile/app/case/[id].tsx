@@ -29,13 +29,14 @@ import { Action, ApiError, Case, History, KINDS, Kind, Row, Source, getBackend, 
 import { documentForm, type PickedDocument } from '../../src/document-picker';
 import { Intake, Review } from '../../src/intake';
 import { Outreach, type SimulationStep } from '../../src/outreach';
+import { matchesApprovedDraft } from '../../src/outreach-plan';
 import { Evidence, type EvidenceView, FindingCard, ReviewChange, ReviewHeadline, RevisionComparison, ScenarioCard, Timeline, revisionTitle } from '../../src/results';
 import { font } from '../../src/typography';
 import { ActionBar, Badge, Button, Card, CurrencyText, Divider, EmptyState, IconButton, LoadingState, Message, Screen, SectionHeader, Sheet } from '../../src/ui';
 
 type EvidenceOverlay = { type: 'evidence'; entry: EvidenceView; returnTo?: History };
 type Overlay = { type: 'intake'; kind?: Kind } | { type: 'review'; id: string; rowId?: string; returnTo?: EvidenceOverlay } | EvidenceOverlay
-  | { type: 'assistant' } | { type: 'assistance' } | { type: 'india-review' } | { type: 'india-aid' } | { type: 'follow-ups' } | { type: 'revision'; revision: History } | { type: 'action'; action: Action } | { type: 'packet'; lines: string[]; revision: number };
+  | { type: 'assistant' } | { type: 'assistance' } | { type: 'india-review' } | { type: 'india-aid' } | { type: 'follow-ups'; initialTitle?: string } | { type: 'revision'; revision: History } | { type: 'action'; action: Action } | { type: 'packet'; lines: string[]; revision: number };
 type Tab = 'Review' | 'Evidence' | 'Timeline' | 'Act';
 const tabLabel: Record<Tab, string> = { Review: 'Review', Evidence: 'Evidence', Timeline: 'Timeline', Act: 'Next steps' };
 const caseID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -165,8 +166,10 @@ export default function CaseScreen() {
   const canAddOrder = !cloudBuild && data.sample && !data.documents.some((doc) => doc.id === 'second-order');
   const reviewing = overlay?.type === 'review' ? data.documents.find((doc) => doc.id === overlay.id) : undefined;
   const action = overlay?.type === 'action' ? overlay.action : null;
-  const draft = action ? data.drafts[action] : undefined;
-  const approved = !!draft && data.approvals[draft.action]?.hash === draft.hash;
+  const candidateDraft = action ? data.drafts[action] : undefined;
+  const draft = candidateDraft?.revision === revision && ready ? candidateDraft : undefined;
+  const approval = draft ? data.approvals[draft.action] : undefined;
+  const approved = !!draft && approval?.revision === revision && approval.hash === draft.hash;
   const receipt = draft ? data.receipts[`${draft.revision}:${draft.action}:${draft.hash}`] : undefined;
 
   async function run() {
@@ -502,7 +505,7 @@ export default function CaseScreen() {
       </ScrollView>
     </Sheet>}
     {live && followUps && overlay?.type === 'follow-ups' &&
-      <FollowUps data={data} onUpdate={setData} onClose={close} />}
+      <FollowUps data={data} initialTitle={overlay.initialTitle} onUpdate={setData} onClose={close} />}
     {live && overlay?.type === 'india-review' && <IndiaReview data={data} initial="tariff" onClose={close} />}
     {live && overlay?.type === 'india-aid' && <IndiaReview data={data} initial="aid"
       onClose={() => setOverlay({ type: 'assistance' })} />}
@@ -511,14 +514,31 @@ export default function CaseScreen() {
         onCategoryReview={indiaReview ? () => setOverlay({ type: 'india-aid' }) : undefined} />
       : indiaReview ? <IndiaReview data={data} initial="aid" onClose={close} /> : <AssistanceSources onClose={close} />)
       : <Assistance caseId={id} revision={revision} onClose={close} />)}
-    {action && <Outreach action={action} draft={draft} approved={approved} receipt={receipt} busy={busy} live={live}
+    {action && <Outreach key={`${id}:${action}`} action={action} draft={draft} approved={approved} receipt={receipt} busy={busy} live={live}
       error={error} onDismissError={() => setError('')} onClose={close}
       onApprove={() => {
         if (draft) void update('approve', '/approvals', { action, revision, hash: draft.hash }).catch(report);
       }}
-      onAuthorize={live && outreachConsent && draft ? async () => {
-        await update('handoff', '/handoffs/authorize', { action, revision, hash: draft.hash, confirmed: true });
+      onAuthorize={live ? async (expected) => {
+        try {
+          const current = outreachConsent ? await request<Case>(`/cases/${id}/handoffs/authorize`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `handoff-${newImportId()}` },
+            body: JSON.stringify({ action, revision: expected.revision, hash: expected.hash, confirmed: true }),
+          }) : await getCase(id);
+          setData(current);
+          const grant = current.approvals[action];
+          if (current.sample || current.revision !== expected.revision || current.investigated_revision !== expected.revision
+              || !matchesApprovedDraft(grant?.revision === expected.revision && grant.hash === expected.hash, current.drafts[action], expected)) {
+            throw new Error('This approval is no longer current. Review the case before opening a phone app.');
+          }
+        } catch (cause) {
+          if (cause instanceof ApiError && cause.status === 409) await refresh();
+          throw cause;
+        }
       } : undefined}
+      onPreview={live && canAct ? () => void previewPacket() : undefined}
+      onFollowUp={live && followUps ? () => setOverlay({ type: 'follow-ups', initialTitle: 'Check back with hospital billing' }) : undefined}
+      onLetter={live && canAct ? () => void prepare('letter') : undefined}
       onWithdrawApproval={live && outreachConsent && draft ? () => {
         void update('withdraw-approval', '/approvals/withdraw', { action, revision, hash: draft.hash }).catch(report);
       } : undefined}

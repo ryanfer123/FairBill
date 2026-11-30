@@ -1,10 +1,12 @@
 package expo.modules.fairbillandroidui
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.util.TypedValue
 import android.view.View
 import android.widget.LinearLayout
@@ -12,16 +14,26 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import expo.modules.kotlin.AppContext
+import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 import expo.modules.kotlin.views.ExpoView
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class FairBillPanelModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("FairBillPanel")
+    AsyncFunction("openDialer") Coroutine { number: String ->
+      require(Regex("^\\+?\\d{6,15}$").matches(number))
+      withContext(Dispatchers.Main) {
+        val activity = checkNotNull(appContext.currentActivity)
+        activity.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+      }
+    }
     View(FairBillPanelView::class) {
       Prop("content") { view: FairBillPanelView, content: PanelContent -> view.bind(content) }
     }
