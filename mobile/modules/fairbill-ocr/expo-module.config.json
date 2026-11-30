@@ -1,4 +1,4 @@
 {
   "platforms": ["android"],
-  "android": { "modules": ["expo.modules.fairbillocr.FairBillOcrModule", "expo.modules.fairbillocr.FairBillPdfModule", "expo.modules.fairbillocr.FairBillChecksModule"] }
+  "android": { "modules": ["expo.modules.fairbillocr.FairBillOcrModule", "expo.modules.fairbillocr.FairBillPdfModule", "expo.modules.fairbillocr.FairBillChecksModule", "expo.modules.fairbillocr.FairBillCoverageReminder"] }
 }

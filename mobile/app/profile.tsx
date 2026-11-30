@@ -5,6 +5,8 @@ import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleS
 import { Chip } from 'react-native-paper';
 import { accountUser, listenAccount, profileIcons, readProfileIcon, updateProfile, type PreferredEvidence, type ProfileIcon } from '../src/cloud-auth';
 import { AppIcon } from '../src/icons';
+import { CityChoices } from '../src/city-choices';
+import { readCity } from '../src/india-cities';
 import { ProfileAvatar, profileIconLabels } from '../src/profile-avatar-icons';
 import { radius, themedStyles, useFairBillTheme } from '../src/theme';
 import { ActionBar, Button, Card, ConfirmationOverlay, IconButton, Input, Message, Screen, SectionHeader } from '../src/ui';
@@ -22,7 +24,7 @@ function readProfile(user: User) {
   const evidence = metadata?.preferred_evidence;
   return {
     name: typeof metadata?.display_name === 'string' ? metadata.display_name : '',
-    state: typeof metadata?.home_state === 'string' ? metadata.home_state : '',
+    city: readCity(metadata?.home_city),
     evidence: (evidence === 'settlement' || evidence === 'policy' ? evidence : 'service_record') as PreferredEvidence,
     icon: readProfileIcon(metadata?.profile_icon),
   };
@@ -73,7 +75,7 @@ function ProfileForm({ user, header }: { user: User; header: ReactNode }) {
   const [pendingExit, setPendingExit] = useState<(() => void) | null>(null);
   const working = useRef(false);
   const pendingIcon = draft.icon !== stored.icon;
-  const dirty = pendingIcon || draft.name.trim() !== stored.name || draft.state.trim() !== stored.state || draft.evidence !== stored.evidence;
+  const dirty = pendingIcon || draft.name.trim() !== stored.name || draft.city !== stored.city || draft.evidence !== stored.evidence;
 
   usePreventRemove(dirty || saving, ({ data }) => {
     if (working.current) return;
@@ -141,9 +143,10 @@ function ProfileForm({ user, header }: { user: User; header: ReactNode }) {
         </Card>
         <Card>
           <SectionHeader>Bill review preferences</SectionHeader>
-          <Input label="State or union territory" accessibilityLabel="State or union territory" value={draft.state}
-            onChangeText={state => edit({ state })} maxLength={60} autoCapitalize="words" editable={!saving} />
-          <Text style={ui.small}>Optional. FairBill uses it to surface relevant assistance resources.</Text>
+          <Text style={ui.label}>Preferred city</Text>
+          <CityChoices value={draft.city} onChange={city => edit({ city })} disabled={saving} />
+          {draft.city && <Button label="Clear preferred city" tone="ghost" disabled={saving} onPress={() => edit({ city: undefined })} />}
+          <Text style={ui.small}>FairBill uses this optional preference to start the coverage guide. You can pick a different treatment city there.</Text>
           <Text style={ui.label}>Preferred supporting document</Text>
           <View style={styles.choices}>
             {preferences.map(({ value, label }) => <Chip key={value} selected={draft.evidence === value}

@@ -113,6 +113,10 @@ export function SignIn({ restoring }: { restoring: boolean }) {
 const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', help: 'Help with a bill', tutorial: 'Try a bill review', whatsNew: 'What’s new', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', invite: 'Tester access' };
 
 const releaseChanges = [
+  { title: 'Check government health cover', detail: 'Compare official schemes in Hyderabad, Bengaluru, Mumbai, Chennai and New Delhi.' },
+  { title: 'Find a supported hospital', detail: 'Choose the treatment city for hospital-specific guidance and a checklist before paying.' },
+  { title: 'Set a private follow-up reminder', detail: 'Set one Android reminder from the coverage guide.' },
+  { title: 'Get an evidence-backed suggestion', detail: 'The Review tab can point you to a charge or source worth checking next.' },
   { title: 'Try a bill review before signing in', detail: 'Practise confirming charges and adding a second lab order without uploading a document.' },
   { title: 'A clearer evidence packet', detail: 'See what to ask about, the amount in question and the exact page and line to check.' },
   { title: 'Review Indian itemised bills', detail: 'Confirm itemised charges, discounts and the printed bill total. Open the bill source from the review.' },

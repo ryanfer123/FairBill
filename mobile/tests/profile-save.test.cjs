@@ -25,6 +25,8 @@ function loadAuth(fetch, clearReview = async () => undefined) {
         setItemAsync: async (key, value) => values.set(key, value),
         deleteItemAsync: async key => values.delete(key),
       };
+      if (name === './india-cities') return require(process.env.FAIRBILL_COMPILED_CITIES);
+      if (name === './native-coverage-reminder') return { nativeCoverageReminder: null };
       if (name === './native-bill-checks') return { nativeBillChecks: { clearReview } };
       if (name === 'expo-linking' || name === 'expo-crypto') return {};
       assert.fail(`Unexpected dependency: ${name}`);
@@ -35,7 +37,7 @@ function loadAuth(fetch, clearReview = async () => undefined) {
 
 test('a failed profile save keeps the session and a retry publishes the confirmed fields', async () => {
   const user = { id: 'fictional-account', email: 'profile@example.invalid', user_metadata: { display_name: 'Before' } };
-  const input = { accountId: user.id, name: '  Fictional Name  ', state: ' Maharashtra ', evidence: 'settlement', icon: 'mira' };
+  const input = { accountId: user.id, name: '  Fictional Name  ', city: 'mumbai', evidence: 'settlement', icon: 'mira' };
   let attempts = 0;
   const auth = loadAuth(async (url, request) => {
     if (url.endsWith('/verify')) {
@@ -46,13 +48,14 @@ test('a failed profile save keeps the session and a retry publishes the confirme
     assert.equal(request.headers.get('Authorization'), 'Bearer test-access');
     const { data } = JSON.parse(request.body);
     assert.deepEqual(data, {
-      display_name: 'Fictional Name', home_state: 'Maharashtra', preferred_evidence: 'settlement', profile_icon: 'mira',
+      display_name: 'Fictional Name', home_city: 'mumbai', home_state: 'Maharashtra', preferred_evidence: 'settlement', profile_icon: 'mira',
     });
     if (++attempts === 1) throw new Error('Offline');
     return Response.json({ ...user, user_metadata: data });
   });
 
   await auth.verifySignInCode(user.email, '246810');
+  await assert.rejects(auth.updateProfile({ ...input, city: 'kolkata' }), /Choose a supported city/);
   await assert.rejects(auth.updateProfile(input), /Check your connection and retry/);
   assert.equal(auth.accountState(), 'signed-in');
   assert.equal(auth.accountUser().user_metadata.display_name, 'Before');
@@ -85,7 +88,7 @@ test('profile icon refreshes and resets on the correct account', async () => {
     writes++;
     return Response.json(updated);
   }, async () => { clearedReviews++; });
-  const choice = { accountId: 'first', name: '', state: '', evidence: 'service_record', icon: 'noor' };
+  const choice = { accountId: 'first', name: '', city: undefined, evidence: 'service_record', icon: 'noor' };
   const activeIcon = () => auth.readProfileIcon(auth.accountUser()?.user_metadata?.profile_icon);
   const observed = [];
   const unsubscribe = auth.listenAccount(() => observed.push(activeIcon()));

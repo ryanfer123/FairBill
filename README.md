@@ -8,6 +8,10 @@ The signed ARM64 APK and its SHA-256 checksum are on the release page. Open **Tr
 
 Built by Team Honey Potato for AgenticX.
 
+## Government health cover
+
+In **Government health cover**, choose the treatment city and answer optional questions about the patient’s existing public cover. FairBill helps you decide which scheme desk to check and what to ask about the campus, procedure and written balance. The guide covers Hyderabad, Bengaluru, Mumbai, Chennai and New Delhi. [Official references and scope](docs/india-coverage.md)
+
 ## Patient workflow
 
 1. **Add the bill.** Scan a photo, upload a PDF or image, or paste itemised text. Add supporting documents such as a lab order or insurer settlement.

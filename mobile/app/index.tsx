@@ -16,6 +16,7 @@ import { rememberDocumentPreview } from '../src/document-preview';
 import { importedDocument } from '../src/import-result';
 import { dockTiming, surfaceReveal } from '../src/motion';
 import { AccountSettings } from '../src/account';
+import { CoverageGuide } from '../src/coverage-guide';
 import { FirstBillGuide, useFirstBillGuide } from '../src/first-run';
 import { PaperGrain } from '../src/paper-grain';
 import { GuestReview } from '../src/guest-review';
@@ -109,6 +110,7 @@ export default function Home() {
   const [scanning, setScanning] = useState<PickedDocument | null>(null);
   const [failedFile, setFailedFile] = useState<{ method: CaptureMethod; asset: PickedDocument; message: string; importId: string }>();
   const [guest, setGuest] = useState(false);
+  const [coverage, setCoverage] = useState(false);
   const [capture, setCapture] = useState<'upload' | 'paste' | null>(null);
   const [text, setText] = useState('');
   const importing = useRef(false);
@@ -328,6 +330,10 @@ export default function Home() {
             busy={busy === 'camera'} disabled={!!busy} onPress={hostedBuild ? () => setDestination('settings') : () => void start('camera')} />
         </Animated.View>
         {guide.visible && <FirstBillGuide onDismiss={guide.dismiss} />}
+        {!hostedBuild && <View style={styles.linkGroup}>
+          <CaseLink title="Government health cover" label="Government health cover" detail="Check schemes and participating hospitals"
+            icon="shield" disabled={!!busy} onPress={() => setCoverage(true)} />
+        </View>}
         {!hostedBuild && <View style={ui.stack}>
           <SectionHeader>Other ways to add a bill</SectionHeader>
           <View style={styles.linkGroup}>
@@ -371,7 +377,8 @@ export default function Home() {
         setConnectionRevision((value) => value + 1);
         setError('');
       }} />}
-      {guest && <GuestReview onClose={() => setGuest(false)} onAdopted={(adopted) => {
+      {coverage && <CoverageGuide onClose={() => setCoverage(false)} />}
+    {guest && <GuestReview onClose={() => setGuest(false)} onAdopted={(adopted) => {
         setGuest(false);
         void rememberCase(adopted.id).catch(() => undefined);
         open(adopted.id, { document: adopted.documents[0]?.id });

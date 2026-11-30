@@ -1,4 +1,6 @@
+import { cityInfo, readCity, type City } from './india-cities';
 import { nativeBillChecks } from './native-bill-checks';
+import { nativeCoverageReminder } from './native-coverage-reminder';
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import { parse as parseLink } from 'expo-linking';
@@ -18,6 +20,7 @@ const previousProfileIcons = { sunrise: 'ari', sprout: 'mira', moon: 'noor', mou
 type ProfileMetadata = {
   display_name?: string;
   home_state?: string;
+  home_city?: City | null;
   preferred_evidence?: PreferredEvidence;
   profile_icon?: ProfileIcon | keyof typeof previousProfileIcons;
 };
@@ -46,6 +49,7 @@ export function listenAccount(listener: Listener) {
 function publish(value: Current | undefined) {
   if (current?.user.id && current.user.id !== value?.user.id) {
     void nativeBillChecks?.clearReview().catch(() => undefined);
+    void nativeCoverageReminder?.cancel().catch(() => undefined);
   }
   current = value;
   state = value ? 'signed-in' : 'signed-out';
@@ -144,15 +148,19 @@ export async function cloudAuthorization() {
 
 export const accountUser = () => current?.user;
 
-export async function updateProfile({ accountId, name, state, evidence, icon }:
-  { accountId: string; name: string; state: string; evidence: PreferredEvidence; icon: ProfileIcon }) {
+export async function updateProfile({ accountId, name, city, evidence, icon }:
+  { accountId: string; name: string; city?: City; evidence: PreferredEvidence; icon: ProfileIcon }) {
   const display_name = name.trim();
-  const home_state = state.trim();
-  if (display_name.length > 80 || home_state.length > 60) throw new Error('Check the length of your name and state.');
+  if (display_name.length > 80) throw new Error('Check the length of your name.');
+  if (city !== undefined && !readCity(city)) throw new Error('Choose a supported city.');
   const account = await restoreAccount();
   if (!account) throw new Error('Sign in to edit your profile.');
   if (account.user.id !== accountId) throw new Error('Your session changed. Open your profile again.');
-  const data = { display_name, home_state, preferred_evidence: evidence, profile_icon: readProfileIcon(icon) };
+  const data = {
+    display_name, home_city: city ?? null,
+    ...(city ? { home_state: cityInfo(city).state } : {}),
+    preferred_evidence: evidence, profile_icon: readProfileIcon(icon),
+  };
   const user = await auth<Session['user']>('user', { data }, account.accessToken, 'PUT');
   if (current?.user.id !== account.user.id || user.id !== account.user.id) throw new Error('Your session changed. Open your profile again.');
   publish({ ...current, user });
