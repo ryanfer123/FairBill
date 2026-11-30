@@ -2,6 +2,7 @@ from copy import deepcopy
 
 import pytest
 
+from evals import investigation_policy
 from evals.investigation_holdout import added_order, heldout, lab
 from evals.investigation_policy import Decision, MAX_STEPS, run, rules
 from fairbill import investigation, rules as production_rules
@@ -134,12 +135,39 @@ def test_worker_timeout_kills_the_process_before_reusing_it():
         worker.close()
 
 
-def test_early_stop_reports_incomplete_and_hides_totals():
+def test_stop_waits_for_available_checks():
     result = run(lab(), 1, enabled=True, primary=lambda menu: Decision(menu.revision, "stop"))
-    assert result["stop"] == "stop"
-    assert result["unchecked"] == ["duplicates", "quantities"]
+    assert [(step["action"], step["decision"]) for step in result["steps"]] == [
+        ("duplicates", "checks_pending"), ("quantities", "checks_pending"), ("stop", "selected"),
+    ]
+    assert result["unchecked"] == []
+    assert result["scenario"]["conditional"] == 60_000
+
+
+def test_evidence_request_waits_for_other_checks():
+    from evals.gemma_training_data import synthetic_snapshot
+
+    case = synthetic_snapshot(6, 0, 0, 1, False, True)
+
+    def premature_request(menu):
+        action = "ask_service_record" if "ask_service_record" in menu.actions else "duplicates"
+        return Decision(menu.revision, action)
+
+    result = run(case, 1, enabled=True, primary=premature_request)
+    assert [(step["action"], step["decision"]) for step in result["steps"]] == [
+        ("duplicates", "selected"), ("line_arithmetic", "checks_pending"),
+        ("patient_report", "checks_pending"), ("ask_service_record", "selected"),
+    ]
+    assert result["unchecked"] == []
+    assert {f["check"] for f in result["findings"]} == {"duplicates", "line_arithmetic", "patient_report"}
+
+
+def test_exhausted_budget_hides_incomplete_scenario(monkeypatch):
+    monkeypatch.setattr(investigation_policy, "MAX_STEPS", 1)
+    result = run(lab(), 1, enabled=True, primary=rules)
+    assert result["stop"] == "budget"
+    assert result["unchecked"] == ["quantities"]
     assert result["scenario"] is None
-    assert result["findings"] == []
 
 
 def test_gemma_selects_one_ambiguous_check_and_rules_finish_the_revision():

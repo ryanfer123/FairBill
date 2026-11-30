@@ -2,7 +2,7 @@
 
 The experiment runs from the offline evaluation command. It requires `--enable-local-policy`. The default calls the existing V1 rules with hosted-safe evidence settings and model access disabled. The hosted API, Android suggestions and review alerts do not import the experiment.
 
-Gemma receives the typed action menu only when there is more than one substantive next action or confirmed evidence conflicts. Routine decisions use rules. Each result updates the facts for the next decision, with at most four steps and one execution per check in a revision. Rules verify evidence, amounts and revisions. An unavailable model, timeout, malformed answer or stale action preserves the rules fallback. An early stop with unchecked work has no calculated scenario.
+Gemma receives the typed action menu only when there is more than one substantive next action or confirmed evidence conflicts. Routine decisions use rules. Each result updates the facts for the next decision, with at most four steps and one execution per check in a revision. Rules verify evidence, amounts and revisions. An unavailable model, timeout, malformed answer or stale action preserves the rules fallback. A stop or evidence request waits until the available checks have run. A run that exhausts its budget with unchecked work has no calculated scenario.
 
 Models receive counts and named check states. Traces record action IDs, source, outcomes and document or row locations. Evidence requests are suggestions for the fictional patient. They never send a message or fetch a document.
 
@@ -108,3 +108,13 @@ Run the same adapter command with `--adapter-first` to measure the adapter befor
 | Untuned, run second | 0/10 | 222 | 1.35 / 2.56 s | 14.25 s | 2,699 MiB |
 
 Each arm reproduced its original action traces, findings and scenarios across all 14 cases. Both completed the 17 important checks with zero clean-case flags or redundant checks. The adapter's usable-action and token gains reproduced, and its warm median was faster in both orders. Warm p95 improved in the first comparison and worsened in the repeat. The reversed-order adapter also exceeded the 15-second cold target. Each warm p95 is the slowest of four model-assisted cases, so the latency measurements do not support a consistent tail-latency improvement. Keep the adapter experimental. The consistent gains came from shorter, valid output. Weight pruning has no measured benefit here.
+
+### E4B transfer check
+
+The text model widths are 2,560 for E4B and 1,536 for E2B. Their layer counts and key/value sharing also differ. Matching parameter names do not establish interchangeable weights. [E2B text configuration](https://huggingface.co/google/gemma-4-E2B-it/raw/main/config.json) · [E4B text configuration](https://huggingface.co/google/gemma-4-E4B-it/raw/main/config.json)
+
+Six fresh fictional cases used group counts beyond the training range. The initial prompts were checked against both previous training splits and the original holdout. With the existing local runtimes and rules fallback, E4B completed 15 of 15 required checks. Tuned E2B completed 13 of 15. The scores are for the full workflow. E4B used constrained JSON through llama.cpp, and E2B used MLX, so this is a behavior probe rather than an isolated comparison of model weights.
+
+Both missed E2B checks came from one early request for a service record. The case still had a line-amount check and a patient-reported service check available. The policy now defers any proposed stop or evidence request while checks remain. It runs the next rules check, then reassesses. This preserves the trained adapter's menu and the four-step budget. The probe examples were kept out of training.
+
+The actual tuned E2B adapter then completed all 32 required checks across the original 14 cases and the six new cases, with zero missed findings, clean-case flags or redundant checks. In the reproduced failure, rules deferred the request and ran the line-amount check. E2B then selected the patient-reported service check before rules requested the record. The parity suite passed 162 backend tests, 42 mobile tests and TypeScript. The results support preserving the existing adapter with this guard. No weight transfer or teacher-based retraining was performed.

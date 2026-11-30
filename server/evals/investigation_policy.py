@@ -161,6 +161,10 @@ def run(case: dict, revision: int, *, enabled: bool = False, primary: Selector |
                         "investigated_revision": revision if checked else case["investigated_revision"]}
             answer, reason = _try(lambda choices: bundled(choices, snapshot), menu)
             source = "bundled"
+        # The model can rank available checks, but a terminal action must wait
+        # until those checks have run. Keep the same menu for trained adapters.
+        if answer is not None and answer.action not in CHECKS and menu.actions[0] in CHECKS:
+            answer, reason = None, "checks_pending"
         if answer is None:
             answer, source = rules(menu), "rules"
         if current() != revision:
