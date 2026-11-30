@@ -172,6 +172,14 @@
             const source = element('details');
             source.append(element('summary', 'View extracted source text'), element('pre', doc.pages.join('\n\n')));
             card.append(source);
+            if (doc.notes.length) {
+                const notes = element('details');
+                notes.append(element('summary', 'Reading notes'));
+                const items = element('ul');
+                for (const note of doc.notes) items.append(element('li', note));
+                notes.append(items);
+                card.append(notes);
+            }
             if (doc.kind === 'invoice' && !doc.confirmed) editableLines(card, doc);
             else if (doc.confirmed) {
                 const list = element('ul');

@@ -1,5 +1,30 @@
 # FairBill feature rollout
 
+## 1.0.0 India release checkpoints
+
+Complete each checkpoint on the owner's Samsung before starting the next. Keep test accounts and fictional documents separate from patient accounts.
+
+| Order | Checkpoint | FairBill baseline and release work |
+| --- | --- | --- |
+| 1 | Indian invoice intake and confirmation | The existing photo, PDF and paste paths now recognise supported item tables with a printed net charge. Confirm the amount and its source before using it in a review. |
+| 2 | Evidence checks and insurer reconciliation | Expand the existing arithmetic, repeat-charge, service-not-received, missing-itemisation and quantity checks against Indian evidence. Verify TPA settlement layouts, deduction categories and evidence that changes a finding. |
+| 3 | Hospital prices and financial assistance | Expand verified campus, room class and scheme sources alongside the existing assistance lookup. Check effective dates, quoted evidence and what the source actually covers. |
+| 4 | Case assistant, drafts and follow-up | Extend the evidence-based assistant so it can choose a relevant next check, show why its plan changed, request missing evidence and prepare an approved next action. Verify case history and outcomes, PDF redaction and shared-link expiry and revocation. |
+| 5 | Patient-approved email and call advocate | The app can hand the approved action to the device. Live automated delivery needs approved senders, callers, provider credentials and controlled destinations. Verify identity handoff, consent withdrawal, delivery receipts and call outcomes before production. |
+| 6 | Public release | Verify guest transfer, Android and web patient flows, accessibility, privacy, release signing and distribution. Decide separately whether to introduce verified-savings fees or employer pilots. |
+
+The parity checklist follows the [BetterBill workflow and implementation notes](https://github.com/matmanna/betterbill#how-it-works). Indian scheme and hospital sources need their own applicability checks.
+
+### Checkpoint 1 source and coverage
+
+The [CBIC tax invoice fields](https://cbic-gst.gov.in/gst-invoice-rules.html) distinguish gross value, discounts, taxable value and tax amounts. [ACTREC inpatient guidance](https://actrec.gov.in/in-patient-procedure) describes how admission deposits are adjusted at final billing. The [ESIC consolidated claim format](https://esic.gov.in/attachments/sstfile/89327735819ebb882703f441bd59b3a2.pdf) shows why billed and admitted amounts need separate treatment when adding insurer and scheme support.
+
+The parser uses the explicitly labelled net amount for supported adjusted rows, retains the extracted source and leaves the comparable unit rate blank. It keeps a printed bill total distinct from deposits and the balance due. A table whose final charge column is ambiguous requires manual review. It makes no tax eligibility determination. The regression inputs are fictional and use the existing device OCR and server Tesseract pipeline. No model training or external document-processing service is required.
+
+Run `cd server && python -m pytest -q tests/test_documents_v1.py` with Tesseract installed for the image cases. The fixture renders the same fictional adjusted bill as an independently positioned PDF table, a raster image, and tabular text. On the Samsung, run the patient flow from an isolated test account, compare extracted rows and the printed bill total with the source, confirm and run the review. Check an unrecognised format for manual-review guidance. The packaged Android app, physical paper capture and hosted staging are separate release checks.
+
+Verified on the Samsung SM-S942B in Chrome against the isolated API. PDF and image uploads showed and confirmed ₹1,23,449.75 and ₹380.25, kept ₹1,23,830.00 as the bill total, and produced no reconciliation questions for the correctly totaled fixture. The ambiguous PDF prompted a source review and offered no prefilled charge to confirm. Authentication was a local typed-code test. The installed FairBill app still needs a native retest against the candidate API before checkpoint 2.
+
 | Checkpoint | Status | Dependency or safety gate |
 | --- | --- | --- |
 | India assistance policy lookup | Implemented on the feature branch | Check both registered hospital pages from the deployed server and verify the Android sheet before release. Expand the catalog by campus and source after review. |

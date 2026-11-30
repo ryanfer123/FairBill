@@ -136,6 +136,80 @@ def test_ordinary_invoice_accepts_aligned_columns_but_rejects_conflicting_curren
     assert "ambiguous currency" in document["notes"][0]
 
 
+INDIA_FINAL_INVOICE_TABLE = (
+    ("Particulars", "Qty", "Unit Rate", "HSN/SAC", "Gross Amount", "Discount", "GST Amount", "Net Amount"),
+    ("Imaging", "2", "65000.00", "9993", "130000.00", "6550.25", "0.00", "1,23,449.75"),
+    ("Lab panel", "1", "350.00", "9993", "350.00", "0.00", "30.25", "380.25"),
+)
+
+
+def aligned_india_invoice():
+    with pymupdf.open() as pdf:
+        page = pdf.new_page(width=850, height=250)
+        page.insert_text((24, 29), "Fictional hospital final bill", fontsize=14)
+        page.insert_text((24, 52), "Currency: INR", fontsize=12)
+        for y, row in zip((84, 108, 132), INDIA_FINAL_INVOICE_TABLE, strict=True):
+            # Separate PDF text objects, as in invoices produced by billing software.
+            for x, cell in zip((24, 148, 203, 291, 372, 485, 590, 700), row, strict=True):
+                page.insert_text((x, y), cell, fontsize=12)
+        page.insert_text((24, 160), "Total Bill Amount: 1,23,830.00", fontsize=12)
+        page.insert_text((24, 183), "Deposit Adjusted: 20,000.00", fontsize=12)
+        page.insert_text((24, 206), "Balance Due: 1,03,830.00", fontsize=12)
+        return pdf.tobytes()
+
+
+@pytest.mark.parametrize("mime", ["text/plain", "application/pdf", "image/png"])
+def test_india_final_invoice_uses_printed_net_amount_and_keeps_source(mime):
+    if mime == "text/plain":
+        lines = ["Currency: INR", *(" | ".join(row) for row in INDIA_FINAL_INVOICE_TABLE),
+                 "Total Bill Amount: 1,23,830.00", "Deposit Adjusted: 20,000.00", "Balance Due: 1,03,830.00"]
+        data = "\n".join(lines).encode()
+    else:
+        data = aligned_india_invoice()
+        if mime == "image/png":
+            if not shutil.which("tesseract"):
+                pytest.skip("Tesseract is needed for local OCR")
+            with pymupdf.open(stream=data) as pdf:
+                data = pdf[0].get_pixmap(dpi=144).tobytes("png")
+    document = make_document("bill", "invoice", data, versioned=True, media_type=mime, pasted=mime == "text/plain")
+    charges = document["rows"][:2]
+    assert [(row["description"], row["units"], row["unit_price"], row["amount"]) for row in charges] == [
+        ("Imaging", 2, None, 12344975), ("Lab panel", 1, None, 38025),
+    ]
+    assert all(row["type"] == "charge" and not row["code"] for row in charges)
+    assert len(document["rows"]) == 3
+    total = document["rows"][2]
+    assert (total["type"], total["description"], total["amount"]) == ("invoice_total", "Total Bill Amount", 12383000)
+    assert "1,23,449.75" in excerpt(document, charges[0])
+    assert not document["confirmed"]
+    assert documents.ADJUSTED_RATE_NOTE in document["notes"]
+    if mime != "text/plain":
+        assert document["extracted_lines"][charges[0]["line"] - 1]["bbox"] is not None
+
+
+def test_india_invoice_with_gross_and_tax_but_unspecified_amount_is_left_for_review():
+    text = "\n".join((
+        "Currency: INR", "Particulars | Qty | Rate | Gross Amount | GST | Amount",
+        "Lab panel | 1 | 100 | 100 | 18 | 118", "Total Bill Amount: 118",
+    ))
+    document = make_document("bill", "invoice", text.encode(), versioned=True, pasted=True)
+    assert not document["rows"]
+    assert "unclear charge table" in document["notes"][0]
+    assert all(line["needs_manual_entry"] for line in document["extracted_lines"])
+
+
+def test_india_invoice_does_not_reuse_header_across_an_unclear_section():
+    text = "\n".join((
+        "Currency: INR", "Item Description | Qty | Unit Rate | Line Amount",
+        "Consultation | 1 | 100 | 100",
+        "Particulars | Qty | Rate | Taxable Value",
+        "Lab panel | 1 | 200 | 200",
+    ))
+    document = make_document("bill", "invoice", text.encode(), versioned=True, pasted=True)
+    assert [row["description"] for row in document["rows"]] == ["Consultation"]
+    assert document["extracted_lines"][-1]["needs_manual_entry"]
+
+
 @pytest.mark.skipif(not shutil.which("tesseract"), reason="Tesseract is needed for local OCR")
 def test_ordinary_itemised_invoice_from_real_ocr():
     with pymupdf.open() as pdf:
