@@ -3,7 +3,7 @@ import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Chip } from 'react-native-paper';
 import { accountUser } from './cloud-auth';
 import { cities, cityInfo, readCity, type City } from './india-cities';
-import { coverageQuestions, coverageRoutes, hospitalDirectory, officialBeneficiaryRights, type Answer, type Answers } from './india-coverage';
+import { coverageQuestions, coverageRoutes, hospitalDirectory, officialBeneficiaryRights, officialHospitalSearch, type Answer, type Answers } from './india-coverage';
 import { CityChoices } from './city-choices';
 import { CoverageReminder } from './coverage-reminder';
 import { coverageProfileAnswers, loadCoverageProfile } from './coverage-profile';
@@ -136,6 +136,7 @@ export function CoverageGuide({ onClose, initialCity, initialHospital = '' }:
           <Text style={ui.body}>3. Request an itemised estimate showing covered charges and the amount you would pay.</Text>
           <Text style={ui.body}>Already billed? Keep the final bill and settlement. Ask for the reason for any deduction or uncovered charge in writing.</Text>
           <Button label="Read PM-JAY beneficiary rights" tone="light" icon="external-link" onPress={() => open(officialBeneficiaryRights)} />
+          <Button label="Check PM-JAY hospital participation" tone="ghost" icon="external-link" onPress={() => open(officialHospitalSearch)} />
         </Card>
         <CoverageReminder />
         {!!questions.length && <Button label="Refine coverage options" tone="ghost" onPress={() => move('questions')} />}

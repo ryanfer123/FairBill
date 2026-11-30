@@ -29,20 +29,24 @@ class FairBillOrchestratorModule : Module() {
     }
 
     AsyncFunction("choose") Coroutine { tools: List<String> ->
-      val context = appContext.reactContext?.applicationContext
-      if (context == null || !engineLoaded || !validMenu(tools) || !worker.tryLock()) {
-        null
-      } else {
-        try {
-          withContext(Dispatchers.IO) { choose(context, tools) }
-        } finally {
-          worker.unlock()
-        }
-      }
+      chooseWithModel(tools)
+    }
+    AsyncFunction("chooseSource") Coroutine { tools: List<String>, priority: String ->
+      if (priority !in tools || tools.any { it !in sourceFacts }) null else chooseWithModel(tools, sourceFacts[priority])
     }
   }
 
-  private fun choose(context: Context, tools: List<String>): String? {
+  private suspend fun chooseWithModel(tools: List<String>, direction: String? = null): String? {
+    val context = appContext.reactContext?.applicationContext ?: return null
+    if (!engineLoaded || !validMenu(tools) || !worker.tryLock()) return null
+    return try {
+      withContext(Dispatchers.IO) { choose(context, tools, direction) }
+    } finally {
+      worker.unlock()
+    }
+  }
+
+  private fun choose(context: Context, tools: List<String>, direction: String?): String? {
     val manager = context.getSystemService(ActivityManager::class.java) ?: return null
     val memory = ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
     if (memory.lowMemory || memory.totalMem < MIN_TOTAL_MEMORY || memory.availMem < MIN_AVAILABLE_MEMORY) return null
@@ -51,6 +55,7 @@ class FairBillOrchestratorModule : Module() {
       val (base, adapter) = FairBillModelFiles.ready(context) ?: return null
       val options = tools.joinToString("\n") { "- $it: ${toolDescriptions.getValue(it)}" }
       val prompt = "Choose the next useful tool from this billing workflow.\n" +
+        (direction?.let { "Case direction: $it\n" } ?: "") +
         "Available tools (each has passed its prerequisites):\n$options\n" +
         "Return only one compact JSON object with the action key.\n"
       val alternatives = tools.joinToString(" | ") { "\"$it\"" }
@@ -88,6 +93,11 @@ class FairBillOrchestratorModule : Module() {
         false
       }
     }
+    private val sourceFacts = mapOf(
+      "source_tariff" to "A supported tariff code and date appear on a possible matching hospital invoice.",
+      "source_insurance" to "The current reviewed case has an open insurance deduction question.",
+      "source_schemes" to "A city coverage guide is available and no urgent deduction or matched tariff takes priority."
+    )
     private val toolDescriptions = mapOf(
       "duplicates" to "Review repeated charges with matching order and date evidence",
       "arithmetic" to "Review a line whose listed quantity and unit price disagree with its amount",
@@ -99,7 +109,10 @@ class FairBillOrchestratorModule : Module() {
       "service_record" to "Find a dated care record that may explain a repeated or disputed charge",
       "policy" to "Find the insurance policy clause relevant to a settlement deduction",
       "ledger_total" to "Reconcile a mismatch between the printed total and manually entered charges",
-      "ledger_repeat" to "Compare manually entered lines with matching descriptions, quantities and amounts"
+      "ledger_repeat" to "Compare manually entered lines with matching descriptions, quantities and amounts",
+      "source_tariff" to "Review a supported hospital tariff, then ask the patient to confirm campus, category and date",
+      "source_insurance" to "Check a settlement and obtain or verify the applicable insurance policy",
+      "source_schemes" to "Show official coverage routes for the selected city and ask the patient to verify eligibility"
     )
   }
 }

@@ -20,6 +20,7 @@ POLICIES = {
 CATEGORIES = ("NC", "C", "B", "A", "D", "FN")
 PAREL_RATES = {
     "A001": ("registration", (10, 100, 500, 500, 500, 750)),
+    "A002": ("card reissue", (180, 180, 180, 180, 180, 180)),
     "A003": ("report", (5, 5, 5, 5, 5, 5)),
     "A100": ("bill copy", (30, 30, 30, 30, 30, 30)),
     "B001": ("day", (50, 420, 4200, 8200, 10000, 8200)),
@@ -114,7 +115,7 @@ def compare_parel_rates(invoice, category):
             continue
         if unit == "day" and units > (TARIFF_VERIFIED_THROUGH - start + timedelta(days=1)).days:
             continue
-        if unit == "registration" and units != 1:
+        if unit in ("registration", "card reissue") and units != 1:
             continue
         unit_rate = amounts[CATEGORIES.index(category)]
         expected = unit_rate * 100 * units

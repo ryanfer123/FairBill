@@ -140,9 +140,9 @@ const assistantTools = [
 ] as const;
 
 const releaseHighlights = [
-  { title: 'Refresh your cases', icon: 'refresh-cw', tone: 'action', detail: 'Refresh from Cases or Archived cases. If the connection drops, your list and filter stay in place while you retry.' },
-  { title: 'See when download becomes verification', icon: 'shield', tone: 'blue', detail: 'First-time setup now shows download progress and model verification as separate steps.' },
-  { title: 'Keep your download progress', icon: 'download', tone: 'lavender', detail: 'Retry after a timeout and pick up from the bytes FairBill already saved.' },
+  { title: 'Find your next source check', icon: 'search', tone: 'action', detail: 'A reviewed case can suggest a published rate, an insurance document, or an official health scheme to check next.' },
+  { title: 'Review before opening Mail', icon: 'mail', tone: 'blue', detail: 'Choose a published hospital contact or enter your own, then confirm the recipient and exact draft.' },
+  { title: 'Follow a billing call guide', icon: 'phone-call', tone: 'lavender', detail: 'Get a next step based on what billing tells you, from previewing evidence to planning a follow-up.' },
 ] as const;
 
 function AssistantArchitecture() {
@@ -188,7 +188,7 @@ function ReleaseNotes() {
         <Mark size={46} />
         <View style={styles.modelBody}>
           {!!appVersion && <Text style={ui.kicker}>Version {appVersion}</Text>}
-          <Text accessibilityRole="header" style={ui.heading}>Easier case refresh and setup</Text>
+          <Text accessibilityRole="header" style={ui.heading}>Find your next step</Text>
         </View>
       </View>
     </Card>

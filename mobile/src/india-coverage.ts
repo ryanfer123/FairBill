@@ -78,6 +78,7 @@ export const hospitalDirectory: Record<City, Hospital[]> = {
 
 export const officialEligibility = 'https://beneficiary.nha.gov.in/';
 export const officialBeneficiaryRights = 'https://nha.gov.in/img/resources/Adhikar-Patra.pdf';
+export const officialHospitalSearch = 'https://hem.nha.gov.in/search';
 
 const stateSchemes: Record<City, Omit<Scheme, 'priority'>> = {
   hyderabad: {

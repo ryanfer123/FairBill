@@ -124,7 +124,9 @@ def test_parel_registration_and_printing_use_their_own_units(client):
         "CHARGE|reg|Registration|A001|2026-11-30|1|130|130",
         "CHARGE|reports|Report printing|A003|2026-11-30|3|8|24",
         "CHARGE|copies|Bill copies|A100|2026-11-29|2|30|60",
+        "CHARGE|reissue|Card reissue|A002|2026-11-29|1|200|200",
         "CHARGE|multi-reg|Unclear registrations|A001|2026-11-29|2|100|200",
+        "CHARGE|multi-reissue|Unclear reissues|A002|2026-11-29|2|180|360",
         "CHARGE|net|Net ICU charge|B003|2026-11-28|1||800",
         "CHARGE|beyond|Report printing|A003|2026-12-01|1|10|10",
     ))
@@ -132,7 +134,7 @@ def test_parel_registration_and_printing_use_their_own_units(client):
     response = pilot(client, case, **tariff(invoice))
     assert response.status_code == 200
     matches = response.json()["findings"]
-    assert [item["reference_paise"] for item in matches] == [10000, 1500, 6000]
-    assert [item["difference_paise"] for item in matches] == [3000, 900, 0]
+    assert [item["reference_paise"] for item in matches] == [10000, 1500, 6000, 18000]
+    assert [item["difference_paise"] for item in matches] == [3000, 900, 0, 2000]
     assert all(item["source_url"].endswith("#page=1") for item in matches)
-    assert [item["record"]["quote"] for item in matches] == text.splitlines()[:3]
+    assert [item["record"]["quote"] for item in matches] == text.splitlines()[:4]

@@ -4,11 +4,11 @@ import { Linking, ScrollView, Text, View } from 'react-native';
 import { Checkbox, Chip } from 'react-native-paper';
 import { money, request, type Case, type Document, type Kind } from './api';
 import type { components } from './generated/fairbill-v1';
+import { supportedPolicyVersions, type PolicyVersion } from './source-suggestions';
 import { Button, Card, CurrencyText, Message, SectionHeader, Sheet } from './ui';
 
 type Review = 'tariff' | 'aid' | 'insurance';
 type Category = 'NC' | 'C' | 'B' | 'A' | 'D' | 'FN' | 'F' | 'BP';
-const policyVersions = ['NIAHLIP25040V082425', 'NIAHLIP25040V102425'] as const;
 type Result = components['schemas']['PilotReview'];
 const categories: Category[] = ['NC', 'C', 'B', 'A', 'D', 'FN'];
 
@@ -24,11 +24,11 @@ function DocumentChoice({ choices, kind, value, setValue, busy }:
   </View>;
 }
 
-export function IndiaReview({ data, initial, onClose }: { data: Case; initial: Review; onClose: () => void }) {
+export function IndiaReview({ data, initial, initialUin, onClose }: { data: Case; initial: Review; initialUin?: PolicyVersion; onClose: () => void }) {
   const { ui } = useFairBillTheme();
   const [mode, setMode] = useState<Review>(initial);
   const [category, setCategory] = useState<Category>();
-  const [uin, setUin] = useState<typeof policyVersions[number]>();
+  const [uin, setUin] = useState(initialUin);
   const [selected, setSelected] = useState<Partial<Record<Kind, string>>>({});
   const [confirmed, setConfirmed] = useState(false);
   const [result, setResult] = useState<Result>();
@@ -81,7 +81,7 @@ export function IndiaReview({ data, initial, onClose }: { data: Case; initial: R
             onPress={() => { setCategory(item); setConfirmed(false); clear(); }}>{item}</Chip>)}</View>
         </> : <>
           <Text style={ui.body}>Choose the UIN printed on the issued policy. This review flags room-related deduction questions under clause 3.2.</Text>
-          {policyVersions.map((item) => <Chip key={item} selected={uin === item} disabled={busy}
+          {supportedPolicyVersions.map((item) => <Chip key={item} selected={uin === item} disabled={busy}
             onPress={() => { setUin(item); setConfirmed(false); clear(); }}>{item}</Chip>)}
           {(['policy', 'settlement'] as const).map((kind) => <DocumentChoice key={kind} choices={choices(kind)} kind={kind} busy={busy}
             value={id(kind) ?? ''} setValue={(value) => { setSelected({ ...selected, [kind]: value }); setConfirmed(false); clear(); }} />)}
