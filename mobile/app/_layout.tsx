@@ -6,14 +6,14 @@ import { StatusBar } from 'expo-status-bar';
 import { NavigationBar } from 'expo-navigation-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 import { AppearanceSettingsProvider, useStoredAppearance } from '../src/appearance';
 import { SignIn } from '../src/account';
 import { accountState, cloudBuild, listenAccount } from '../src/cloud-auth';
 import { fairBillThemes, FairBillThemeProvider } from '../src/theme';
-import { prepareDeviceOrchestrator } from '../src/device-orchestrator';
+import { ModelSetup } from '../src/model-setup';
 import { fonts } from '../src/typography';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -26,6 +26,7 @@ const navigationThemes = {
 export default function Layout() {
   const reduceMotion = useReducedMotion();
   const session = useSyncExternalStore(listenAccount, accountState);
+  const [modelReady, setModelReady] = useState(Platform.OS !== 'android' || !cloudBuild);
   const [fontReady, fontError] = useFonts(fonts);
   const appearance = useStoredAppearance();
   const mode = appearance.dark ? 'dark' : 'light';
@@ -36,12 +37,6 @@ export default function Layout() {
     if (ready) void SystemUI.setBackgroundColorAsync(backgroundColor).catch(() => undefined);
   }, [ready, backgroundColor]);
 
-  useEffect(() => {
-    if (!ready || (cloudBuild && session !== 'signed-in')) return;
-    const timer = setTimeout(prepareDeviceOrchestrator, 1000);
-    return () => clearTimeout(timer);
-  }, [ready, session]);
-
   if (!ready) return null;
   const barStyle = appearance.dark ? 'light' : 'dark';
   return <GestureHandlerRootView style={{ flex: 1, backgroundColor }} onLayout={() => { void SplashScreen.hideAsync().catch(() => undefined); }}>
@@ -51,7 +46,8 @@ export default function Layout() {
           <PaperProvider theme={theme.material}>
             <StatusBar style={barStyle} />
             {Platform.OS === 'android' && <NavigationBar style={barStyle} />}
-            {cloudBuild && session !== 'signed-in' ? <SignIn restoring={session === 'loading'} />
+            {!modelReady ? <ModelSetup onReady={() => setModelReady(true)} />
+              : cloudBuild && session !== 'signed-in' ? <SignIn restoring={session === 'loading'} />
               : <Stack screenOptions={{ headerShown: false, animation: reduceMotion ? 'none' : 'fade', contentStyle: { backgroundColor } }} />}
           </PaperProvider>
         </ThemeProvider>

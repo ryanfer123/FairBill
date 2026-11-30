@@ -63,7 +63,6 @@
         }
       ],
       "expo-secure-store",
-      "./plugins/with-e2b-assets",
       [
         "./plugins/with-android-ndk",
         {
