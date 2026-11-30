@@ -3,6 +3,7 @@ import { requireOptionalNativeModule } from 'expo';
 import { File } from 'expo-file-system';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
+import { chooseDeviceTool } from './device-orchestrator';
 import type { Kind } from './api';
 import { chooseInvoiceText, needsDetailedInvoiceRead, preserveInvoiceColumns } from './invoice-ocr-choice';
 
@@ -73,13 +74,18 @@ export async function documentForm(kind: Kind, revision: number, asset: PickedDo
         const offAxis = Math.abs(skew) >= 5 && Math.abs(skew) <= 22;
         const deepRead = deviceReader.readDetailedImage && Number(Platform.Version) >= 26;
         if (offAxis || deepRead) onRead?.(true);
-        if (offAxis) {
-          const aligned = await deviceReader.readImage(file.uri, skew).catch(() => null);
-          text = chooseInvoiceText(standard, aligned?.text ?? null);
-        }
-        if (deepRead && needsDetailedInvoiceRead(text)) {
+        const first = offAxis && deepRead ? await chooseDeviceTool(['deskew', 'detailed_ocr'], 4000) : undefined;
+        if (first === 'detailed_ocr') {
           const detailed = await deviceReader.readDetailedImage?.(file.uri, skew).catch(() => null);
           text = chooseInvoiceText(standard, detailed ?? null);
+        }
+        if (offAxis && needsDetailedInvoiceRead(text)) {
+          const aligned = await deviceReader.readImage(file.uri, skew).catch(() => null);
+          text = chooseInvoiceText(text, aligned?.text ?? null);
+        }
+        if (deepRead && first !== 'detailed_ocr' && needsDetailedInvoiceRead(text)) {
+          const detailed = await deviceReader.readDetailedImage?.(file.uri, skew).catch(() => null);
+          text = chooseInvoiceText(text, detailed ?? null);
         }
       }
       if (text) {

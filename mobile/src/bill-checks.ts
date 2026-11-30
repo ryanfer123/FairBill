@@ -1,8 +1,10 @@
 import type { Case, Row } from './api';
+import type { ReviewTool } from './workflow-tools';
 import model from './bill-check-model.json';
 
 type Location = { documentId: string; rowId: string; page: number; line: number };
 export type BillSuggestion = {
+  tool?: ReviewTool;
   features: [number, number, number, number];
   action: { type: 'finding'; id: string } | { type: 'row'; location: Location };
   title: string;
@@ -39,8 +41,8 @@ function currentFindings(data: Case) {
     }));
 }
 
-export function suggestSupportingDocument(data: Case, preferred?: 'service_record' | 'settlement' | 'policy') {
-  if (data.sample || data.revision !== data.investigated_revision || data.documents.some(doc => !doc.confirmed)) return;
+export function supportingDocumentSuggestions(data: Case, preferred?: 'service_record' | 'settlement' | 'policy') {
+  if (data.sample || data.revision !== data.investigated_revision || data.documents.some(doc => !doc.confirmed)) return [];
   const present = new Set(data.documents.map(doc => doc.kind));
   const candidates = currentFindings(data).flatMap(finding => {
     const deduction = finding.check === 'settlement' && present.has('settlement');
@@ -56,7 +58,12 @@ export function suggestSupportingDocument(data: Case, preferred?: 'service_recor
       score: scoreFeatures([Number(deduction), Number(repeated), Math.min(count, 3), Number(kind === preferred)], model.documents),
     }];
   });
-  return candidates.sort((first, second) => second.score - first.score)[0];
+  return candidates.sort((first, second) => second.score - first.score)
+    .filter((candidate, index, sorted) => sorted.findIndex(other => other.kind === candidate.kind) === index);
+}
+
+export function suggestSupportingDocument(data: Case, preferred?: 'service_record' | 'settlement' | 'policy') {
+  return supportingDocumentSuggestions(data, preferred)[0];
 }
 
 function location(documentId: string, row: Row): Location {
@@ -67,6 +74,10 @@ function integer(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value);
 }
 
+const reviewTools: ReadonlySet<string> = new Set<ReviewTool>([
+  'arithmetic', 'duplicates', 'quantities', 'settlement', 'patient_report',
+]);
+
 export function billSuggestions(data: Case): BillSuggestion[] {
   if (data.sample || data.documents.some(doc => !doc.confirmed)) return [];
   const invoices = data.documents.filter(doc => doc.kind === 'invoice');
@@ -75,7 +86,9 @@ export function billSuggestions(data: Case): BillSuggestion[] {
   if (data.investigated_revision === data.revision) {
     return currentFindings(data).slice(0, 24).map((finding): BillSuggestion => {
       const evidence = new Set(finding.evidence.map(source => `${source.document_id}:${source.row_id}`));
+      const tool = finding.check === 'line_arithmetic' ? 'arithmetic' : finding.check;
       return {
+        tool: reviewTools.has(tool) ? tool as ReviewTool : undefined,
         features: [1, 0, 0, Math.min(evidence.size, 3)],
         action: { type: 'finding', id: finding.id },
         title: finding.title,
@@ -95,6 +108,7 @@ export function billSuggestions(data: Case): BillSuggestion[] {
       if (row.type !== 'charge' || !integer(row.units) || row.units <= 0 || !integer(row.amount)) continue;
       if (integer(row.unit_price) && integer(row.units * row.unit_price) && row.amount !== row.units * row.unit_price) {
         candidates.push({
+          tool: 'arithmetic',
           features: [0, 1, 0, 1],
           action: { type: 'row', location: location(invoice.id, row) },
           title: 'Check how this charge adds up',
@@ -107,6 +121,7 @@ export function billSuggestions(data: Case): BillSuggestion[] {
       const first = repeats.get(key);
       if (!first) repeats.set(key, row);
       else candidates.push({
+        tool: 'duplicates',
         features: [0, 0, 1, 2],
         action: { type: 'row', location: location(invoice.id, row) },
         title: 'Compare two similar charges',

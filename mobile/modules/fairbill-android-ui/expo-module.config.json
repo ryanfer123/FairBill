@@ -5,7 +5,8 @@
   "android": {
     "modules": [
       "expo.modules.fairbillandroidui.FairBillReviewArtModule",
-      "expo.modules.fairbillandroidui.FairBillPanelModule"
+      "expo.modules.fairbillandroidui.FairBillPanelModule",
+      "expo.modules.fairbillandroidui.FairBillOrchestratorModule"
     ]
   }
 }

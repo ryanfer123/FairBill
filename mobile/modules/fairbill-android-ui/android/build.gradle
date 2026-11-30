@@ -8,7 +8,21 @@ version = '1.0.0'
 
 android {
   namespace 'expo.modules.fairbillandroidui'
+  ndkVersion "27.2.12479018"
+  externalNativeBuild {
+    cmake {
+      path 'src/main/cpp/CMakeLists.txt'
+      version '3.22.1'
+    }
+  }
   defaultConfig {
+    externalNativeBuild {
+      cmake {
+        arguments '-DANDROID_STL=c++_shared'
+        def source = System.getenv('FAIRBILL_LLAMA_CPP_SOURCE')
+        if (source) arguments "-DFETCHCONTENT_SOURCE_DIR_LLAMA_CPP=${source}"
+      }
+    }
     versionCode 1
     versionName '1.0.0'
   }

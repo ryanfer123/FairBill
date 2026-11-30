@@ -4,6 +4,8 @@ import { Checkbox } from 'react-native-paper';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { getBackend, money, parseRupees, request, type Case } from './api';
+import { chooseDeviceTool } from './device-orchestrator';
+import type { LedgerTool } from './workflow-tools';
 import { accountUser } from './cloud-auth';
 import { useFairBillTheme } from './theme';
 import { Button, Card, CurrencyText, Input, Message, SectionHeader, Sheet } from './ui';
@@ -25,6 +27,7 @@ export function GuestReview({ onClose, onAdopted }: {
 }) {
   const { ui } = useFairBillTheme();
   const [ledger, setLedger] = useState<Ledger>();
+  const [coordinated, setCoordinated] = useState<{ ledger: Ledger; tool: LedgerTool }>();
   const [ready, setReady] = useState(false);
   const [supportsAdoption, setSupportsAdoption] = useState(false);
   const [description, setDescription] = useState('');
@@ -40,6 +43,19 @@ export function GuestReview({ onClose, onAdopted }: {
   const locked = !!ledger?.transferOwner;
   const rows = ledger?.rows ?? [];
   const total = rows.reduce((sum, row) => sum + row.amount, 0);
+  const signature = (row: Charge) => JSON.stringify([row.description.toLowerCase(), row.units, row.amount]);
+  const repeated = new Set(rows.map(signature)).size < rows.length;
+  const mismatch = ledger?.invoiceTotal != null && ledger.invoiceTotal !== total;
+  const recommended = coordinated?.ledger === ledger ? coordinated?.tool : mismatch ? 'ledger_total' : repeated ? 'ledger_repeat' : undefined;
+
+  useEffect(() => {
+    if (!ledger || locked || !mismatch || !repeated) return;
+    let alive = true;
+    void chooseDeviceTool(['ledger_total', 'ledger_repeat']).then(tool => {
+      if (alive && (tool === 'ledger_total' || tool === 'ledger_repeat')) setCoordinated({ ledger, tool });
+    });
+    return () => { alive = false; };
+  }, [ledger, locked, mismatch, repeated]);
 
   useEffect(() => {
     let current = true;
@@ -149,6 +165,13 @@ export function GuestReview({ onClose, onAdopted }: {
           <Button label="Add charge" icon="plus" disabled={busy || !ready} onPress={addCharge} />
         </>}
       </Card>
+      {!locked && recommended && <Card>
+        <Text style={ui.small}>{coordinated?.ledger === ledger ? 'Suggested by the on-device assistant' : 'On-device suggestion'}</Text>
+        <SectionHeader>{recommended === 'ledger_total' ? 'Check the printed total' : 'Compare the matching entries'}</SectionHeader>
+        <Text style={ui.body}>{recommended === 'ledger_total'
+          ? 'The entered charges add up to a different amount. Look for discounts, deposits or charges you have yet to enter.'
+          : 'Two entered lines have the same description, quantity and amount. Compare them with the original bill.'}</Text>
+      </Card>}
       <Card>
         <SectionHeader>Compare totals</SectionHeader>
         <CurrencyText style={ui.label}>{`Charges entered: ${money(total)}`}</CurrencyText>

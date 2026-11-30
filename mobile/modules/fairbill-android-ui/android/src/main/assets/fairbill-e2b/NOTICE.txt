@@ -1,0 +1,12 @@
+Gemma 4 E2B Instruct by Google, distributed under Apache License 2.0.
+Source: https://huggingface.co/google/gemma-4-E2B-it
+
+The base assets are a text-only GGUF quantization by Unsloth (UD-IQ2_M).
+Source: https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/tree/0314792d7f1f7e229411f620751375812bb9faf2
+
+FairBill added a rank-4 task adapter trained on fictional billing cases and
+converted it from MLX safetensors into GGUF for use with the quantized base.
+The adapter does not contain patient records.
+
+The Android inference library is built from llama.cpp b12864, under the MIT license.
+Source: https://github.com/ggml-org/llama.cpp/tree/b12864

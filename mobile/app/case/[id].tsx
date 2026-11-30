@@ -1,8 +1,7 @@
 import { useFairBillTheme, themedStyles } from '../../src/theme';
 import { AppIcon } from '../../src/icons';
 import { PacketPreview } from '../../src/packet-preview';
-import { BillSuggestionCard, useBillSuggestion } from '../../src/bill-suggestion';
-import { suggestSupportingDocument } from '../../src/bill-checks';
+import { BillSuggestionCard, useBillSuggestion, useSupportingDocument } from '../../src/bill-suggestion';
 import { checkConfirmedBill, dismissBillAlert } from '../../src/review-alerts';
 import { supportsLocalPacketActions, performPacketAction, type PacketAction } from '../../src/redacted-pdf';
 import Animated from 'react-native-reanimated';
@@ -49,7 +48,7 @@ export default function CaseScreen() {
   const params = useLocalSearchParams<{ id: string; document?: string; section?: string }>();
   const id = typeof params.id === 'string' && caseID.test(params.id) ? params.id : '';
   const [data, setData] = useState<Case>();
-  const suggestion = useBillSuggestion(data?.id === id ? data : undefined);
+
   const [versioned, setVersioned] = useState(false);
   const [indiaReview, setIndiaReview] = useState(false);
   const [policyLookup, setPolicyLookup] = useState(false);
@@ -65,6 +64,10 @@ export default function CaseScreen() {
   const [discarding, setDiscarding] = useState(false);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('Review');
+  const suggestion = useBillSuggestion(data?.id === id ? data : undefined);
+  const preferredEvidence = accountUser()?.user_metadata?.preferred_evidence;
+  const nextDocument = useSupportingDocument(!hostedBuild && data?.id === id ? data : undefined,
+    preferredEvidence, tab === 'Act');
   const [overlay, setOverlay] = useState<Overlay>();
   const [assistantPlan, setAssistantPlan] = useState<SavedPlan>();
   const [directed, setDirected] = useState(false);
@@ -309,8 +312,6 @@ export default function CaseScreen() {
     && doc.sha256 === source.sha256 && doc.rows.some((row) =>
       row.id === source.row_id && row.page === source.page && row.line === source.line));
   const openEvidence = (entry: EvidenceView) => setOverlay({ type: 'evidence', entry });
-  const preferredEvidence = accountUser()?.user_metadata?.preferred_evidence;
-  const nextDocument = canAddEvidence ? suggestSupportingDocument(data, preferredEvidence) : undefined;
   const addEvidence = () => setOverlay({ type: 'intake', kind: hasInvoice &&
     (preferredEvidence === 'service_record' || preferredEvidence === 'settlement' || preferredEvidence === 'policy')
     ? preferredEvidence : undefined });
@@ -383,9 +384,9 @@ export default function CaseScreen() {
           </Card>}
         {ready && <ReviewChange data={data} onEvidence={openEvidence}
           onRevision={item => setOverlay({ type: 'revision', revision: item })} />}
-        {suggestion && <BillSuggestionCard suggestion={suggestion} busy={!!busy} onOpen={() => {
+        {suggestion && <BillSuggestionCard suggestion={suggestion.suggestion} coordinated={suggestion.coordinated} busy={!!busy} onOpen={() => {
           if (working.current) return;
-          const action = suggestion.action;
+          const action = suggestion.suggestion.action;
           if (action.type === 'finding') takeAssistantAction(action);
           else setOverlay({ type: 'review', id: action.location.documentId, rowId: action.location.rowId });
         }} />}

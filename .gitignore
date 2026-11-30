@@ -15,3 +15,9 @@ mobile/ios/
 *.jks
 artifacts/*.apk
 .DS_Store
+
+# Android native compilation outputs
+mobile/modules/fairbill-android-ui/android/.cxx/
+mobile/modules/fairbill-android-ui/android/build/
+artifacts/*.aab
+artifacts/*.apks

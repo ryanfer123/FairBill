@@ -1,5 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { dirname, join } = require('node:path');
 const { billSuggestions, rankBillSuggestions, suggestSupportingDocument } = require(process.env.FAIRBILL_COMPILED_BILL_CHECKS);
 
 function charge(id, fields = {}) {
@@ -82,4 +83,19 @@ test('device suggestions stay quiet on clean reviews and separate practice cases
   assert.deepEqual(billSuggestions(snapshot([charge('1')])), []);
   assert.deepEqual(billSuggestions(snapshot([charge('1', { amount: 1 })], { sample: true })), []);
   assert.equal(rankBillSuggestions([]), -1);
+});
+
+test('the coordinator receives grounded tool names only and keeps an available fallback first', () => {
+  const { reviewMenu } = require(join(dirname(process.env.FAIRBILL_COMPILED_BILL_CHECKS), 'workflow-tools.js'));
+  const suggestions = billSuggestions(snapshot([charge('1'), charge('2'), charge('3', { amount: 100 })]));
+  assert.deepEqual(reviewMenu(suggestions, rankBillSuggestions(suggestions)), ['arithmetic', 'duplicates']);
+  assert.deepEqual(reviewMenu([{ tool: 'duplicates' }, { tool: 'duplicates' }], 1), ['duplicates']);
+  assert.deepEqual(reviewMenu([{ tool: 'duplicates' }, {}], 1), []);
+  const source = { document_id: 'invoice', row_id: '1', sha256: 'source-hash', page: 1, line: 1 };
+  const data = snapshot([charge('1')], { investigated_revision: 3, findings: [
+    { id: 'a', check: 'line_arithmetic', status: 'active', evidence: [source] },
+    { id: 'd', check: 'duplicates', status: 'active', evidence: [{ ...source, sha256: 'old-hash' }] },
+    { id: 't', check: 'tariffs', status: 'active', evidence: [source] },
+  ] });
+  assert.deepEqual(reviewMenu(billSuggestions(data), 0), ['arithmetic']);
 });

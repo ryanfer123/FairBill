@@ -13,6 +13,7 @@ import { AppearanceSettingsProvider, useStoredAppearance } from '../src/appearan
 import { SignIn } from '../src/account';
 import { accountState, cloudBuild, listenAccount } from '../src/cloud-auth';
 import { fairBillThemes, FairBillThemeProvider } from '../src/theme';
+import { prepareDeviceOrchestrator } from '../src/device-orchestrator';
 import { fonts } from '../src/typography';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -34,6 +35,12 @@ export default function Layout() {
   useEffect(() => {
     if (ready) void SystemUI.setBackgroundColorAsync(backgroundColor).catch(() => undefined);
   }, [ready, backgroundColor]);
+
+  useEffect(() => {
+    if (!ready || (cloudBuild && session !== 'signed-in')) return;
+    const timer = setTimeout(prepareDeviceOrchestrator, 1000);
+    return () => clearTimeout(timer);
+  }, [ready, session]);
 
   if (!ready) return null;
   const barStyle = appearance.dark ? 'light' : 'dark';
