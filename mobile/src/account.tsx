@@ -133,9 +133,15 @@ export function SignIn({ restoring }: { restoring: boolean }) {
 const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', help: 'Help with a bill', tutorial: 'Try a bill review', whatsNew: 'What’s new', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', signOut: 'Sign out', invite: 'Tester access' };
 
 const assistantTools = [
-  { title: 'Read a scan', icon: 'scan-bill', tone: 'blue', detail: 'Choose between straightening a photo and trying the detailed table reader.' },
-  { title: 'Review charges', icon: 'check-square', tone: 'lavender', detail: 'Pick which verified billing question to show first.' },
-  { title: 'Find evidence', icon: 'folder', tone: 'action', detail: 'Suggest a supporting document that could explain a charge.' },
+  { title: 'Read a scan', icon: 'scan-bill', tone: 'blue', detail: 'Straighten the image or use the detailed reader.' },
+  { title: 'Review charges', icon: 'check-square', tone: 'lavender', detail: 'Prioritize a verified billing question.' },
+  { title: 'Find evidence', icon: 'folder', tone: 'action', detail: 'Suggest the next supporting document.' },
+] as const;
+
+const releaseHighlights = [
+  { title: 'Clearer loading screens', icon: 'refresh-cw', tone: 'lavender', detail: 'See when FairBill is opening a case, reading a document, or checking evidence.' },
+  { title: 'Better reading for difficult photos', icon: 'camera', tone: 'blue', detail: 'A detailed table reader helps recover charges from angled or hard-to-read photos.' },
+  { title: 'Model setup that resumes', icon: 'download', tone: 'action', detail: 'Check Wi-Fi, see real progress, and retry a timed-out download without starting over.' },
 ] as const;
 
 function AssistantArchitecture() {
@@ -144,26 +150,49 @@ function AssistantArchitecture() {
   return <Card>
     <SectionHeader>How the on-device assistant works</SectionHeader>
     <View style={styles.modelHub}>
-      <AppIcon name="layers" size={28} color={color.accentInk} />
+      <View style={styles.hubIcon}><AppIcon name="layers" size={26} color={color.accentInk} /></View>
       <View style={styles.modelBody}>
-        <Text accessibilityRole="header" style={[ui.label, { color: color.accentInk }]}>Gemma E2B</Text>
-        <Text style={[ui.small, { color: color.accentInk }]}>Chooses a verified tool on supported Android phones</Text>
+        <Text accessibilityRole="header" style={[ui.label, { color: color.accentInk }]}>FairBill Gemma E2B</Text>
+        <Text style={[ui.small, { color: color.accentInk }]}>Chooses a tool on your phone</Text>
       </View>
     </View>
     <View style={styles.modelTools}>
       {assistantTools.map(({ title, icon, tone, detail }) => <View key={title} style={styles.modelBranch}>
         <View style={styles.modelConnector} />
-        <View style={[styles.modelTool, { backgroundColor: color[tone] }]}>
-          <AppIcon name={icon} size={22} color={color.accentInk} />
+        <View style={styles.modelTool}>
+          <View style={[styles.toolIcon, { backgroundColor: color[tone] }]}><AppIcon name={icon} size={21} color={color.accentInk} /></View>
           <View style={styles.modelBody}>
-            <Text accessibilityRole="header" style={[ui.label, { color: color.accentInk }]}>{title}</Text>
-            <Text style={[ui.small, { color: color.accentInk }]}>{detail}</Text>
+            <Text accessibilityRole="header" style={ui.label}>{title}</Text>
+            <Text style={ui.small}>{detail}</Text>
           </View>
         </View>
       </View>)}
     </View>
-    <Divider />
-    <Text style={ui.body}>FairBill verifies amounts and evidence. You approve what leaves the app.</Text>
+    <View style={styles.verifiedResult}>
+      <AppIcon name="shield" size={24} color={color.primary} />
+      <View style={styles.modelBody}>
+        <Text accessibilityRole="header" style={ui.label}>FairBill verifies the result</Text>
+        <Text style={ui.small}>Code checks amounts and evidence. You approve outreach.</Text>
+      </View>
+    </View>
+  </Card>;
+}
+
+function ReleaseHighlights() {
+  const { color, ui } = useFairBillTheme();
+  const styles = useSettings();
+  return <Card>
+    <SectionHeader>Also in 3.0.0</SectionHeader>
+    {releaseHighlights.map(({ title, icon, tone, detail }, index) => <View key={title} style={ui.stack}>
+      {index > 0 && <Divider />}
+      <View style={styles.releaseRow}>
+        <View style={[styles.toolIcon, { backgroundColor: color[tone] }]}><AppIcon name={icon} size={21} color={color.accentInk} /></View>
+        <View style={styles.modelBody}>
+          <Text accessibilityRole="header" style={ui.label}>{title}</Text>
+          <Text style={ui.small}>{detail}</Text>
+        </View>
+      </View>
+    </View>)}
   </Card>;
 }
 
@@ -314,8 +343,9 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
       </Card>}
       {panel === 'status' && <ConnectionStatus />}
       {panel === 'whatsNew' && <>
-        {!!appVersion && <NativePanel title={`Version ${appVersion}`} detail="The latest changes in FairBill." />}
+        {!!appVersion && <NativePanel title={`Version ${appVersion}`} />}
         <AssistantArchitecture />
+        <ReleaseHighlights />
       </>}
       {panel === 'about' && <Card>
         <Mark size={44} />
@@ -356,12 +386,18 @@ const useSettings = themedStyles(({ color }) => StyleSheet.create({
   identity: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   group: { backgroundColor: color.card, borderWidth: 1, borderColor: color.outline, borderRadius: 12, overflow: 'hidden' },
   row: { minHeight: 54, paddingHorizontal: 16, paddingVertical: 12, gap: 14, alignItems: 'center', flexDirection: 'row' },
-  modelHub: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1,
+  modelHub: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 10, borderWidth: 1,
     borderColor: color.outline, borderRadius: 10, backgroundColor: color.mint },
+  hubIcon: { padding: 7, borderRadius: 8, borderWidth: 1, borderColor: color.accentInk },
   modelBody: { flex: 1, gap: 2 },
-  modelTools: { marginLeft: 12, borderLeftWidth: 1, borderColor: color.outline, gap: 8, marginTop: -12, paddingTop: 12 },
+  modelTools: { marginLeft: 16, borderLeftWidth: 1, borderColor: color.outline, gap: 6, marginTop: -10, paddingTop: 10 },
   modelBranch: { flexDirection: 'row', alignItems: 'center' },
   modelConnector: { width: 12, borderTopWidth: 1, borderColor: color.outline },
-  modelTool: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 10, borderRadius: 8 },
+  modelTool: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 7,
+    borderWidth: 1, borderColor: color.line, borderRadius: 8 },
+  toolIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  verifiedResult: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 8,
+    backgroundColor: color.primaryContainer },
+  releaseRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   pressed: { opacity: 0.62 },
 }));
