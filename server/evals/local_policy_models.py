@@ -64,6 +64,15 @@ class JsonWorker:
         self.proc.stdout.close()
 
 
+def action_prompt(menu):
+    from .investigation_policy import LABELS
+
+    options = "\n".join(f"{action}: {LABELS[action]}" for action in menu.actions)
+    facts = "\n".join(menu.facts)
+    return ("Choose the next useful check. Prefer resolving an open evidence question before stopping. "
+              "Ask for a document only when it is needed. Use only the given action IDs.\n"
+              f"{facts}\nAvailable actions:\n{options}")
+
 class Gemma:
     def __init__(self, binary, weights, sha256, *, request_timeout=8, backend="cpu", stderr=DEVNULL):
         cold_start = monotonic()
@@ -110,15 +119,11 @@ class Gemma:
             self.stop_sampling.wait(0.1)
 
     def __call__(self, menu):
-        from .investigation_policy import Decision, LABELS
+        from .investigation_policy import Decision
 
         schema = {"type": "object", "properties": {"action": {"type": "string", "enum": menu.actions}},
                   "required": ["action"], "additionalProperties": False}
-        options = "\n".join(f"{action}: {LABELS[action]}" for action in menu.actions)
-        facts = "\n".join(menu.facts)
-        prompt = ("Choose the next useful check. Prefer resolving an open evidence question before stopping. "
-                  "Ask for a document only when it is needed. Use only the given action IDs.\n"
-                  f"{facts}\nAvailable actions:\n{options}")
+        prompt = action_prompt(menu)
         payload = {"messages": [{"role": "user", "content": prompt}], "max_tokens": 32,
                    "temperature": 0, "chat_template_kwargs": {"enable_thinking": False},
                    "response_format": {"type": "json_schema", "schema": schema}}

@@ -164,3 +164,21 @@ def test_gemma_rejects_the_wrong_checkpoint_before_starting(tmp_path):
     checkpoint.write_bytes(b"fictional placeholder for the checksum test")
     with pytest.raises(ValueError, match="Checksum mismatch"):
         Gemma(tmp_path / "never-started", checkpoint, "0" * 64)
+
+
+def test_synthetic_adapter_examples_exclude_every_reachable_heldout_prompt():
+    import json
+
+    from evals.gemma_training_data import TRAIN_EXAMPLES, VALID_EXAMPLES, build_examples, heldout_prompts
+
+    batches = build_examples()
+    assert [len(batches["train"]), len(batches["valid"])] == [TRAIN_EXAMPLES, VALID_EXAMPLES]
+    seen = heldout_prompts()
+    for examples in batches.values():
+        for example in examples:
+            request, answer = example["messages"]
+            prompt = request["content"]
+            assert prompt not in seen
+            seen.add(prompt)
+            action = json.loads(answer["content"])["action"]
+            assert f"\n{action}: " in prompt

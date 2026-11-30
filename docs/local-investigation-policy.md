@@ -58,3 +58,42 @@ Each Gemma variant attempted 10 ambiguous decisions across five cases. The warm 
 E4B missed the 8-second warm latency target and did not improve the case outcomes. E2B met the local performance targets and is the candidate for a separate adapter pilot. Its usable-answer rate is 40%. Keep rules as the default. The RSS figures are sampled host process values. They do not establish relative total unified-memory usage.
 
 The flag-off run and missing-checkpoint fallback were also exercised. The parity suite passed 159 backend tests, 42 mobile tests and TypeScript checks. The experiment was verified on the Mac. Samsung runtime remains unmeasured.
+
+## E2B adapter pilot
+
+This is a separate training experiment with the [4-bit text-only E2B MLX conversion](https://huggingface.co/ddalcu/gemma-4-e2b-it-4bit-textonly/tree/0ac4fb7c45adbadbf71429950cf863bdb5e54fda). Its publisher excluded the vision and audio modules. The pilot preserves the text model weights and learns a small LoRA adapter. Its before-and-after comparison uses that same MLX base and runtime in both arms. The earlier llama.cpp comparisons use a different quantization and execution backend.
+
+The generator uses 80 fictional training prompts and 20 separate validation prompts. Labels come from the rules policy. It excludes exact prompts reachable through any allowed check order in the original held-out cases. The held-out cases are only used for the final before-and-after comparison. The pilot uses rank 4 on Q and output projections in four layers, 24 updates, seed 47, batch size 1, prompt masking and gradient checkpointing. The longest training or validation conversation was 238 tokens.
+
+From `server/`, use the following commands with a separately provisioned MLX environment and checkpoint. The pinned training model's `model.safetensors` SHA-256 is `a3a02fa41f520eef689fa5d3533b36d2208438255ed207430e765e160d530047`. Its tokenizer SHA-256 is `cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f`.
+
+```sh
+uv venv --python 3.13 /tmp/fairbill-mlx
+uv pip install --python /tmp/fairbill-mlx/bin/python \
+  'mlx-lm[train]==0.32.2' 'mlx==0.32.2' 'transformers==5.10.2'
+python -m evals.gemma_training_data /tmp/fairbill-lora-data
+
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 \
+  /tmp/fairbill-mlx/bin/python -m mlx_lm lora -c evals/gemma_e2b_lora.yaml \
+  --model /tmp/fairbill-e2b-mlx --data /tmp/fairbill-lora-data --adapter-path /tmp/fairbill-e2b-adapter
+
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 \
+  python -m evals.measure_gemma_adapter --mlx-python /tmp/fairbill-mlx/bin/python \
+  --model /tmp/fairbill-e2b-mlx --adapter /tmp/fairbill-e2b-adapter \
+  --output /tmp/fairbill-e2b-adapter-results.json
+```
+
+The adapter evaluator uses greedy decoding and the same 32-token limit for both arms. It validates the exact JSON object and existing menu in code and falls back to rules if an answer is unusable. The rate of usable model decisions, completed checks and measured case latency matter more than the training loss by itself.
+
+### Adapter results
+
+The 24-update pilot completed on the Apple M2. It trained about 131,000 parameters, or 0.003% of the model. The resulting adapter file is 526,244 bytes. Validation loss went from 7.747 to 1.389.
+
+| Same MLX base and runtime | Usable actions | Missed important checks | Clean false flags | Redundant checks | Warm Gemma case p50 / p95 | Process-cold first case | MLX peak allocated |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Untuned | 0/10 | 0/17 | 0 | 0 | 1.31 / 2.55 s | 9.41 s | 2,699 MiB |
+| Rank-4 LoRA | 10/10 | 0/17 | 0 | 0 | 0.64 / 1.44 s | 10.08 s | 2,692 MiB |
+
+The tuned model generated 65 tokens across the ambiguous requests, down from 222. The reported warm p95 fell by about 44%. Cold startup was slower in this run. Both arms chose an acceptable first action on all 14 cases and reproduced the second lab-order result. The untuned arm's case results depended on rules fallback. This pilot supports improved action formatting and warm speed on fictional data. The small holdout and single-host timing do not establish production or Samsung performance. Rules remain the default.
+
+The final parity suite passed 160 backend tests, 42 mobile tests and TypeScript checks. The dataset separation test enumerated every reachable held-out prompt and verified its exclusion from both generated splits. Base weights, the adapter, generated data and raw run artifacts were stored locally outside the source checkout.
