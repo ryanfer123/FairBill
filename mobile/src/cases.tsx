@@ -203,9 +203,9 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
         onPress={() => setFull(false)} />}
       {!busy && !error && !hasMatches && <View style={styles.empty}>
         <CaseTray />
-        <Text style={[ui.heading, styles.center]}>{archiveView && filter === 'all' ? 'No archived cases here'
+        <Text accessibilityRole="header" style={ui.heading}>{archiveView && filter === 'all' ? 'No archived cases here'
           : filter === 'complete' ? 'No reviewed cases here' : filter === 'open' ? 'No cases in review here' : 'No cases yet'}</Text>
-        <Text style={[ui.body, styles.center]}>{after ? 'Load more cases to check the next page.'
+        <Text style={ui.body}>{after ? 'Load more cases to check the next page.'
           : archiveView && filter === 'all' ? 'Use the options beside a case to archive it.'
           : !visible.length ? 'Cases appear here after you start a bill review.' : 'Try another filter to see your other cases.'}</Text>
         {!archiveView && !visible.length && !after && <Button label="Start a bill review" onPress={onStart} />}
@@ -245,7 +245,6 @@ const useStyles = themedStyles(({ color }) => StyleSheet.create({
   shelf: { gap: 12 },
   notice: { color: color.primary, fontFamily: font.medium },
   archiveBack: { minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center' },
-  empty: { alignItems: 'center', padding: 22, gap: 10, borderRadius: 12, borderColor: color.outline,
-    borderWidth: 1, backgroundColor: color.card },
-  center: { textAlign: 'center' },
+  empty: { padding: 16, gap: 10, borderRadius: 12, borderColor: color.outline,
+    borderWidth: 1.5, backgroundColor: color.card, boxShadow: `2px 3px 0px ${color.stamp}` },
 }));

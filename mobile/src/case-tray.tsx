@@ -3,7 +3,7 @@ import { useFairBillTheme } from './theme';
 
 export function CaseTray() {
   const { color, dark } = useFairBillTheme();
-  return <Svg width="100%" height={150} viewBox="0 0 280 150" accessible={false} importantForAccessibility="no">
+  return <Svg width={86} height={68} viewBox="68 14 150 118" accessible={false} importantForAccessibility="no">
     <Path d="M79 72a10 10 0 0 1 10-10h111a10 10 0 0 1 10 10v43a10 10 0 0 1-10 10H89a10 10 0 0 1-10-10Z" fill={color.stamp} />
     <G strokeLinejoin="round" strokeLinecap="round" stroke={color.ink} strokeWidth={2}>
       <Path d="M75 111V57a10 10 0 0 1 10-10h30l10 10h68a10 10 0 0 1 10 10v44Z"

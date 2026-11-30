@@ -102,7 +102,8 @@ export function SignIn({ restoring }: { restoring: boolean }) {
 const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', help: 'Help with a bill', whatsNew: 'What’s new', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', invite: 'Tester access' };
 
 const releaseChanges = [
-  { title: 'A clearer bill check', detail: 'Scan, upload, or paste from Summary. New illustrations show where you are in a review.' },
+  { title: 'An easier way to start a review', detail: 'Scan from the top of Summary, or choose Upload a file or Paste text from the new list.' },
+  { title: 'A clearer case library', detail: 'If a list has no cases, the page explains how to start a review or where to look next.' },
   { title: 'True-black dark mode', detail: 'Black backgrounds and neutral cards. Choose Light, Dark, or System in Appearance.' },
   { title: 'A profile icon you pick', detail: 'Choose a character in Profile. Save it to see it in the app header.' },
   { title: 'Keep or discard edits', detail: 'FairBill’s own confirmations let you keep editing or leave without saving.' },
