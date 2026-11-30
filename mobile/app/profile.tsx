@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { useNavigation, usePreventRemove } from 'expo-router/react-navigation';
 import { useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Chip } from 'react-native-paper';
 import { accountUser, listenAccount, profileIcons, readProfileIcon, updateProfile, type PreferredEvidence, type ProfileIcon } from '../src/cloud-auth';
 import { AppIcon } from '../src/icons';
 import { ProfileAvatar, profileIconLabels } from '../src/profile-avatar-icons';
 import { radius, themedStyles, useFairBillTheme } from '../src/theme';
-import { ActionBar, Button, Card, IconButton, Input, Message, Screen, SectionHeader } from '../src/ui';
+import { ActionBar, Button, Card, DiscardChangesSheet, IconButton, Input, Message, Screen, SectionHeader } from '../src/ui';
 
 const preferences: { value: PreferredEvidence; label: string }[] = [
   { value: 'service_record', label: 'Service record' },
@@ -70,16 +70,15 @@ function ProfileForm({ user }: { user: User }) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
+  const [pendingExit, setPendingExit] = useState<(() => void) | null>(null);
   const working = useRef(false);
   const pendingIcon = draft.icon !== stored.icon;
   const dirty = pendingIcon || draft.name.trim() !== stored.name || draft.state.trim() !== stored.state || draft.evidence !== stored.evidence;
 
   usePreventRemove(dirty || saving, ({ data }) => {
     if (working.current) return;
-    Alert.alert('Discard profile changes?', 'These changes will disappear when you leave.', [
-      { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard changes', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
-    ]);
+    Keyboard.dismiss();
+    setPendingExit(() => () => navigation.dispatch(data.action));
   });
 
   function edit(patch: Partial<typeof draft>) {
@@ -150,6 +149,9 @@ function ProfileForm({ user }: { user: User }) {
       {saved && <Text accessibilityLiveRegion="polite" style={ui.body}>Profile saved.</Text>}
       <Button label="Save profile" icon="check" busy={saving} disabled={!dirty} onPress={() => void save()} />
     </ActionBar>
+    {pendingExit && <DiscardChangesSheet title="Discard profile changes?"
+      message="Your saved profile stays the same. Edits made here will be lost."
+      onKeep={() => setPendingExit(null)} onDiscard={() => { setPendingExit(null); pendingExit(); }} />}
   </KeyboardAvoidingView>;
 }
 

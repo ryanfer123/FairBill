@@ -2,7 +2,7 @@ import { radius, themedStyles, useFairBillTheme } from './theme';
 import { StatusBar } from 'expo-status-bar';
 import { AppIcon, type IconName } from './icons';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
-import { AccessibilityInfo, Modal, Pressable, StyleSheet, Text, View, type TextProps } from 'react-native';
+import { AccessibilityInfo, Modal, Pressable, ScrollView, StyleSheet, Text, View, type TextProps } from 'react-native';
 import { Button as MaterialButton, Divider as MaterialDivider, IconButton as MaterialIconButton, ProgressBar, Surface, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Illustration } from './illustrations';
@@ -127,6 +127,18 @@ export function Message({ text, onClose }: { text: string; onClose?: () => void 
       </Pressable>}
     </View>
   );
+}
+
+export function DiscardChangesSheet({ title, message, onKeep, onDiscard, keepLabel = 'Keep editing', discardLabel = 'Discard changes' }:
+  { title: string; message: string; onKeep: () => void; onDiscard: () => void; keepLabel?: string; discardLabel?: string }) {
+  const { ui } = useFairBillTheme();
+  return <Sheet title={title} onClose={onKeep} bottom compact>
+    <ScrollView contentContainerStyle={ui.content} bounces={false}>
+      <Text style={ui.body}>{message}</Text>
+      <Button label={keepLabel} onPress={onKeep} />
+      <Button label={discardLabel} tone="destructive" onPress={onDiscard} />
+    </ScrollView>
+  </Sheet>;
 }
 
 export function Sheet({ title, children, onClose, bottom = false, compact = false }:

@@ -4,7 +4,7 @@ import { AppIcon } from './icons';
 import { cloudBuild } from './cloud-auth';
 import { pickDocument, type CaptureMethod, type PickedDocument } from './document-picker';
 import { useRef, useState } from 'react';
-import { Alert, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Document, Kind, KINDS, money, newImportId, parseRupees, Row, RowType } from './api';
 import { ScanPreview, type ScanStage } from './scan-preview';
 import { CaptureOptions } from './capture-options';
@@ -12,7 +12,7 @@ import Animated from 'react-native-reanimated';
 import { evidenceReveal } from './motion';
 import { font } from './typography';
 import { Disclosure } from './disclosure';
-import { ActionBar, Badge, Button, Card, CurrencyText, Divider, IconButton, Input, LoadingState, Message, SectionHeader, Sheet } from './ui';
+import { ActionBar, Badge, Button, Card, CurrencyText, DiscardChangesSheet, Divider, IconButton, Input, LoadingState, Message, SectionHeader, Sheet } from './ui';
 
 export function Intake({ busy, startKind, onClose, onPaste, onFile, discarding, onDiscard }:
   { busy: boolean; discarding: boolean; onDiscard: () => void; startKind: Kind; onClose: () => void; onPaste: (kind: Kind, text: string) => Promise<void>;
@@ -146,6 +146,7 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
   const [fieldError, setFieldError] = useState<keyof EditFields>();
   const [showOriginal, setShowOriginal] = useState(false);
   const [previewUnavailable, setPreviewUnavailable] = useState(false);
+  const [discardPrompt, setDiscardPrompt] = useState<'row' | 'review'>();
   const scroll = useRef<ScrollView>(null);
   const ledgerTop = useRef(0);
   const rowOffsets = useRef<Record<string, number>>({});
@@ -235,16 +236,13 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
     if (busy) return;
     if (editing) {
       if (JSON.stringify(fields) !== JSON.stringify(editable(editing))) {
-        Alert.alert('Leave this edit?', 'Your other corrections will stay in this review.', [
-          { text: 'Keep editing', style: 'cancel' }, { text: 'Discard this edit', style: 'destructive', onPress: cancelEdit },
-        ]);
+        Keyboard.dismiss();
+        setDiscardPrompt('row');
       } else cancelEdit();
       return;
     }
     if (changed) {
-      Alert.alert('Leave without saving?', 'Your unconfirmed changes will be discarded.', [
-        { text: 'Keep reviewing', style: 'cancel' }, { text: 'Discard changes', style: 'destructive', onPress: onClose },
-      ]);
+      setDiscardPrompt('review');
     } else onClose();
   }
 
@@ -401,6 +399,16 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
             disabled={!rows.length || !!editing} busy={busy} onPress={() => void confirm()} />
       </ActionBar>}
     </KeyboardAvoidingView>
+    {discardPrompt && <DiscardChangesSheet
+      title={discardPrompt === 'row' ? 'Leave this edit?' : 'Leave without saving?'}
+      message={discardPrompt === 'row' ? 'Your other corrections will stay in this review.' : 'Your unconfirmed changes will be discarded.'}
+      keepLabel={discardPrompt === 'row' ? 'Keep editing' : 'Keep reviewing'}
+      discardLabel={discardPrompt === 'row' ? 'Discard this edit' : 'Discard changes'}
+      onKeep={() => setDiscardPrompt(undefined)} onDiscard={() => {
+        setDiscardPrompt(undefined);
+        if (discardPrompt === 'row') cancelEdit();
+        else onClose();
+      }} />}
   </Sheet>;
 }
 

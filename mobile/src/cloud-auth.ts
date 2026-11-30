@@ -11,11 +11,20 @@ export const cloudBuild = !!(origin && key);
 const refreshKey = 'fairbill_cloud_refresh';
 const verifierKey = 'fairbill_cloud_sign_in_verifier';
 export type PreferredEvidence = 'service_record' | 'settlement' | 'policy';
-export const profileIcons = ['default', 'sunrise', 'sprout', 'moon', 'mountain', 'kite'] as const;
+export const profileIcons = ['default', 'ari', 'mira', 'noor', 'sam', 'tara'] as const;
 export type ProfileIcon = typeof profileIcons[number];
-type ProfileMetadata = { display_name?: string; home_state?: string; preferred_evidence?: PreferredEvidence; profile_icon?: ProfileIcon };
+const previousProfileIcons = { sunrise: 'ari', sprout: 'mira', moon: 'noor', mountain: 'sam', kite: 'tara' } as const;
+type ProfileMetadata = {
+  display_name?: string;
+  home_state?: string;
+  preferred_evidence?: PreferredEvidence;
+  profile_icon?: ProfileIcon | keyof typeof previousProfileIcons;
+};
 
 export function readProfileIcon(value: unknown): ProfileIcon {
+  if (typeof value === 'string' && Object.hasOwn(previousProfileIcons, value)) {
+    return previousProfileIcons[value as keyof typeof previousProfileIcons];
+  }
   return profileIcons.find(icon => icon === value) ?? 'default';
 }
 type Session = { access_token: string; refresh_token: string; expires_in: number; user: { id: string; email?: string; user_metadata?: ProfileMetadata } };

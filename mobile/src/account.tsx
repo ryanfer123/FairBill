@@ -14,6 +14,7 @@ import { accountUser, cloudBuild, confirmSignInLink, requestSignInCode, restoreA
 import { Button, Card, Divider, IconButton, Input, Mark, Message, Screen, SectionHeader, Sheet } from './ui';
 
 const privacyUrl: string | undefined = Constants.expoConfig?.extra?.fairbillPrivacyUrl;
+const appVersion = Constants.expoConfig?.version;
 
 export function SignIn({ restoring }: { restoring: boolean }) {
   const { ui } = useFairBillTheme();
@@ -98,7 +99,14 @@ export function SignIn({ restoring }: { restoring: boolean }) {
   </Screen>;
 }
 
-const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', help: 'Help with a bill', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', invite: 'Tester access' };
+const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', help: 'Help with a bill', whatsNew: 'What’s new', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', invite: 'Tester access' };
+
+const releaseChanges = [
+  { title: 'A clearer bill check', detail: 'Scan, upload, or paste from Summary. New illustrations show where you are in a review.' },
+  { title: 'True-black dark mode', detail: 'Black backgrounds and neutral cards. Choose Light, Dark, or System in Appearance.' },
+  { title: 'A profile icon you pick', detail: 'Choose a character in Profile. Save it to see it in the app header.' },
+  { title: 'Keep or discard edits', detail: 'FairBill’s own confirmation sheets let you keep editing or leave without saving.' },
+];
 
 function SettingRow({ label, icon, onPress, disabled, danger = false, external = false }:
   { label: string; icon: IconName; onPress: () => void; disabled: boolean; danger?: boolean; external?: boolean }) {
@@ -178,6 +186,7 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
         <View style={ui.stack}>
           <SectionHeader>Help &amp; information</SectionHeader>
           <View style={settings.group}>
+            <SettingRow label="What’s new" icon="layers" disabled={busy} onPress={() => show('whatsNew')} /><Divider />
             <SettingRow label="Help with a bill" icon="message-circle" disabled={busy} onPress={() => show('help')} /><Divider />
             <SettingRow label="Service status" icon="alert-circle" disabled={busy} onPress={() => show('status')} /><Divider />
             <SettingRow label="About FairBill" icon="file-text" disabled={busy} onPress={() => show('about')} />
@@ -208,10 +217,18 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
         {cloudBuild && <><Divider /><Text style={ui.body}>FairBill uses the internet to sign in, save cases, and review documents.</Text></>}
       </Card>}
       {panel === 'status' && <ConnectionStatus />}
+      {panel === 'whatsNew' && <Card>
+        {!!appVersion && <SectionHeader>Version {appVersion}</SectionHeader>}
+        {releaseChanges.map(({ title, detail }, index) => <View key={title} style={ui.stack}>
+          {index > 0 && <Divider />}
+          <Text accessibilityRole="header" style={ui.label}>{title}</Text>
+          <Text style={ui.body}>{detail}</Text>
+        </View>)}
+      </Card>}
       {panel === 'about' && <Card>
         <Mark size={44} />
         <SectionHeader>FairBill</SectionHeader>
-        <Text style={ui.small}>Version {Constants.expoConfig?.version ?? '0.1.0'}</Text>
+        {!!appVersion && <Text style={ui.small}>Version {appVersion}</Text>}
         <Text style={ui.body}>Review hospital charges and collect the evidence you want to share with billing.</Text>
       </Card>}
       {panel === 'invite' && <Card>
