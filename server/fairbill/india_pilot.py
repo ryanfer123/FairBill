@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .documents import excerpt
 
 TARIFF_FROM = date(2026, 11, 1)
-TARIFF_VERIFIED_THROUGH = date(2026, 11, 24)
+TARIFF_VERIFIED_THROUGH = date(2026, 11, 30)
 TARIFF = "https://tmc.gov.in/assets/PDF/SoC.pdf#page=1"
 BOOKLET = "https://tmc.gov.in/event/upload/12112025_5/TMH_Brochure_%20patient%20booklet.pdf"
 POLICY_BASE = "https://www.newindia.co.in/assets/docs/know-more/health/new-india-mediclaim-policy/"
@@ -18,9 +18,12 @@ POLICIES = {
     "NIAHLIP25040V102425": POLICY_BASE + "PolicyClause_%20NewIndiaMediclaimPolicy.pdf",
 }
 CATEGORIES = ("NC", "C", "B", "A", "D", "FN")
-DAILY_RATES = {
-    "B001": dict(zip(CATEGORIES, (50, 420, 4200, 8200, 10000, 8200), strict=True)),
-    "B003": dict(zip(CATEGORIES, (90, 840, 4200, 7000, 8200, 7000), strict=True)),
+PAREL_RATES = {
+    "A001": ("registration", (10, 100, 500, 500, 500, 750)),
+    "A003": ("report", (5, 5, 5, 5, 5, 5)),
+    "A100": ("bill copy", (30, 30, 30, 30, 30, 30)),
+    "B001": ("day", (50, 420, 4200, 8200, 10000, 8200)),
+    "B003": ("day", (90, 840, 4200, 7000, 8200, 7000)),
 }
 DocumentID = Annotated[str, Field(min_length=1, max_length=80)]
 Category = Literal["NC", "C", "B", "A", "D", "FN"]
@@ -93,27 +96,32 @@ def record(doc, row):
     return RecordLine(document_id=doc["id"], page=row["page"], line=row["line"], quote=excerpt(doc, row))
 
 
-def compare_daily_rates(invoice, category):
+def compare_parel_rates(invoice, category):
     findings = []
     for row in invoice["rows"]:
         code = row["code"].upper()
         if (
-            row["type"] != "charge" or code not in DAILY_RATES
+            row["type"] != "charge" or code not in PAREL_RATES
             or not row["service_date"]
-            or row["units"] is None or row["amount"] is None or row["received"] is False
-            or (row["unit_price"] is not None and row["amount"] != row["units"] * row["unit_price"])
+            or row["units"] is None or row["unit_price"] is None or row["received"] is False
+            or row["amount"] != row["units"] * row["unit_price"]
         ):
             continue
         start = date.fromisoformat(row["service_date"])
-        days = row["units"]
-        if not TARIFF_FROM <= start <= TARIFF_VERIFIED_THROUGH or days > (TARIFF_VERIFIED_THROUGH - start + timedelta(days=1)).days:
+        unit, amounts = PAREL_RATES[code]
+        units = row["units"]
+        if not TARIFF_FROM <= start <= TARIFF_VERIFIED_THROUGH:
             continue
-        unit_paise = DAILY_RATES[code][category] * 100
-        expected = unit_paise * row["units"]
+        if unit == "day" and units > (TARIFF_VERIFIED_THROUGH - start + timedelta(days=1)).days:
+            continue
+        if unit == "registration" and units != 1:
+            continue
+        unit_rate = amounts[CATEGORIES.index(category)]
+        expected = unit_rate * 100 * units
         delta = row["amount"] - expected
         findings.append(ReferenceFinding(
-            title=f"{code} · Published daily rate",
-            detail=f"Category {category}, {row['units']} billed day(s) at ₹{unit_paise // 100:,} per day. "
+            title=f"{code} · Published {'daily rate' if unit == 'day' else 'charge'}",
+            detail=f"Category {category} · ₹{unit_rate:,} per {unit} × {units}. "
                    "Ask billing to explain any difference before requesting an adjustment.",
             source_url=TARIFF, citation=f"Tata Memorial Centre, Parel · 2024–27 v6 · p. 1 · {code} · {category}",
             record=record(invoice, row), billed_paise=row["amount"], reference_paise=expected,
@@ -141,11 +149,11 @@ def insurance_guidance(settlement, uin):
 def review_case(case, data: PilotInput):
     invoice = confirmed_document(case, data.invoice_id, "invoice")
     if isinstance(data, TariffInput):
-        findings = compare_daily_rates(invoice, data.category)
-        note = ("Published-rate comparisons cover B001 and B003 for supported dates. "
-                "Confirm the total number of days falls within that edition. Differences are questions for billing.")
+        findings = compare_parel_rates(invoice, data.category)
+        note = "Ask billing about any difference between the confirmed charge and the published rate."
         if not findings:
-            note = "No confirmed B001 or B003 daily charge matched the supported 1–24 November 2026 dates."
+            note = ("No confirmed line matched the supported Parel codes and service dates. "
+                    "Check the code, date, quantity and unit rate on the original bill.")
     elif isinstance(data, AidInput):
         guidance = {
             "NC": "Ask the hospital whether the NC category was applied to this bill.",

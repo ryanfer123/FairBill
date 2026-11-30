@@ -74,7 +74,7 @@ export function IndiaReview({ data, initial, onClose }: { data: Case; initial: R
           setSelected({ ...selected, invoice: value }); setConfirmed(false); clear();
         }} />
         {mode !== 'insurance' ? <>
-          <Text style={ui.body}>{mode === 'tariff' ? 'Select the category printed on the bill. This pilot covers room and ICU daily rates, codes B001 and B003, from 1–24 November 2026.'
+          <Text style={ui.body}>{mode === 'tariff' ? 'Select the category printed on the bill. This comparison covers registration, report printing, bill copies, and daily room or ICU charges dated 1–30 November 2026.'
             : 'Select the category shown on your Tata Memorial Hospital bill for guidance from the patient booklet.'}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(mode === 'aid' ? [...categories, 'BP', 'F'] as Category[] : categories).map((item) => <Chip key={item}
             selected={category === item} disabled={busy} accessibilityState={{ selected: category === item }}
@@ -88,7 +88,7 @@ export function IndiaReview({ data, initial, onClose }: { data: Case; initial: R
         </>}
         {mode !== 'aid' && <Checkbox.Item status={confirmed ? 'checked' : 'unchecked'} disabled={busy}
           label={mode === 'tariff'
-            ? 'I checked the Parel campus, category, tariff edition and billed days. The charges use this published tariff.'
+            ? 'I checked the Parel campus, category, dates, and billed units. This published tariff applies.'
             : 'The policy dates and UIN match this bill and settlement. I checked the schedule and endorsements for changes to this clause.'}
           onPress={() => { setConfirmed(!confirmed); clear(); }} />}
         <Button label="Review sources" icon="search" disabled={!allowed} busy={busy} onPress={() => void run()} />

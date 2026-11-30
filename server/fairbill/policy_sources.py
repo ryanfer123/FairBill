@@ -69,6 +69,18 @@ SOURCES = (
         excerpt="Patient assessment and slotting for different welfare schemes for financial assistance.",
         preceding_text="Advocacy & networking.",
     ),
+    RegisteredSource(
+        source=PolicySource(
+            id="actrec-navi-mumbai",
+            hospital="ACTREC, Navi Mumbai",
+            title="Out Patient Procedure",
+            url="https://actrec.gov.in/out-patient-procedure",
+            section="General patients",
+            next_step="Ask the ACTREC Front Office to connect you with a Medical Social Worker for a category assessment.",
+        ),
+        excerpt="The Medical Social Worker will interview general patients and depending on the patient's financial capacity will be assigned to ‘C’ or ‘NC’ categories.",
+        redirect_urls=("https://www.actrec.gov.in/out-patient-procedure",),
+    ),
 )
 
 

@@ -11,7 +11,7 @@ from fairbill.v1 import store
 
 AUTH = {"Authorization": f"Bearer {'a' * 64}"}
 OTHER = {"Authorization": f"Bearer {'b' * 64}"}
-AIIMS, VARANASI = policies.SOURCES
+AIIMS, VARANASI, ACTREC = policies.SOURCES
 PUBLIC_IP = "93.184.216.34"
 
 
@@ -39,7 +39,7 @@ def public_transport(monkeypatch):
     real_client = httpx.AsyncClient
 
     async def resolve(host):
-        assert host in {"aiims.edu", "www.aiims.edu", "mpmmcc.tmc.gov.in"}
+        assert host in {"aiims.edu", "www.aiims.edu", "mpmmcc.tmc.gov.in", "actrec.gov.in", "www.actrec.gov.in"}
         return PUBLIC_IP
 
     monkeypatch.setattr(policies, "_public_ip", resolve)
@@ -72,7 +72,7 @@ def test_catalog_and_patient_case_return_verified_source_without_disclosing_case
     public_transport(upstream)
     catalog = client.get("/v1/assistance/policy-sources")
     assert catalog.status_code == 200 and catalog.headers["cache-control"] == "no-store"
-    assert [entry["id"] for entry in catalog.json()] == [AIIMS.source.id, VARANASI.source.id]
+    assert [entry["id"] for entry in catalog.json()] == [AIIMS.source.id, VARANASI.source.id, ACTREC.source.id]
     assert calls == []
     case_path = path.removesuffix("/assistance/policy-lookup")
     imported = client.post(case_path + "/documents/text", headers={"Idempotency-Key": "fictional-source"}, json={

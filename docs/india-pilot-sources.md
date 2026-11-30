@@ -1,6 +1,6 @@
 # India pilot sources
 
-Last checked 24 November 2026. FairBill's hosted India source review supports selected Tata Memorial Parel charges and New India Mediclaim clauses. A comparison requires the patient to confirm the source applies to their documents.
+Parel tariff rechecked 30 November 2026. FairBill compares selected Tata Memorial Parel charges and checks specific New India Mediclaim clauses. A comparison requires the patient to confirm the source applies to their documents.
 
 | Review | Official source | Match before showing a finding |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ The insurer's [blank health claim form](https://www.newindia.co.in/cms/24b38b03-
 
 ## Pilot validation
 
-In a hosted case, open **Review India price and policy sources** after confirming the bill and running the base checks. The review compares daily room and ICU charges for `B001` and `B003`. It covers service days from 1 November through the source verification date of 24 November 2026. Choose the printed category and confirm that the Parel schedule applies to the entire billed span. Update the supported date range only after checking the published edition again.
+In a hosted case, open **Check hospital prices and policy** after confirming the bill and running the base checks. The review compares registration (`A001`), report printing (`A003`), duplicate bill printing (`A100`), daily room (`B001`) and daily ICU (`B003`) charges under the Parel schedule. It covers 1–30 November 2026 and requires an explicit billed unit rate. Choose the printed category and confirm that the schedule applies to the entire billed span. Recheck the published edition before advancing the supported date range.
 
 The policy review requires a confirmed invoice, issued policy and corresponding settlement advice. It matches the selected UIN to the policy text and points to clause 3.2 for room-related deductions. Assistance guidance follows the category shown on the Tata Memorial bill and directs the patient to the hospital. Reference differences are shown separately from the calculated scenario. The review does not issue eligibility decisions, calculate insurance reimbursement or persist new case data.
 
@@ -23,12 +23,13 @@ The API tests use synthetic invoice, policy and settlement records, including a 
 
 ## Live hospital assistance pages
 
-The lookup supports two hospital locations that can be checked directly over HTTPS.
+The lookup supports three hospital locations that can be checked directly over HTTPS.
 
 | Hospital | Official source | Section |
 | --- | --- | --- |
 | AIIMS New Delhi, R.P. Centre | [Patient Welfare Services](https://aiims.edu/index.php/en/2023-07-19-08-55-03) | Exemption of Hospital Levy charges for BPL and Indigent patients |
 | MPMMCC, Varanasi | [Medical Social Services](https://mpmmcc.tmc.gov.in/departments/medical-social-works) | The services provided by the department include |
+| ACTREC, Navi Mumbai | [Out Patient Procedure](https://actrec.gov.in/out-patient-procedure) | General patients |
 
 In a case, open **Help with paying**, choose the hospital and campus, and tap **Check official page**. The assistant’s assistance goal opens the same screen. The lookup does not need an uploaded or confirmed bill. The Parel booklet and bill-category guidance remain available separately.
 
