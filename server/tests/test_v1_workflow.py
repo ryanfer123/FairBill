@@ -259,9 +259,14 @@ def test_packet_route_for_a_fresh_invoice_keeps_rupees_and_omits_private_source(
     assert exported.headers["Cache-Control"] == "no-store"
     with pymupdf.open(stream=exported.content, filetype="pdf") as pdf:
         text = "\n".join(page.get_text() for page in pdf)
-    for output in ("\n".join(preview.json()["lines"]), text):
+    preview_text = "\n".join(preview.json()["lines"])
+    assert "Revision history" in preview_text and "Earlier reviews" in text
+    assert "What to ask about" in text and "Open question" in text
+    for output in (preview_text, text):
         assert "Original invoice: ₹740.00" in output
-        assert "Revision history" in output
+        assert "Source: Hospital invoice, page 1, line 6" in output
+        assert "Conditional adjustments" not in output
+        assert "Insurer deduction to explain" not in output
         assert "Nora QA Fixture" not in output
         assert "packet-test@example.invalid" not in output
 

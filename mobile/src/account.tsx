@@ -114,7 +114,7 @@ const panelTitles = { main: 'Settings', management: 'Account management', appear
 
 const releaseChanges = [
   { title: 'Try a bill review before signing in', detail: 'Practise confirming charges and adding a second lab order without uploading a document.' },
-  { title: 'A clearer evidence packet', detail: 'Read the amounts, questions and revision history in separate sections before opening or saving the PDF.' },
+  { title: 'A clearer evidence packet', detail: 'See what to ask about, the amount in question and the exact page and line to check.' },
   { title: 'Review Indian itemised bills', detail: 'Confirm itemised charges, discounts and the printed bill total. Open the bill source from the review.' },
   { title: 'Check insurer deductions', detail: 'Add final settlement advice and trace supported deductions to the printed amounts.' },
   { title: 'See published hospital sources', detail: 'Compare supported Tata Memorial rates and check public assistance pages for selected hospital campuses.' },
