@@ -4,7 +4,6 @@ import { font } from './typography';
 import { BillReviewSteps } from './first-run';
 import { BillTutorial, BillTutorialArt } from './bill-tutorial';
 import { AppearanceChoices } from './appearance';
-import { NativePanel } from './native-panel';
 import { GuestReview } from './guest-review';
 import Constants from 'expo-constants';
 import { useEffect, useRef, useState } from 'react';
@@ -139,16 +138,15 @@ const assistantTools = [
 ] as const;
 
 const releaseHighlights = [
-  { title: 'Clearer loading screens', icon: 'refresh-cw', tone: 'lavender', detail: 'See when FairBill is opening a case, reading a document, or checking evidence.' },
-  { title: 'Better reading for difficult photos', icon: 'camera', tone: 'blue', detail: 'A detailed table reader helps recover charges from angled or hard-to-read photos.' },
-  { title: 'Model setup that resumes', icon: 'download', tone: 'action', detail: 'Check Wi-Fi, see real progress, and retry a timed-out download without starting over.' },
+  { title: 'Refresh your cases', icon: 'refresh-cw', tone: 'action', detail: 'Refresh from Cases or Archived cases. If the connection drops, your list and filter stay in place while you retry.' },
+  { title: 'See when download becomes verification', icon: 'shield', tone: 'blue', detail: 'First-time setup now shows download progress and model verification as separate steps.' },
+  { title: 'Keep your download progress', icon: 'download', tone: 'lavender', detail: 'Retry after a timeout and pick up from the bytes FairBill already saved.' },
 ] as const;
 
 function AssistantArchitecture() {
   const { color, ui } = useFairBillTheme();
   const styles = useSettings();
   return <Card>
-    <SectionHeader>How the on-device assistant works</SectionHeader>
     <View style={styles.modelHub}>
       <View style={styles.hubIcon}><AppIcon name="layers" size={26} color={color.accentInk} /></View>
       <View style={styles.modelBody}>
@@ -178,22 +176,44 @@ function AssistantArchitecture() {
   </Card>;
 }
 
-function ReleaseHighlights() {
+function ReleaseNotes() {
   const { color, ui } = useFairBillTheme();
   const styles = useSettings();
-  return <Card>
-    <SectionHeader>Also in 3.0.0</SectionHeader>
-    {releaseHighlights.map(({ title, icon, tone, detail }, index) => <View key={title} style={ui.stack}>
-      {index > 0 && <Divider />}
-      <View style={styles.releaseRow}>
-        <View style={[styles.toolIcon, { backgroundColor: color[tone] }]}><AppIcon name={icon} size={21} color={color.accentInk} /></View>
+  const [showAssistant, setShowAssistant] = useState(false);
+  return <>
+    <Card tone="tonal">
+      <View style={styles.releaseIntro}>
+        <Mark size={46} />
         <View style={styles.modelBody}>
-          <Text accessibilityRole="header" style={ui.label}>{title}</Text>
-          <Text style={ui.small}>{detail}</Text>
+          {!!appVersion && <Text style={ui.kicker}>Version {appVersion}</Text>}
+          <Text accessibilityRole="header" style={ui.heading}>Easier case refresh and setup</Text>
         </View>
       </View>
-    </View>)}
-  </Card>;
+    </Card>
+    <Card>
+      <SectionHeader>In this update</SectionHeader>
+      {releaseHighlights.map(({ title, icon, tone, detail }, index) => <View key={title} style={ui.stack}>
+        {index > 0 && <Divider />}
+        <View style={styles.releaseRow}>
+          <View style={[styles.toolIcon, { backgroundColor: color[tone] }]} accessible={false}>
+            <AppIcon name={icon} size={21} color={color.accentInk} />
+          </View>
+          <View style={styles.modelBody}>
+            <Text accessibilityRole="header" style={ui.label}>{title}</Text>
+            <Text style={ui.small}>{detail}</Text>
+          </View>
+        </View>
+      </View>)}
+    </Card>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded: showAssistant }}
+      onPress={() => setShowAssistant(open => !open)}
+      style={({ pressed }) => [styles.group, styles.row, pressed && styles.pressed]}>
+      <AppIcon name="layers" size={21} color={color.primary} />
+      <Text style={[ui.label, ui.grow]}>How the on-device assistant works</Text>
+      <AppIcon name={showAssistant ? 'chevron-down' : 'chevron-right'} size={18} color={color.primary} />
+    </Pressable>
+    {showAssistant && <AssistantArchitecture />}
+  </>;
 }
 
 function SettingRow({ label, icon, onPress, disabled, danger = false, external = false }:
@@ -342,11 +362,7 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
         {cloudBuild && <><Divider /><Text style={ui.body}>FairBill uses the internet to sign in, save cases, and review documents.</Text></>}
       </Card>}
       {panel === 'status' && <ConnectionStatus />}
-      {panel === 'whatsNew' && <>
-        {!!appVersion && <NativePanel title={`Version ${appVersion}`} />}
-        <AssistantArchitecture />
-        <ReleaseHighlights />
-      </>}
+      {panel === 'whatsNew' && <ReleaseNotes />}
       {panel === 'about' && <Card>
         <Mark size={44} />
         <SectionHeader>FairBill</SectionHeader>
@@ -398,6 +414,7 @@ const useSettings = themedStyles(({ color }) => StyleSheet.create({
   toolIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   verifiedResult: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 8,
     backgroundColor: color.primaryContainer },
+  releaseIntro: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   releaseRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   pressed: { opacity: 0.62 },
 }));
