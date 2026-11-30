@@ -4,13 +4,12 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { accountUser, listenAccount, profileIcons, readProfileIcon, updateProfile, type PreferredEvidence, type ProfileIcon } from '../src/cloud-auth';
 import { AppIcon } from '../src/icons';
-import { CityChoices } from '../src/city-choices';
 import { ageFromBirthday, loadCoverageProfile, saveCoverageProfile, type CoverageProfile } from '../src/coverage-profile';
 import { CoverageProfileFields } from '../src/coverage-profile-fields';
 import { readCity } from '../src/india-cities';
 import { Illustration } from '../src/illustrations';
 import { ProfileAvatar, profileIconLabels } from '../src/profile-avatar-icons';
-import { EvidencePreference, ReviewAlertPreference } from '../src/review-preferences';
+import { EvidencePreference, PreferredCity, ReviewAlertPreference } from '../src/review-preferences';
 import { radius, themedStyles, useFairBillTheme } from '../src/theme';
 import { ActionBar, Button, Card, ConfirmationOverlay, IconButton, Input, Message, Screen, SectionHeader } from '../src/ui';
 
@@ -168,10 +167,7 @@ function ProfileForm({ user, header }: { user: User; header: ReactNode }) {
             <View style={ui.grow}><SectionHeader>Bill review preferences</SectionHeader></View>
             <Illustration name="evidence" size={50} />
           </View>
-          <Text style={ui.label}>Preferred city</Text>
-          <CityChoices value={draft.city} onChange={city => edit({ city })} disabled={saving} />
-          {draft.city && <Button label="Clear preferred city" tone="ghost" disabled={saving} onPress={() => edit({ city: undefined })} />}
-          <Text style={ui.small}>FairBill uses this optional preference to start the coverage guide. You can pick a different treatment city there.</Text>
+          <PreferredCity value={draft.city} onChange={city => edit({ city })} disabled={saving} />
           <EvidencePreference value={draft.evidence} onChange={evidence => edit({ evidence })} disabled={saving} />
           <ReviewAlertPreference accountId={user.id} />
         </Card>

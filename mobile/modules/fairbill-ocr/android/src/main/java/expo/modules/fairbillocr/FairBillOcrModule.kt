@@ -4,48 +4,72 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.graphics.PointF
 import android.graphics.Rect
 import android.media.ExifInterface
 import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
+import android.util.Log
+import com.paddle.ocr.EngineConfig
+import com.paddle.ocr.PaddleOCR
+import com.paddle.ocr.PaddleOCRConfig
+import com.paddle.ocr.util.OpenCVUtils
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
+import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
+import kotlin.math.atan
 import kotlin.math.hypot
 
-private data class Fragment(val line: Text.Line, val bounds: Rect) {
+private const val OCR_LOG = "FairBillOCR"
+
+private data class Fragment(val text: String, val bounds: Rect, val points: List<PointF>) {
   val height: Double get() {
-    val points = line.cornerPoints ?: return bounds.height().toDouble()
     if (points.size < 4) return bounds.height().toDouble()
     return hypot((points[3].x - points[0].x).toDouble(), (points[3].y - points[0].y).toDouble())
   }
 
   fun tilt(): Double? {
-    val points = line.cornerPoints ?: return null
     if (points.size < 4) return null
     val width = points[1].x - points[0].x
     if (width < 35) return null
-    return ((points[1].y - points[0].y).toDouble() / width).takeIf { abs(it) <= 0.25 }
+    return ((points[1].y - points[0].y).toDouble() / width).takeIf { abs(it) <= 0.40 }
   }
 }
 
 // ML Kit sometimes returns a separate text block for each column of a bill.
 // Rejoin fragments on the same baseline so a price stays beside its description.
-private fun pageText(result: Text): String {
+private fun fastRead(result: Text): Map<String, Any?> {
   val fragments = result.textBlocks.flatMap { block ->
     block.lines.map { line ->
-      val bounds = line.boundingBox ?: return result.text
-      Fragment(line, bounds)
+      val bounds = line.boundingBox ?: return mapOf("text" to result.text.takeIf { it.length <= 16_000 }, "skew" to 0.0)
+      Fragment(line.text, bounds, line.cornerPoints?.map { PointF(it.x.toFloat(), it.y.toFloat()) }.orEmpty())
     }
   }
+  val tilt = pageTilt(fragments)
+  val text = pageText(fragments, tilt).takeIf { it.isNotBlank() && it.length <= 16_000 }
+  return mapOf("text" to text, "skew" to Math.toDegrees(atan(tilt)))
+}
+
+private fun pageTilt(fragments: List<Fragment>): Double {
   val angles = fragments.mapNotNull(Fragment::tilt).sorted()
-  val tilt = if (angles.size >= 3) angles[angles.size / 2] else 0.0
+  return if (angles.size >= 3) angles[angles.size / 2] else 0.0
+}
+
+private fun pageText(fragments: List<Fragment>, tilt: Double = pageTilt(fragments)): String {
   fun baseline(fragment: Fragment) = fragment.bounds.exactCenterY() - tilt * fragment.bounds.exactCenterX()
 
   val rows = mutableListOf<MutableList<Fragment>>()
@@ -65,11 +89,13 @@ private fun pageText(result: Text): String {
     }
   }
   return rows.joinToString("\n") { row ->
-    row.sortedBy { it.bounds.left }.joinToString(" ") { it.line.text.trim() }
+    row.sortedBy { it.bounds.left }.joinToString(" ") { it.text.trim() }
   }
 }
 
-private fun sampledBitmap(context: Context, uri: Uri): Pair<Bitmap, Int>? {
+private fun sampledBitmap(
+  context: Context, uri: Uri, maxPixels: Int = 16_000_000, maxEdge: Int = 10_000, decode: Boolean = false,
+): Pair<Bitmap, Int>? {
   val resolver = context.contentResolver
   val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
   resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -79,9 +105,9 @@ private fun sampledBitmap(context: Context, uri: Uri): Pair<Bitmap, Int>? {
     "Choose a readable photo within the image size limit."
   }
   var sample = 1
-  while ((width / sample).toLong() * (height / sample) > 16_000_000 ||
-    maxOf(width, height) / sample > 10_000) sample *= 2
-  if (sample == 1) return null
+  while (((width + sample - 1) / sample).toLong() * ((height + sample - 1) / sample) > maxPixels ||
+    (maxOf(width, height) + sample - 1) / sample > maxEdge) sample *= 2
+  if (sample == 1 && !decode) return null
 
   val orientation = resolver.openInputStream(uri)?.use {
     runCatching { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }
@@ -108,8 +134,55 @@ private fun sampledBitmap(context: Context, uri: Uri): Pair<Bitmap, Int>? {
 }
 
 class FairBillOcrModule : Module() {
+  private val detailScan = Mutex()
+
   override fun definition() = ModuleDefinition {
     Name("FairBillOcr")
+
+    AsyncFunction("readDetailedImage") Coroutine { uriString: String, skew: Double ->
+      if (Build.VERSION.SDK_INT < 26) return@Coroutine null
+      val context = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
+      val uri = Uri.parse(uriString)
+      require(uri.scheme in setOf("file", "content")) { "Choose a local image." }
+      detailScan.withLock {
+        withContext(Dispatchers.Default) {
+          if (!OpenCVUtils.init(context)) return@withContext null
+          val (sample, rotation) = sampledBitmap(context, uri, maxPixels = 5_000_000, maxEdge = 3200, decode = true)
+            ?: return@withContext null
+          val correction = skew.takeIf { abs(it) in 5.0..22.0 } ?: 0.0
+          val angle = (rotation - correction).toFloat()
+          val upright = if (angle == 0f) sample else Bitmap.createBitmap(
+            sample, 0, 0, sample.width, sample.height, Matrix().apply { postRotate(angle) }, true,
+          )
+          val started = SystemClock.elapsedRealtime()
+          try {
+            val reader = PaddleOCR.create(context, PaddleOCRConfig(detMaxSideLimit = 2560, detMaxCandidates = 500,
+              recScoreThresh = 0.55f, recBatchSize = 4), EngineConfig(numThreads = 2))
+            try {
+              val fragments = reader.recognize(upright).results.map { line ->
+                val points = line.box.points
+                val bounds = Rect(points.minOf { it.x }.toInt(), points.minOf { it.y }.toInt(),
+                  points.maxOf { it.x }.toInt(), points.maxOf { it.y }.toInt())
+                Fragment(line.text, bounds, points)
+              }
+              val text = pageText(fragments).takeIf { it.isNotBlank() && it.length <= 16_000 }
+              if (Log.isLoggable(OCR_LOG, Log.DEBUG)) {
+                Log.d(OCR_LOG, "Detailed OCR completed in ${SystemClock.elapsedRealtime() - started} ms; text=${text != null}")
+              }
+              text
+            } finally {
+              withContext(NonCancellable) { reader.release() }
+            }
+          } catch (_: LinkageError) {
+            if (Log.isLoggable(OCR_LOG, Log.DEBUG)) Log.d(OCR_LOG, "Detailed OCR unavailable: native library")
+            null
+          } finally {
+            if (upright !== sample) upright.recycle()
+            sample.recycle()
+          }
+        }
+      }
+    }
 
     AsyncFunction("prepareUpload") { uriString: String ->
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
@@ -134,20 +207,30 @@ class FairBillOcrModule : Module() {
       }
     }
 
-    AsyncFunction("readImage") { uriString: String, promise: Promise ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+    AsyncFunction("readImage") { uriString: String, skew: Double, promise: Promise ->
+      val context = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
       val uri = Uri.parse(uriString)
       require(uri.scheme in setOf("file", "content")) { "Choose a local image." }
-      val prepared = sampledBitmap(context, uri)
-      val bitmap = prepared?.first
-      val image = if (prepared == null) InputImage.fromFilePath(context, uri)
-        else InputImage.fromBitmap(prepared.first, prepared.second)
+      val correction = skew.takeIf { abs(it) in 5.0..22.0 } ?: 0.0
+      val prepared = if (correction == 0.0) sampledBitmap(context, uri)
+        else sampledBitmap(context, uri, maxPixels = 5_000_000, maxEdge = 3200, decode = true)
+      val bitmap = prepared?.let { (sample, rotation) ->
+        if (correction == 0.0) sample else Bitmap.createBitmap(
+          sample, 0, 0, sample.width, sample.height,
+          Matrix().apply { postRotate((rotation - correction).toFloat()) }, true,
+        ).also { if (it !== sample) sample.recycle() }
+      }
       val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
       try {
+        val image = if (bitmap == null) InputImage.fromFilePath(context, uri)
+          else InputImage.fromBitmap(bitmap, if (correction == 0.0) prepared?.second ?: 0 else 0)
         recognizer.process(image)
           .addOnSuccessListener { result ->
-            val text = pageText(result)
-            promise.resolve(text.takeIf { it.isNotBlank() && it.length <= 16000 })
+            val read = fastRead(result)
+            if (Log.isLoggable(OCR_LOG, Log.DEBUG)) {
+              Log.d(OCR_LOG, "Fast OCR completed; detected skew=${read["skew"]}; applied correction=$correction")
+            }
+            promise.resolve(read)
           }
           .addOnFailureListener { error ->
             promise.reject("ERR_DEVICE_OCR", "The photo could not be read on this device.", error)

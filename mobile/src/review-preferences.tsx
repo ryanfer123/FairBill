@@ -3,6 +3,7 @@ import { AppState, Linking, PermissionsAndroid, Platform, Pressable, StyleSheet,
 import { accountUser, type PreferredEvidence } from './cloud-auth';
 import { AppIcon } from './icons';
 import { Illustration, type IllustrationName } from './illustrations';
+import { cities, cityInfo, type City } from './india-cities';
 import { nativeBillChecks, type ReviewAlertStatus } from './native-bill-checks';
 import { alertOwner } from './review-alerts';
 import { radius, themedStyles, useFairBillTheme } from './theme';
@@ -13,6 +14,53 @@ const documents: { value: PreferredEvidence; art: IllustrationName; label: strin
   { value: 'settlement', art: 'balance', label: 'Insurance settlement', detail: 'A statement showing what insurance paid or deducted.' },
   { value: 'policy', art: 'packet', label: 'Insurance policy', detail: 'The terms that explain what your plan covers.' },
 ];
+
+export function PreferredCity({ value, onChange, disabled }: {
+  value?: City; onChange: (value?: City) => void; disabled: boolean;
+}) {
+  const { ui, color } = useFairBillTheme();
+  const styles = useStyles();
+  const [expanded, setExpanded] = useState(false);
+  const city = value ? cityInfo(value) : undefined;
+  const options = [...cities, { id: undefined, name: 'No preferred city', state: '' }];
+
+  return <View style={ui.stack}>
+    <Text style={ui.label}>Preferred city</Text>
+    <View style={styles.cityGroup}>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={city ? `Preferred city, ${city.name}` : 'Choose preferred city'}
+        accessibilityState={{ expanded, disabled }} disabled={disabled}
+        onPress={() => setExpanded(open => !open)}
+        style={({ pressed }) => [styles.cityTrigger, pressed && styles.pressed]}>
+        <Illustration name="location" size={49} />
+        <View style={styles.copy}>
+          <Text style={ui.label}>{city?.name ?? 'Choose a city'}</Text>
+          <Text style={ui.small}>{city?.state ?? 'Optional'}</Text>
+        </View>
+        <View importantForAccessibility="no" style={expanded && styles.flipped}>
+          <AppIcon name="chevron-down" color={color.primary} size={21} />
+        </View>
+      </Pressable>
+      {expanded && <View accessibilityRole="radiogroup" accessibilityLabel="Preferred city options">
+        {options.map(item => {
+          const checked = value === item.id;
+          return <Pressable key={item.id ?? 'none'} accessibilityRole="radio"
+            accessibilityLabel={item.state && item.state !== item.name ? `${item.name}, ${item.state}` : item.name}
+            accessibilityState={{ checked, disabled }} disabled={disabled}
+            onPress={() => { onChange(item.id); setExpanded(false); }}
+            style={({ pressed }) => [styles.cityOption, checked && styles.selected, pressed && styles.pressed]}>
+            <View style={styles.copy}>
+              <Text style={ui.label}>{item.name}</Text>
+              {!!item.state && item.state !== item.name && <Text style={ui.small}>{item.state}</Text>}
+            </View>
+            {checked && <View style={styles.radioSelected}><AppIcon name="check" color={color.onPrimary} size={15} /></View>}
+          </Pressable>;
+        })}
+      </View>}
+    </View>
+    <Text style={ui.small}>This is the starting city for hospital assistance. You can change it for a specific bill.</Text>
+  </View>;
+}
 
 export function EvidencePreference({ value, onChange, disabled }: {
   value: PreferredEvidence; onChange: (value: PreferredEvidence) => void; disabled: boolean;
@@ -117,6 +165,11 @@ export function ReviewAlertPreference({ accountId }: { accountId: string }) {
 
 const useStyles = themedStyles(({ color }) => StyleSheet.create({
   options: { gap: 8 },
+  cityGroup: { borderWidth: 1, borderColor: color.outline, borderRadius: radius.control, backgroundColor: color.card, overflow: 'hidden' },
+  cityTrigger: { minHeight: 65, padding: 8, paddingEnd: 13, gap: 10, flexDirection: 'row', alignItems: 'center' },
+  cityOption: { minHeight: 52, paddingHorizontal: 14, paddingVertical: 7, gap: 10,
+    borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.line, flexDirection: 'row', alignItems: 'center' },
+  flipped: { transform: [{ rotate: '180deg' }] },
   row: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 64, padding: 9,
     borderWidth: 1, borderColor: color.line, borderRadius: radius.control, backgroundColor: color.card },
   selected: { borderColor: color.primary, backgroundColor: color.primaryContainer },

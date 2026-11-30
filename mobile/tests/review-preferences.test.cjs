@@ -83,7 +83,7 @@ test('photo upload and OCR use the same resized copy, and cleanup only removes t
   const resized = 'file:///private/fairbill-photo.jpg';
   const reader = {
     prepareUpload: async uri => uri === original ? resized : null,
-    readImage: async uri => { read.push(uri); return 'Fictional item 2 100 200'; },
+    readImage: async uri => { read.push(uri); return { text: 'Fictional item 2 100 200', skew: 0 }; },
   };
   class File {
     constructor(uri) { this.uri = uri; this.size = 100; }
@@ -93,6 +93,7 @@ test('photo upload and OCR use the same resized copy, and cleanup only removes t
     'react-native': { Platform: { OS: 'android' } },
     expo: { requireOptionalNativeModule: () => reader },
     'expo-file-system': { File },
+    './invoice-ocr-choice': load('invoice-ocr-choice.ts', {}),
   }, { FormData: class {
     entries = new Map();
     append(key, value) { this.entries.set(key, value); }
@@ -110,4 +111,42 @@ test('photo upload and OCR use the same resized copy, and cleanup only removes t
   assert.equal(pdf.form.entries.has('device_ocr_text'), false);
   pdf.release();
   assert.deepEqual(deleted, [resized]);
+});
+
+test('a photo with a missing charge runs the detailed reader and submits the supported transcription', async () => {
+  const uri = 'file:///private/invoice.jpg';
+  const before = 'Currency: INR\nDescription Qty Rate Amount\nFictional Lab 2 100 200\nGrand Total 400';
+  const after = before.replace('Grand Total', 'Fictional Room 1 200 200\nGrand Total');
+  const phases = [];
+  const alignments = [];
+  const reader = {
+    readImage: async (localFile, skew) => {
+      alignments.push([localFile, skew]);
+      return { text: before, skew: 14 };
+    },
+    readDetailedImage: async (localFile, skew) => {
+      assert.equal(skew, 14);
+      assert.equal(localFile, uri);
+      return after;
+    },
+  };
+  class File {
+    constructor(value) { this.uri = value; this.size = 100; }
+  }
+  class FormData {
+    entries = new Map();
+    append(key, value) { this.entries.set(key, value); }
+  }
+  const { documentForm } = load('document-picker.ts', {
+    'react-native': { Platform: { OS: 'android', Version: 37 } },
+    expo: { requireOptionalNativeModule: () => reader },
+    'expo-file-system': { File },
+    './invoice-ocr-choice': load('invoice-ocr-choice.ts', {}),
+  }, { FormData });
+
+  const upload = await documentForm('invoice', 3, { uri, type: 'image/jpeg' }, detailed => phases.push(detailed));
+  assert.deepEqual(phases, [false, true]);
+  assert.deepEqual(alignments, [[uri, 0], [uri, 14]]);
+  assert.match(upload.form.entries.get('device_ocr_text'), /Fictional Room \| 1 \| 200 \| 200/);
+  assert.equal(upload.form.entries.get('file').uri, uri);
 });

@@ -4,6 +4,7 @@ import { File } from 'expo-file-system';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import type { Kind } from './api';
+import { chooseInvoiceText, needsDetailedInvoiceRead, preserveInvoiceColumns } from './invoice-ocr-choice';
 
 export type CaptureMethod = 'file' | 'photo' | 'camera';
 
@@ -42,12 +43,13 @@ export type PickedDocument = NonNullable<Awaited<ReturnType<typeof pickDocument>
 
 const deviceReader = Platform.OS === 'android'
   ? requireOptionalNativeModule<{
-      readImage(uri: string): Promise<string | null>;
+      readImage(uri: string, skew: number): Promise<{ text: string | null; skew: number } | null>;
+      readDetailedImage?(uri: string, skew: number): Promise<string | null>;
       prepareUpload(uri: string): Promise<string | null>;
     }>('FairBillOcr')
   : null;
 
-export async function documentForm(kind: Kind, revision: number, asset: PickedDocument, onRead?: () => void) {
+export async function documentForm(kind: Kind, revision: number, asset: PickedDocument, onRead?: (detailed: boolean) => void) {
   const form = new FormData();
   form.append('kind', kind);
   form.append('revision', String(revision));
@@ -62,9 +64,28 @@ export async function documentForm(kind: Kind, revision: number, asset: PickedDo
   try {
     form.append('file', file);
     if (kind === 'invoice' && deviceReader && photo && file.size <= 10 * 1024 * 1024) {
-      onRead?.();
-      const text = await deviceReader.readImage(file.uri).catch(() => null);
-      if (text) form.append('device_ocr_text', text);
+      onRead?.(false);
+      const scan = await deviceReader.readImage(file.uri, 0).catch(() => null);
+      const standard = scan?.text ?? null;
+      let text = standard;
+      if (needsDetailedInvoiceRead(standard)) {
+        const skew = scan?.skew ?? 0;
+        const offAxis = Math.abs(skew) >= 5 && Math.abs(skew) <= 22;
+        const deepRead = deviceReader.readDetailedImage && Number(Platform.Version) >= 26;
+        if (offAxis || deepRead) onRead?.(true);
+        if (offAxis) {
+          const aligned = await deviceReader.readImage(file.uri, skew).catch(() => null);
+          text = chooseInvoiceText(standard, aligned?.text ?? null);
+        }
+        if (deepRead && needsDetailedInvoiceRead(text)) {
+          const detailed = await deviceReader.readDetailedImage?.(file.uri, skew).catch(() => null);
+          text = chooseInvoiceText(standard, detailed ?? null);
+        }
+      }
+      if (text) {
+        const table = preserveInvoiceColumns(text);
+        form.append('device_ocr_text', table.length <= 16_000 ? table : text);
+      }
     }
     return { form, release };
   } catch (cause) {

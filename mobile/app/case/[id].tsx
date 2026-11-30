@@ -192,7 +192,8 @@ export default function CaseScreen() {
     let submitted = false;
     let upload: Awaited<ReturnType<typeof documentForm>> | undefined;
     try {
-      upload = typeof source === 'string' ? undefined : await documentForm(kind, importRevision, source, () => onStage?.('reading'));
+      upload = typeof source === 'string' ? undefined : await documentForm(kind, importRevision, source,
+        detailed => onStage?.(detailed ? 'checking' : 'reading'));
       if (cancelRequested.current) return;
       if (upload) onStage?.('processing');
       submitted = true;

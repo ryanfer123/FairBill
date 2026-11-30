@@ -3,10 +3,10 @@ import { StatusBar } from 'expo-status-bar';
 import { AppIcon, type IconName } from './icons';
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { AccessibilityInfo, findNodeHandle, Modal, Pressable, ScrollView, StyleSheet, Text, View, type TextProps } from 'react-native';
-import { Button as MaterialButton, Divider as MaterialDivider, IconButton as MaterialIconButton, ProgressBar, Surface, TextInput } from 'react-native-paper';
+import { Button as MaterialButton, Divider as MaterialDivider, IconButton as MaterialIconButton, Surface, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Illustration } from './illustrations';
-import { useReducedMotion } from 'react-native-reanimated';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { font } from './typography';
 import { PaperGrain } from './paper-grain';
@@ -77,10 +77,22 @@ export function LoadingState({ label, detail, icon }: { label: string; detail?: 
         {detail && <Text style={ui.small}>{detail}</Text>}
       </View>
     </View>
-    {reduceMotion ? <View style={styles.progressTrack} />
-      : <ProgressBar indeterminate color={color.primary} importantForAccessibility="no" style={styles.progressTrack} />}
+    <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.progressTrack}>
+      {reduceMotion ? <View style={styles.progressFill} />
+        : <Animated.View style={[styles.progressFill, loadingMotion]} />}
+    </View>
   </View>;
 }
+
+const loadingMotion = {
+  animationName: {
+    from: { transform: [{ translateX: '-100%' }] },
+    to: { transform: [{ translateX: '335%' }] },
+  },
+  animationDuration: 1500,
+  animationTimingFunction: 'linear',
+  animationIterationCount: 'infinite',
+} as const;
 
 export type Icon = IconName;
 
@@ -217,7 +229,8 @@ const useStyles = themedStyles(({ color }) => StyleSheet.create({
   handle: { alignSelf: 'center', marginTop: 10, width: 30, height: 4, borderRadius: 2, backgroundColor: color.line },
   badge: { maxWidth: '100%', alignSelf: 'flex-start', borderRadius: 99, paddingVertical: 5, paddingHorizontal: 9 },
   badgeText: { fontFamily: font.semibold, fontSize: 12 },
-  progressTrack: { height: 4, borderRadius: 4, backgroundColor: color.secondaryContainer, overflow: 'hidden' },
+  progressTrack: { height: 6, borderRadius: 4, justifyContent: 'center', backgroundColor: color.line, overflow: 'hidden' },
+  progressFill: { height: '100%', width: '30%', borderRadius: 4, backgroundColor: color.primary },
   loadingIcon: { alignItems: 'center', justifyContent: 'center', width: 40, height: 40,
     borderRadius: radius.control, backgroundColor: color.secondaryContainer },
   loadingCopy: { gap: 3 },

@@ -3,11 +3,77 @@ plugins {
   id 'expo-module-gradle-plugin'
 }
 
+def modelAssets = layout.buildDirectory.dir('generated/ocr-models')
+def paddleFiles = [
+  'models/det/inference.onnx': [
+    'PP-OCRv6_small_det_onnx', '28fe5895c24fd108c19eb3e8479f4ab385fbfc62',
+    'd73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e', 9880512,
+  ],
+  'models/rec/inference.onnx': [
+    'PP-OCRv6_small_rec_onnx', 'b8f84f0b80c529de40b4fbb3544b84fa7233a513',
+    '5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634', 21159378,
+  ],
+  'models/rec/inference.yml': [
+    'PP-OCRv6_small_rec_onnx', 'b8f84f0b80c529de40b4fbb3544b84fa7233a513',
+    'ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1', 150579,
+  ],
+]
+
+def prepareOcrModels = tasks.register('prepareOcrModels') {
+  inputs.property('paddleModels', paddleFiles)
+  outputs.dir(modelAssets)
+  doLast {
+    def hash = { File file ->
+      def digest = java.security.MessageDigest.getInstance('SHA-256')
+      file.withInputStream { stream ->
+        byte[] buffer = new byte[65536]
+        for (int count = stream.read(buffer); count != -1; count = stream.read(buffer)) {
+          digest.update(buffer, 0, count)
+        }
+      }
+      digest.digest().encodeHex().toString()
+    }
+    paddleFiles.each { path, model ->
+      File output = modelAssets.get().file(path).asFile
+      def (repository, revision, checksum, bytes) = model
+      if (output.isFile() && output.length() == bytes && hash(output) == checksum) return
+      output.parentFile.mkdirs()
+      File partial = File.createTempFile('ocr-', '.download', output.parentFile)
+      try {
+        def url = "https://huggingface.co/PaddlePaddle/${repository}/resolve/${revision}/${output.name}"
+        def connection = URI.create(url).toURL().openConnection()
+        connection.setConnectTimeout(15000)
+        connection.setReadTimeout(60000)
+        connection.inputStream.withCloseable { input ->
+          partial.withOutputStream { stream ->
+            byte[] buffer = new byte[65536]
+            long size = 0
+            for (int count = input.read(buffer); count != -1; count = input.read(buffer)) {
+              size += count
+              if (size > bytes) throw new GradleException("Unexpected OCR model size: ${path}")
+              stream.write(buffer, 0, count)
+            }
+          }
+        }
+        if (partial.length() != bytes || hash(partial) != checksum) {
+          throw new GradleException("OCR model checksum mismatch: ${path}")
+        }
+        java.nio.file.Files.move(partial.toPath(), output.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+      } finally {
+        partial.delete()
+      }
+    }
+    java.nio.file.Files.copy(project.file('../PADDLEOCR-LICENSE').toPath(),
+      modelAssets.get().file('PADDLEOCR-LICENSE').asFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+  }
+}
+
 group = 'expo.modules.fairbillocr'
 version = '1.0.0'
 
 android {
   namespace 'expo.modules.fairbillocr'
+  sourceSets.main.assets.srcDir(modelAssets)
   defaultConfig {
     versionCode 1
     versionName '1.0.0'
@@ -16,4 +82,8 @@ android {
 
 dependencies {
   implementation 'com.google.mlkit:text-recognition:16.0.1'
+  implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.22.0'
+  implementation 'org.opencv:opencv:4.12.0'
 }
+
+tasks.named('preBuild').configure { dependsOn(prepareOcrModels) }

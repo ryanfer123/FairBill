@@ -3,13 +3,13 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useFairBillTheme } from './theme';
 
 export type IllustrationName = 'receipt' | 'balance' | 'corrected' | 'evidence' | 'letter' | 'history' | 'settings'
-  | 'cases' | 'confirm' | 'identity' | 'packet' | 'welcome' | 'signin' | 'scan' | 'alert' | 'account-delete' | 'status';
+  | 'cases' | 'confirm' | 'identity' | 'packet' | 'welcome' | 'signin' | 'scan' | 'alert' | 'account-delete' | 'status' | 'location';
 
 const accentByName: Record<IllustrationName, 'blue' | 'action' | 'mint' | 'lavender'> = {
   receipt: 'blue', balance: 'action', corrected: 'mint', evidence: 'blue', letter: 'action',
   history: 'lavender', settings: 'blue', cases: 'action', confirm: 'lavender',
   identity: 'blue', packet: 'blue', welcome: 'mint', signin: 'lavender', scan: 'blue', alert: 'action',
-  'account-delete': 'lavender', status: 'blue',
+  'account-delete': 'lavender', status: 'blue', location: 'mint',
 };
 
 type ArtworkProps = {
@@ -23,6 +23,13 @@ type ArtworkProps = {
 function Artwork({ name, paper, accent, detail, dark }: ArtworkProps) {
   const smallFill = dark ? paper : accent;
   switch (name) {
+    case 'location':
+      return <>
+        <Path d="m15 28 11-5 12 4 11-4v21l-11 5-12-4-11 4Z" fill={paper} />
+        <Path d="M26 27v18m12-9v13" />
+        <Path d="M33 38c-2-3-9-9-9-15a9 9 0 0 1 18 0c0 6-6 12-9 15Z" fill={smallFill} />
+        <Circle cx={33} cy={23} r={3} fill={paper} stroke={detail} />
+      </>;
     case 'status':
       return <>
         <Rect x={17} y={17} width={30} height={28} rx={5} fill={paper} />

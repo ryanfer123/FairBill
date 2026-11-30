@@ -15,14 +15,17 @@ import { clearCaseGoal } from './case-goal';
 import { clearCoverageProfile } from './coverage-profile';
 import { Illustration } from './illustrations';
 import { ProfileAvatar } from './profile-avatar-icons';
+import Animated from 'react-native-reanimated';
+import { surfaceReveal } from './motion';
 import { accountUser, cloudBuild, confirmSignInLink, readProfileIcon, requestSignInCode, restoreAccount, signOutAccount, verifySignInCode } from './cloud-auth';
-import { Button, Card, Divider, IconButton, Input, Mark, Message, Screen, SectionHeader, Sheet } from './ui';
+import { Button, Card, Divider, IconButton, Input, LoadingState, Mark, Message, Screen, SectionHeader, Sheet } from './ui';
 
 const privacyUrl: string | undefined = Constants.expoConfig?.extra?.fairbillPrivacyUrl;
 const appVersion = Constants.expoConfig?.version;
 
 export function SignIn({ restoring }: { restoring: boolean }) {
   const { ui } = useFairBillTheme();
+  const styles = useSettings();
   const [email, setEmail] = useState('');
   const [destination, setDestination] = useState('');
   const [code, setCode] = useState('');
@@ -67,6 +70,20 @@ export function SignIn({ restoring }: { restoring: boolean }) {
     setDestination(value);
   }
 
+  if (restoring && busy) return <Screen>
+    <View style={styles.launchActions}><IconButton label="Settings" icon="settings" onPress={() => setSettings(true)} /></View>
+    <ScrollView contentContainerStyle={[ui.content, styles.launchContent]}>
+      <Animated.View entering={surfaceReveal} style={styles.launchBrand}>
+        <Mark size={88} />
+        <Text accessibilityRole="header" style={ui.title}>FairBill</Text>
+      </Animated.View>
+      <View style={styles.launchStatus}>
+        <LoadingState label="Opening FairBill" detail="Restoring your session." />
+      </View>
+    </ScrollView>
+    {settings && <AccountSettings onClose={() => setSettings(false)} />}
+  </Screen>;
+
   return <Screen>
     <KeyboardAvoidingView style={ui.grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
@@ -76,8 +93,8 @@ export function SignIn({ restoring }: { restoring: boolean }) {
         </View>
         <View style={ui.stack}>
           {!destination && !restoring && <BillTutorialArt />}
-          <Text accessibilityRole="header" style={ui.title}>{destination ? 'Check your email' : 'Sign in to FairBill'}</Text>
-          {!destination && <Text style={ui.body}>Use an email code to keep your bill reviews in one place.</Text>}
+          <Text accessibilityRole="header" style={ui.title}>{restoring ? 'Continue to FairBill' : destination ? 'Check your email' : 'Sign in to FairBill'}</Text>
+          {!destination && !restoring && <Text style={ui.body}>Use an email code to keep your bill reviews in one place.</Text>}
         </View>
         {error ? <Message text={error} onClose={() => setError('')} /> : null}
         {restoring ? <Button label="Restore session" icon="refresh-cw" busy={busy} onPress={() => void run(restoreAccount)} /> : <Card>
@@ -310,6 +327,10 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
 }
 
 const useSettings = themedStyles(({ color }) => StyleSheet.create({
+  launchActions: { alignItems: 'flex-end', paddingHorizontal: 16, paddingVertical: 8 },
+  launchContent: { flexGrow: 1, justifyContent: 'center', gap: 26 },
+  launchBrand: { alignItems: 'center', gap: 9 },
+  launchStatus: { alignSelf: 'center', width: '100%', maxWidth: 280 },
   title: { color: color.ink, fontFamily: font.display, fontSize: 31, lineHeight: 38 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   group: { backgroundColor: color.card, borderWidth: 1, borderColor: color.outline, borderRadius: 12, overflow: 'hidden' },

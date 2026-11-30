@@ -9,11 +9,12 @@ import { Illustration } from './illustrations';
 import { surfaceReveal } from './motion';
 import { ActionBar, Badge, Button, Card, LoadingState, Message, SectionHeader } from './ui';
 
-export type ScanStage = 'preparing' | 'reading' | 'processing';
+export type ScanStage = 'preparing' | 'reading' | 'checking' | 'processing';
 
 const copy = {
   preparing: { title: 'Preparing the document', detail: 'Getting the selected file ready.' },
   reading: { title: 'Reading the photo on your phone', detail: 'Looking for item names, quantities and amounts.' },
+  checking: { title: 'Taking a closer look', detail: 'FairBill is re-reading the table on your phone to check for missing charges.' },
   processing: { title: 'Finding document lines', detail: 'Organising the charges so you can compare them with the original.' },
   discarding: { title: 'Discarding the import', detail: 'Closing this import safely.' },
 };
@@ -64,6 +65,8 @@ export function ScanPreview({ asset, stage, discarding, onDiscard, recovery }:
           </View>
           <Illustration name={recovery ? 'receipt' : 'scan'} size={58} />
         </View>
+        {!recovery && <LoadingState label={title} detail={detail}
+          icon={status === 'discarding' ? 'trash-2' : status === 'processing' ? 'file-text' : 'search'} />}
         {showPhoto && <Animated.View key={asset.uri} entering={surfaceReveal} style={[styles.frame, { height: previewHeight }]}
           accessibilityLabel="Preview of the selected bill" accessible>
           <Image source={{ uri: asset.uri }} resizeMode="contain" style={styles.photo} onError={() => setFailedPreview(asset.uri)} />
@@ -76,10 +79,6 @@ export function ScanPreview({ asset, stage, discarding, onDiscard, recovery }:
         {image && <Text style={ui.small}>FairBill may resize large photos for upload. The full page stays in view.</Text>}
         {recovery && <Message text={recovery.message} />}
       </Card>
-      {!recovery && <Card>
-        <LoadingState label={title} detail={detail} icon={status === 'discarding' ? 'trash-2' : status === 'processing' ? 'file-text' : 'search'} />
-        {!discarding && <Text style={ui.small}>Next: review the extracted charges before confirming.</Text>}
-      </Card>}
       {recovery && !duplicate && <>
         <Button label={recovery.replaceLabel} tone="light" onPress={recovery.onReplace} />
         <Button label="Type it manually" icon="edit-2" tone="light" onPress={recovery.onPaste} />
