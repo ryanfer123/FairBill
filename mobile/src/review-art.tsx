@@ -1,16 +1,8 @@
-import { requireNativeView } from 'expo';
-import Constants, { ExecutionEnvironment } from 'expo-constants';
-import { Platform, type ViewProps } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useFairBillTheme } from './theme';
+import { NativeArt, type ArtLayer } from './native-art';
 
 type ReviewArtName = 'casebook' | 'calendar' | 'evidence';
-type Layer = { path: string; fill?: string; stroke?: string; strokeWidth?: number };
-
-const NativeReviewArt = Platform.OS === 'android' && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient
-  ? requireNativeView<ViewProps & { layers: Layer[] }>('FairBillReviewArt')
-  : null;
-
 function rounded(x: number, y: number, w: number, h: number, r: number) {
   return `M${x + r} ${y}h${w - 2*r}q${r} 0 ${r} ${r}v${h - 2*r}q0 ${r} -${r} ${r}h-${w - 2*r}q-${r} 0 -${r} -${r}v-${h - 2*r}q0 -${r} ${r} -${r}z`;
 }
@@ -24,10 +16,10 @@ export function ReviewArt({ name }: { name: ReviewArtName }) {
   const marker = dark ? color.mint : mint;
   const markerOutline = dark ? color.mint : ink;
 
-  const layer = (path: string, fill?: string, stroke: string | null = ink, strokeWidth?: number): Layer =>
+  const layer = (path: string, fill?: string, stroke: string | null = ink, strokeWidth?: number): ArtLayer =>
     ({ path, fill, stroke: stroke ?? undefined, strokeWidth });
 
-  let layers: Layer[];
+  let layers: ArtLayer[];
   switch (name) {
     case 'casebook':
       layers = [
@@ -62,7 +54,7 @@ export function ReviewArt({ name }: { name: ReviewArtName }) {
       break;
   }
 
-  if (NativeReviewArt) return <NativeReviewArt layers={layers} style={{ width: 76, height: 70 }}
+  if (NativeArt) return <NativeArt layers={layers} style={{ width: 76, height: 70 }}
     accessible={false} importantForAccessibility="no-hide-descendants" pointerEvents="none" />;
 
   return <Svg width={76} height={70} viewBox="0 0 84 78" accessible={false}

@@ -5,6 +5,7 @@ import { font } from './typography';
 import { BillReviewSteps } from './first-run';
 import { AppearanceChoices } from './appearance';
 import { ReviewArt } from './review-art';
+import { NativePanel } from './native-panel';
 import { GuestReview } from './guest-review';
 import Constants from 'expo-constants';
 import { useEffect, useRef, useState } from 'react';
@@ -103,11 +104,9 @@ export function SignIn({ restoring }: { restoring: boolean }) {
 const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', help: 'Help with a bill', whatsNew: 'What’s new', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', invite: 'Tester access' };
 
 const releaseChanges = [
-  { title: 'An easier way to start a review', detail: 'Scan from the top of Summary, or choose Upload a file or Paste text from the new list.' },
-  { title: 'New review illustrations', detail: 'Look for the casebook in empty lists, a calendar on Timeline, and stacked documents in Evidence.' },
-  { title: 'True-black dark mode', detail: 'Black backgrounds and neutral cards. Choose Light, Dark, or System in Appearance.' },
-  { title: 'A profile icon you pick', detail: 'Choose a character in Profile. Save it to see it in the app header.' },
-  { title: 'Keep or discard edits', detail: 'FairBill’s own confirmations let you keep editing or leave without saving.' },
+  { title: 'See what FairBill is doing', detail: 'The import screen keeps the document in view and tells you when it’s preparing, reading, or extracting lines.' },
+  { title: 'Get back to the source', detail: 'Open the original image or extracted text from the top of the charge review.' },
+  { title: 'New review illustrations', detail: 'A casebook marks an empty case list, a calendar marks Timeline, and stacked documents mark Evidence.' },
 ];
 
 function SettingRow({ label, icon, onPress, disabled, danger = false, external = false }:
@@ -219,8 +218,9 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
         {cloudBuild && <><Divider /><Text style={ui.body}>FairBill uses the internet to sign in, save cases, and review documents.</Text></>}
       </Card>}
       {panel === 'status' && <ConnectionStatus />}
-      {panel === 'whatsNew' && <Card>
-        {!!appVersion && <SectionHeader>Version {appVersion}</SectionHeader>}
+      {panel === 'whatsNew' && <>
+        {!!appVersion && <NativePanel stage="Android preview" title={`Version ${appVersion}`} detail="A clearer path from scanning to checking charges." />}
+        <Card>
         {releaseChanges.map(({ title, detail }, index) => <View key={title} style={ui.stack}>
           {index > 0 && <Divider />}
           <Text accessibilityRole="header" style={ui.label}>{title}</Text>
@@ -231,7 +231,8 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
           </View>}
           <Text style={ui.body}>{detail}</Text>
         </View>)}
-      </Card>}
+        </Card>
+      </>}
       {panel === 'about' && <Card>
         <Mark size={44} />
         <SectionHeader>FairBill</SectionHeader>

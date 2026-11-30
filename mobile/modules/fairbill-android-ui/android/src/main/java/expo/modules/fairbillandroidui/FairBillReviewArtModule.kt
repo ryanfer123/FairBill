@@ -20,6 +20,9 @@ class FairBillReviewArtModule : Module() {
       Prop("layers") { view: FairBillReviewArtView, layers: List<ArtLayer> ->
         view.setLayers(layers)
       }
+      Prop("compact") { view: FairBillReviewArtView, compact: Boolean ->
+        view.setCompact(compact)
+      }
     }
   }
 }
@@ -39,6 +42,7 @@ class FairBillReviewArtView(context: Context, appContext: AppContext) : ExpoView
     strokeJoin = Paint.Join.ROUND
   }
   private var artwork = emptyList<DrawableLayer>()
+  private var compact = false
 
   init {
     setWillNotDraw(false)
@@ -53,12 +57,19 @@ class FairBillReviewArtView(context: Context, appContext: AppContext) : ExpoView
     invalidate()
   }
 
+  fun setCompact(value: Boolean) {
+    compact = value
+    invalidate()
+  }
+
   override fun onDraw(canvas: Canvas) {
     super.onDraw(canvas)
-    val scale = minOf(width / 84f, height / 78f)
+    val artWidth = if (compact) 24f else 84f
+    val artHeight = if (compact) 24f else 78f
+    val scale = minOf(width / artWidth, height / artHeight)
     if (scale <= 0) return
     val saved = canvas.save()
-    canvas.translate((width - 84f * scale) / 2f, (height - 78f * scale) / 2f)
+    canvas.translate((width - artWidth * scale) / 2f, (height - artHeight * scale) / 2f)
     canvas.scale(scale, scale)
     for (layer in artwork) {
       layer.fill?.let { fill ->

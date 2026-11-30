@@ -1,6 +1,11 @@
 {
-  "platforms": ["android"],
+  "platforms": [
+    "android"
+  ],
   "android": {
-    "modules": ["expo.modules.fairbillandroidui.FairBillReviewArtModule"]
+    "modules": [
+      "expo.modules.fairbillandroidui.FairBillReviewArtModule",
+      "expo.modules.fairbillandroidui.FairBillPanelModule"
+    ]
   }
 }

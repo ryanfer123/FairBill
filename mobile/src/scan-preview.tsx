@@ -6,7 +6,8 @@ import Svg, { Path } from 'react-native-svg';
 import type { PickedDocument } from './document-picker';
 import { Illustration } from './illustrations';
 import { surfaceReveal } from './motion';
-import { ActionBar, Button, LoadingState, Message } from './ui';
+import { ActionBar, Button, Message } from './ui';
+import { NativePanel } from './native-panel';
 
 export type ScanStage = 'preparing' | 'reading' | 'processing';
 
@@ -49,20 +50,22 @@ export function ScanPreview({ asset, stage, discarding, onDiscard, recovery }:
   const showPhoto = asset.type.startsWith('image/') && !failedPreview;
   return <View style={ui.grow}>
     <ScrollView contentContainerStyle={[ui.content, styles.content]}>
+      <NativePanel stage="Read the document"
+        title={recovery ? recoveryTitle(recovery.message) : title}
+        detail={recovery ? undefined : detail}
+        metadata={asset.type === 'application/pdf' ? 'PDF' : 'Photo'}
+        busy={!recovery} />
       <Animated.View entering={surfaceReveal} style={styles.frame}
         accessibilityLabel={showPhoto ? 'Selected bill image' : 'Selected document'} accessible>
         {showPhoto ? <Image source={{ uri: asset.uri }} resizeMode="contain" style={styles.photo}
           onError={() => setFailedPreview(true)} /> : <Illustration name="scan" size={100} />}
         <View pointerEvents="none" style={StyleSheet.absoluteFill}><ViewfinderCorners /></View>
       </Animated.View>
-      {recovery ? <>
-        <Text accessibilityRole="header" style={ui.heading}>{recoveryTitle(recovery.message)}</Text>
+      <Text style={ui.small}>{showPhoto ? 'Selected photo' : 'Selected document'}</Text>
+      {recovery && <>
         <Message text={recovery.message} />
         <Button label={recovery.replaceLabel} tone="light" onPress={recovery.onReplace} />
         <Button label="Type it manually" tone="ghost" onPress={recovery.onPaste} />
-      </> : <>
-        <LoadingState label={title} />
-        <Text style={ui.body}>{detail}</Text>
       </>}
     </ScrollView>
     <ActionBar>{recovery
@@ -73,7 +76,8 @@ export function ScanPreview({ asset, stage, discarding, onDiscard, recovery }:
 
 const useStyles = themedStyles(({ color }) => StyleSheet.create({
   content: { maxWidth: 500, paddingTop: 24 },
-  frame: { aspectRatio: 1.05, maxHeight: 330, backgroundColor: color.scanFrame, borderRadius: 22,
+  frame: { aspectRatio: 1.24, maxHeight: 260, backgroundColor: color.scanFrame, borderRadius: 12,
+    borderWidth: 1, borderColor: color.outline,
     overflow: 'hidden', justifyContent: 'center', alignItems: 'center' },
   photo: { width: '91%', height: '91%' },
 }));

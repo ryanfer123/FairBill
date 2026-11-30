@@ -12,7 +12,8 @@ import Animated from 'react-native-reanimated';
 import { evidenceReveal } from './motion';
 import { font } from './typography';
 import { Disclosure } from './disclosure';
-import { ActionBar, Badge, Button, Card, CurrencyText, Divider, IconButton, Input, LoadingState, Message, SectionHeader, Sheet } from './ui';
+import { ActionBar, Button, Card, CurrencyText, Divider, IconButton, Input, LoadingState, Message, SectionHeader, Sheet } from './ui';
+import { NativePanel } from './native-panel';
 
 export function Intake({ busy, startKind, onClose, onPaste, onFile, discarding, onDiscard }:
   { busy: boolean; discarding: boolean; onDiscard: () => void; startKind: Kind; onClose: () => void; onPaste: (kind: Kind, text: string) => Promise<void>;
@@ -151,6 +152,7 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
   const [previewUnavailable, setPreviewUnavailable] = useState(false);
   const scroll = useRef<ScrollView>(null);
   const ledgerTop = useRef(0);
+  const sourceTop = useRef(0);
   const rowOffsets = useRef<Record<string, number>>({});
   const mediaType = original?.type ?? doc.media_type;
   const photo = original?.type.startsWith('image/') && !previewUnavailable ? original : undefined;
@@ -283,6 +285,8 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
   </View> : null;
 
   const selectedRow = rows.find((row) => row.id === initialRowId);
+  const itemCount = doc.kind === 'invoice' ? chargeCount : rows.length;
+  const itemName = doc.kind === 'invoice' ? 'charge' : 'line';
 
   return <Sheet title={doc.id === 'second-order' ? 'Second lab order' : KINDS[doc.kind]} onClose={close}
     confirmation={leave ? {
@@ -300,18 +304,16 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
     } : undefined}>
     <KeyboardAvoidingView style={ui.grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView ref={scroll} contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
-        <Animated.View entering={evidenceReveal} style={styles.introText}>
-          <View style={styles.metadata}>
-            <Text accessibilityRole="header" style={styles.reviewTitle}>{title}</Text>
-            {(changed || editing || doc.confirmed) && <Badge tone={changed || editing ? 'amber' : 'green'}>
-              {changed || editing ? 'Unsaved' : 'Confirmed'}
-            </Badge>}
-          </View>
-          <Text style={ui.small}>{!doc.confirmed && !readOnly
-            ? 'Compare with your bill. Tap the pencil to fix a line.'
-            : doc.kind === 'invoice' ? `${chargeCount} ${chargeCount === 1 ? 'charge' : 'charges'}`
-            : `${rows.length} ${rows.length === 1 ? 'line' : 'lines'}`}</Text>
-        </Animated.View>
+        <NativePanel stage={changed || editing ? 'Unsaved edits' : doc.confirmed ? 'Confirmed' : readOnly ? 'Document preview' : 'Confirm the charges'}
+          title={title}
+          detail={!doc.confirmed && !readOnly ? 'Compare the charges with your bill. Tap a line to see its source or use the pencil to make a correction.' : undefined}
+          metadata={`${sourceLabel} · ${itemCount} ${itemName}${itemCount === 1 ? '' : 's'}`} />
+        {(photo || hasSourceText) && <Button label={photo ? 'Go to original image' : 'Go to extracted text'}
+          icon={photo ? 'image' : 'file-text'} tone="light" onPress={() => {
+            if (photo) setShowOriginal(true);
+            else setSource(true);
+            scroll.current?.scrollTo({ y: sourceTop.current, animated: false });
+          }} />}
         {selectedRow && <Animated.View entering={evidenceReveal} style={[ui.stack, styles.highlight]}>
           <Text style={ui.label}>Linked source · Page {selectedRow.page}, line {selectedRow.line}</Text>
           <CurrencyText selectable style={ui.body}>{doc.pages[selectedRow.page - 1]?.split(/\r?\n/)[selectedRow.line - 1] || 'No text found on this line.'}</CurrencyText>
@@ -379,6 +381,7 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
           {ROWS[doc.kind].map((type) => <Button key={type} label={`Add ${ROW_LABEL[type].toLowerCase()}`} icon="plus"
             tone="ghost" disabled={busy} onPress={() => add(type)} />)}
         </Disclosure>}
+        <View onLayout={event => { sourceTop.current = event.nativeEvent.layout.y; }}>
         <Card>
           <Text style={ui.label}>{sourceLabel}</Text>
           {photo && <>
@@ -396,6 +399,7 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
             </View>)}
           </Disclosure>}
         </Card>
+        </View>
         {doc.notes.length > 0 && <Disclosure label={readingNotes ? 'Hide reading notes' : `Reading notes (${doc.notes.length})`}
           open={readingNotes} onToggle={() => setReadingNotes(!readingNotes)}>
           {doc.notes.map((note, index) => <Text key={index} style={ui.small}>{note}</Text>)}
@@ -404,7 +408,7 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
           {!readOnly && !doc.confirmed && <Button label="Discard unconfirmed import" icon="trash-2" tone="destructive"
             disabled={busy || !!editing} onPress={() => void discard()} />}
       </ScrollView>
-      {!editing && (!readOnly || !doc.confirmed) && <ActionBar>
+      {!editing && !readOnly && <ActionBar>
           <Button label={doc.kind === 'invoice' ? 'Confirm charges' : 'Confirm document lines'} icon="check"
             disabled={!rows.length || !!editing} busy={busy} onPress={() => void confirm()} />
       </ActionBar>}
@@ -413,9 +417,6 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
 }
 
 const useStyles = themedStyles(({ color }) => StyleSheet.create({
-  introText: { gap: 6 },
-  reviewTitle: { color: color.ink, fontFamily: font.uiSans, fontSize: 30, lineHeight: 36 },
-  metadata: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 },
   ledger: { backgroundColor: color.card, borderWidth: 1.5, borderColor: color.outline, borderRadius: 12, overflow: 'hidden' },
   lineRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
   rowActions: { flexDirection: 'row', alignItems: 'center', paddingRight: 6 },

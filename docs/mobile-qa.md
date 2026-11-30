@@ -80,3 +80,9 @@ The Samsung was used for navigation only in the case library. The preview expans
 - The public ARM64 APK matches the handset build except for signing metadata. It uses the same release certificate as 0.2.0. APK SHA-256 `1557d151706fc160e3a7f23a5adc7f6ca50f6603934f3358813bcdc94273c62d`.
 - Local checks passed 131 backend and 21 mobile tests, TypeScript and the isolated PostgreSQL verification. Browser checks covered the final Samsung captures in both themes, viewport widths of 320–1440 px, 200% text, keyboard navigation and the evidence walkthrough.
 - The final standalone APK rendered the casebook, calendar and evidence artwork via the Kotlin view in Settings → What’s new in both themes on the Samsung. This check covered the shared renderer without opening a patient case. The SVG fallback remains available on iOS and in Expo Go.
+
+## Android 0.2.2 review UI
+
+- Kotlin renders the shared Android icon set and the panels used for import status, charge review and What’s New. Expo Router still handles navigation and TypeScript still manages review edits, consent, and requests. The fallback uses the same copy and icon paths.
+- In-place checks on the Samsung covered the native What’s New panel, Upload and Paste entry, Cases, and Android Back in Light and Dark. No hospital bill was submitted to the hosted API in this run. The extraction and confirmation API regression suite used fictional data locally.
+- The website What’s New link and release notes passed keyboard, 200% text and responsive checks from 320 to 1440 pixels. The interactive evidence example still works. The signed ARM64 APK SHA-256 is `059da590f5ab3f995353b846610cf11d99b8fb72da98a29f20883bf738d37243`.

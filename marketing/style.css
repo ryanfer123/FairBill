@@ -169,6 +169,12 @@ main:focus { outline: none; }
 .hero-actions .button { min-height: 3.25rem; }
 .hero-copy > .hero-platform { margin-top: .75rem; font-size: .92rem; }
 .hero-figure { min-width: 0; }
+.release { display: grid; gap: 1rem; padding-bottom: clamp(2.5rem, 6vw, 4.5rem); }
+.release-intro p { margin-top: .35rem; color: var(--muted); }
+.release-entry { min-width: 0; padding: clamp(1rem, 3vw, 1.65rem); }
+.release-entry ul { list-style: none; padding: 0; margin: .6rem 0 1rem; }
+.release-entry li { display: grid; gap: .15rem; padding: .65rem 0; border-bottom: 1px solid var(--line); }
+.release-entry li span { color: var(--muted); }
 .hero-screen {
   display: grid;
   justify-items: center;
@@ -300,7 +306,7 @@ h2 { font-size: clamp(2rem, 5vw, 3.6rem); letter-spacing: -.04em; line-height: 1
 }
 @media (min-width: 52rem) {
   .hero { grid-template-columns: minmax(0, 1.07fr) minmax(0, .93fr); align-items: center; gap: clamp(1.5rem, 4vw, 3.4rem); }
-  .sample-grid, .how, .trust-grid { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+  .sample-grid, .how, .trust-grid, .release { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
   .audit-actions .button { width: auto; }
   .how { row-gap: 1.1rem; }
   .how .steps {
