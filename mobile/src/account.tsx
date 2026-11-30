@@ -133,11 +133,9 @@ export function SignIn({ restoring }: { restoring: boolean }) {
 const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', help: 'Help with a bill', tutorial: 'Try a bill review', whatsNew: 'What’s new', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', signOut: 'Sign out', invite: 'Tester access' };
 
 const releaseChanges = [
-  { title: 'Bill review alerts', detail: 'Get a private Android notification when a confirmed bill has a charge worth checking.' },
-  { title: 'More hospital sources', detail: 'Choose from at least five hospitals in each of FairBill’s five supported cities.' },
-  { title: 'A reusable coverage profile', detail: 'Save optional details on your phone and reuse them when checking schemes for your own bills.' },
-  { title: 'Better bill capture and evidence suggestions', detail: 'Read larger photos and skewed tables, and see which supporting document may help explain a charge.' },
-  { title: 'Clearer account tools', detail: 'Find sign-out, account deletion and service status in dedicated panels.' },
+  { title: 'Built-in on-device assistant', detail: 'Gemma E2B can choose which verified billing question to show first. Its decisions run on supported Android phones.' },
+  { title: 'Smarter photo reading', detail: 'For a difficult image, FairBill can choose between straightening it and trying the detailed table reader.' },
+  { title: 'More useful next steps', detail: 'Find the supporting document that could explain a charge, or get a suggestion when two checks apply to a manual review.' },
 ];
 
 function SettingRow({ label, icon, onPress, disabled, danger = false, external = false }:

@@ -37,7 +37,7 @@ python3 scripts/stage-fairbill-e2b.py /path/to/gemma-4-E2B-it-UD-IQ2_M.gguf /tmp
 FAIRBILL_E2B_PACKS=/tmp/fairbill-e2b-packs ./scripts/build-android.sh
 ```
 
-The Android release bundle targets ARM64, uses the hosted HTTPS backend and includes two install-time E2B asset packs. The bundled model runs locally. For USB testing use the complete signed split APK set from [bundletool](https://developer.android.com/tools/bundletool) and the signing key of the existing installation. The regular app opens and uses deterministic checks if the device is short of memory or storage. See [model packaging and verification](docs/local-investigation-policy.md#android-coordinator). Use only the Supabase **publishable** key in the client; the service key belongs on the server. See [hosted app setup](docs/hosted-app.md) for environment overrides and release requirements.
+The Android release bundle targets ARM64, uses the hosted HTTPS backend and includes two install-time E2B asset packs. The bundled model runs locally. For USB testing use the complete signed split APK set from [bundletool](https://developer.android.com/tools/bundletool) and the signing key of the existing installation. The regular app opens and uses deterministic checks if the device is short of memory or storage. See [model packaging and verification](docs/local-investigation-policy.md#android-coordinator). Use only the Supabase **publishable** key in the client. Keep the service key on the server. See [hosted app setup](docs/hosted-app.md) for environment overrides and release requirements.
 
 ## Run locally
 
