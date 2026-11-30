@@ -1,86 +1,137 @@
-import { useFairBillTheme } from './theme';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { useFairBillTheme } from './theme';
 
 export type IllustrationName = 'receipt' | 'balance' | 'corrected' | 'evidence' | 'letter' | 'history' | 'settings'
   | 'cases' | 'confirm' | 'identity' | 'packet' | 'welcome' | 'signin' | 'scan';
 
-const tones: Record<IllustrationName, 'secondaryContainer' | 'tertiaryContainer' | 'surfaceContainer'> = {
-  receipt: 'secondaryContainer', balance: 'tertiaryContainer', corrected: 'secondaryContainer',
-  evidence: 'secondaryContainer', letter: 'tertiaryContainer', history: 'secondaryContainer',
-  settings: 'surfaceContainer', cases: 'secondaryContainer', confirm: 'tertiaryContainer',
-  identity: 'tertiaryContainer', packet: 'secondaryContainer', welcome: 'secondaryContainer',
-  signin: 'surfaceContainer', scan: 'secondaryContainer',
+const accentByName: Record<IllustrationName, 'blue' | 'action' | 'mint' | 'lavender'> = {
+  receipt: 'blue', balance: 'action', corrected: 'mint', evidence: 'blue', letter: 'action',
+  history: 'lavender', settings: 'blue', cases: 'action', confirm: 'lavender',
+  identity: 'blue', packet: 'blue', welcome: 'mint', signin: 'lavender', scan: 'blue',
 };
 
-function Receipt() {
-  const { color } = useFairBillTheme();
-  return <>
-    <Path d="M17 9h19l9 9v36l-5-3-5 3-5-3-5 3-5-3-5 3V12a3 3 0 0 1 2-3Z" fill={color.card} />
-    <Path d="M36 9v10h9M21 23h11m-11 7h17m-17 7h10m-10 7h8" />
-  </>;
-}
+type ArtworkProps = {
+  name: IllustrationName;
+  paper: string;
+  accent: string;
+  detail: string;
+  dark: boolean;
+};
 
-function Artwork({ name }: { name: IllustrationName }) {
-  const { color } = useFairBillTheme();
+function Artwork({ name, paper, accent, detail, dark }: ArtworkProps) {
+  const smallFill = dark ? paper : accent;
   switch (name) {
     case 'scan':
       return <>
-        <Path d="M13 22v-6a3 3 0 0 1 3-3h7m18 0h7a3 3 0 0 1 3 3v6m0 20v6a3 3 0 0 1-3 3h-7m-18 0h-7a3 3 0 0 1-3-3v-6" />
-        <Path d="M23 20h14l5 5v19H23Z" fill={color.card} />
-        <Path d="M36 20v6h6M27 31h10m-10 5h7" />
+        <Path d="M23 19h13l6 6v20H23Z" fill={paper} />
+        <Path d="M35 19v7h7M28 37h8" />
+        <Rect x={27} y={29} width={11} height={4} rx={2} fill={accent} stroke="none" />
+        <Path d="M15 25v-7a3 3 0 0 1 3-3h7m14 0h7a3 3 0 0 1 3 3v7m0 14v7a3 3 0 0 1-3 3h-7m-14 0h-7a3 3 0 0 1-3-3v-7" stroke={detail} />
+      </>;
+    case 'receipt':
+      return <>
+        <Path d="M21 17h22v29l-4-3-4 3-3-3-4 3-3-3-4 3Z" fill={paper} />
+        <Rect x={25} y={22} width={14} height={4} rx={2} fill={accent} stroke="none" />
+        <Path d="M26 31h5m4 0h3m-12 6h5m4 0h3" />
+      </>;
+    case 'confirm':
+      return <>
+        <Rect x={18} y={15} width={27} height={34} rx={4} fill={paper} />
+        <Path d="m22 26 2 2 4-4m-6 10 2 2 4-4m3-5h9m-9 8h7" />
+        <Rect x={23} y={40} width={15} height={4} rx={2} fill={accent} stroke="none" />
       </>;
     case 'evidence':
       return <>
-        <Path d="M15 14h24l6 6v26H15Z" fill={color.card} />
-        <Path d="M38 14v7h7M20 24h11m-11 5h19m-19 5h12" />
-        <Path d="M13 38h26" stroke={color.question} />
-        <Circle cx={43} cy={43} r={10} fill={color.secondaryContainer} />
-        <Path d="m39 43 3 3 5-6" />
+        <Path d="M17 16h19l5 5v24H17Z" fill={paper} />
+        <Path d="M35 16v6h6m-19 4h12m-12 6h6m-6 6h7" />
+        <Circle cx={38} cy={37} r={8} fill={smallFill} />
+        <Path d="m44 43 5 5" />
+        <Path d="M34 37h8" stroke={detail} />
+      </>;
+    case 'corrected':
+      return <>
+        <Rect x={16} y={17} width={29} height={29} rx={4} fill={paper} />
+        <Path d="M22 25h16m-16 6h10m-10 6h7" />
+        <Circle cx={42} cy={41} r={9} fill={smallFill} />
+        <Path d="m37.5 41 3 3 6-6" stroke={detail} />
       </>;
     case 'balance':
-      return <><Path d="M32 14v34m-9 1h18M15 25l34-6M18 25l-7 13h14l-7-13Zm27-5-7 13h14l-7-13Z" />
-        <Circle cx={32} cy={22} r={3} fill={color.card} /></>;
+      return <>
+        <Path d="M32 17v28m-10 2h20m-24-23h28" />
+        <Path d="m21 24-7 13h14Zm22 0-7 13h14Z" fill={smallFill} />
+        <Path d="M15 37h12m10 0h12" stroke={detail} />
+        <Circle cx={32} cy={23} r={3} fill={paper} />
+      </>;
     case 'history':
-      return <><Path d="M16 23a19 19 0 1 1-1 15m-1-24v11h11M32 22v12l8 4" />
-        <Circle cx={32} cy={34} r={1} fill={color.primary} /></>;
+      return <>
+        <Circle cx={33} cy={33} r={13} fill={paper} />
+        <Path d="M33 25v8l6 3" />
+        <Path d="M15 29c2-9 9-15 19-15m-19 7v8h8" stroke={detail} />
+      </>;
     case 'settings':
-      return <Path d="M14 20h36M14 32h36M14 44h36M23 15v10m18 2v10m-14 2v10" />;
+      return <>
+        <Path d="M16 22h32M16 32h32M16 42h32" />
+        <Rect x={21} y={18} width={8} height={8} rx={2} fill={smallFill} />
+        <Rect x={34} y={28} width={8} height={8} rx={2} fill={paper} />
+        <Rect x={24} y={38} width={8} height={8} rx={2} fill={paper} />
+      </>;
     case 'cases':
-      return <><Path d="M11 24v-5a3 3 0 0 1 3-3h11l5 5h17a3 3 0 0 1 3 3v4" />
-        <Path d="M12 27h41l-5 17a4 4 0 0 1-4 3H16a4 4 0 0 1-4-4Z" fill={color.card} /><Path d="M21 35h13m-13 5h8" /></>;
+      return <>
+        <Path d="M15 25v-5a3 3 0 0 1 3-3h9l4 4h14a4 4 0 0 1 4 4v3H15Z" fill={smallFill} />
+        <Path d="M15 28h34v14a4 4 0 0 1-4 4H19a4 4 0 0 1-4-4Z" fill={paper} />
+        <Path d="M22 36h16" stroke={detail} />
+      </>;
     case 'letter':
-      return <><Rect x={12} y={18} width={40} height={29} rx={4} fill={color.card} />
-        <Path d="m13 21 15 11a7 7 0 0 0 8 0l15-11M14 44l11-9m25 9-11-9" /></>;
+      return <>
+        <Rect x={14} y={23} width={36} height={23} rx={3} fill={paper} />
+        <Path d="m15 26 14 10a5 5 0 0 0 6 0l14-10M16 44l10-8m22 8-10-8" />
+        <Rect x={35} y={15} width={13} height={9} rx={2} fill={smallFill} />
+        <Path d="M39 19.5h5" stroke={detail} />
+      </>;
     case 'identity':
-      return <><Rect x={11} y={18} width={42} height={28} rx={4} fill={color.card} />
-        <Circle cx={22} cy={28} r={4} /><Path d="M15 40a7 7 0 0 1 14 0m6-12h10m-10 6h7" /></>;
+      return <>
+        <Rect x={14} y={20} width={36} height={25} rx={4} fill={paper} />
+        <Circle cx={24} cy={29} r={3.5} fill={smallFill} />
+        <Path d="M18.5 39a5.5 5.5 0 0 1 11 0m5-11h10m-10 6h7" />
+        <Path d="M35 34h6" stroke={detail} />
+      </>;
     case 'signin':
-      return <><Rect x={17} y={27} width={30} height={23} rx={5} fill={color.card} />
-        <Path d="M23 27v-6a9 9 0 0 1 18 0v6m-9 10v5" />
-        <Circle cx={32} cy={36} r={2.5} fill={color.tertiaryContainer} /></>;
+      return <>
+        <Path d="M23 27v-4a9 9 0 0 1 18 0v4" />
+        <Rect x={17} y={26} width={30} height={21} rx={5} fill={paper} />
+        <Circle cx={32} cy={35} r={2.5} fill={smallFill} />
+        <Path d="M32 38v3m20-15h-3" stroke={detail} />
+      </>;
     case 'packet':
-      return <><Receipt /><Rect x={20} y={29} width={18} height={2} rx={1} fill={color.primary} />
-        <Path d="M48 33c3 2 6 3 9 3v6c0 6-4 10-9 12-5-2-9-6-9-12v-6c3 0 6-1 9-3Z" fill={color.secondaryContainer} />
-        <Path d="m44 43 3 3 5-6" /></>;
-    case 'corrected':
-      return <><Receipt /><Circle cx={44} cy={42} r={11} fill={color.primary} /><Path d="m39 42 3 3 6-6" stroke={color.onPrimary} /></>;
-    case 'confirm':
-      return <><Receipt /><Path d="M10 34h41" strokeDasharray="3 3" /><Path d="m40 43 4 4 8-8" /></>;
-    default:
-      return <><Receipt /><Circle cx={39} cy={35} r={11} fill={color.tertiaryContainer} />
-        <Path d="m47 43 9 9" strokeWidth={3} />
-        <Path d="m34 35 3 3 7-7" /></>;
+      return <>
+        <Path d="M21 15h23a3 3 0 0 1 3 3v23H21Z" fill={paper} />
+        <Rect x={16} y={20} width={26} height={28} rx={3} fill={paper} />
+        <Path d="M21 28h15m-15 12h8" />
+        <Rect x={21} y={32} width={15} height={4} rx={1} fill={accent} stroke="none" />
+        <Path d="M38 39l6-3 6 3v4a9 9 0 0 1-6 8 9 9 0 0 1-6-8Z" fill={smallFill} />
+        <Path d="m41.5 43 2 2 3.5-4" stroke={detail} />
+      </>;
+    case 'welcome':
+      return <>
+        <Path d="M18 18h22l5 5v23H18Z" fill={paper} />
+        <Path d="M39 18v6h6m-21 5h11m-11 6h8" />
+        <Path d="M44 30c0 6 3 9 9 9-6 0-9 3-9 9 0-6-3-9-9-9 6 0 9-3 9-9Z" fill={smallFill} stroke={detail} />
+      </>;
   }
 }
 
 export function Illustration({ name, size = 52 }: { name: IllustrationName; size?: number }) {
-  const { color } = useFairBillTheme();
+  const { color, dark } = useFairBillTheme();
+  const accent = color[accentByName[name]];
+  const detail = dark ? accent : color.accentInk;
   return <View style={styles.art} accessible={false} importantForAccessibility="no-hide-descendants" pointerEvents="none">
-    <Svg viewBox="0 0 64 64" width={size} height={size} fill="none" stroke={color.primary}
-      strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" accessible={false}>
-      <Circle cx={32} cy={32} r={28} fill={color[tones[name]]} stroke="none" />
-      <Artwork name={name} />
+    <Svg viewBox="0 0 64 64" width={size} height={size} fill="none" stroke={color.ink}
+      strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" accessible={false}>
+      <Rect x={9} y={10} width={49} height={49} rx={13} fill={color.stamp} stroke="none" />
+      <Rect x={7} y={7} width={49} height={49} rx={13} fill={dark ? color.surfaceContainer : color.card}
+        stroke={color.outline} strokeWidth={1.5} />
+      <Artwork name={name} paper={color.card} accent={accent} detail={detail} dark={dark} />
     </Svg>
   </View>;
 }

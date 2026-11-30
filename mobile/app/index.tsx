@@ -19,6 +19,7 @@ import { FirstBillGuide, useFirstBillGuide } from '../src/first-run';
 import { PaperGrain } from '../src/paper-grain';
 import { GuestReview } from '../src/guest-review';
 import { cloudBuild } from '../src/cloud-auth';
+import { AccountProfileAvatar } from '../src/profile-avatar-icons';
 import { font } from '../src/typography';
 import { ApiError, type Case, createCase, deleteCase, forgetCase, getCase, getBackend, hostedBuild, lastCase, money, postCase, rememberCase } from '../src/api';
 import { Button, Card, Divider, Input, Message, SectionHeader, Sheet } from '../src/ui';
@@ -298,7 +299,7 @@ export default function Home() {
               else { setArchiveOpen(false); setDestination('settings'); }
             }}
             style={({ pressed }) => [styles.headerAction, pressed && styles.headerPressed]}>
-            <AppIcon name={cloudBuild ? 'user' : 'settings'} color={color.ink} size={21} />
+            {cloudBuild ? <AccountProfileAvatar size={23} /> : <AppIcon name="settings" color={color.ink} size={21} />}
             {showProfileLabel && <Text style={ui.label}>{cloudBuild ? 'Profile' : 'Settings'}</Text>}
           </Pressable>
         </View>

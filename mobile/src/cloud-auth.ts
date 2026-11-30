@@ -11,7 +11,13 @@ export const cloudBuild = !!(origin && key);
 const refreshKey = 'fairbill_cloud_refresh';
 const verifierKey = 'fairbill_cloud_sign_in_verifier';
 export type PreferredEvidence = 'service_record' | 'settlement' | 'policy';
-type ProfileMetadata = { display_name?: string; home_state?: string; preferred_evidence?: PreferredEvidence };
+export const profileIcons = ['default', 'sunrise', 'sprout', 'moon', 'mountain', 'kite'] as const;
+export type ProfileIcon = typeof profileIcons[number];
+type ProfileMetadata = { display_name?: string; home_state?: string; preferred_evidence?: PreferredEvidence; profile_icon?: ProfileIcon };
+
+export function readProfileIcon(value: unknown): ProfileIcon {
+  return profileIcons.find(icon => icon === value) ?? 'default';
+}
 type Session = { access_token: string; refresh_token: string; expires_in: number; user: { id: string; email?: string; user_metadata?: ProfileMetadata } };
 type Current = { accessToken: string; expiresAt: number; user: Session['user'] };
 type AccountState = 'loading' | 'signed-out' | 'signed-in';
@@ -125,15 +131,19 @@ export async function cloudAuthorization() {
 
 export const accountUser = () => current?.user;
 
-export async function updateProfile({ name, state, evidence }: { name: string; state: string; evidence: PreferredEvidence }) {
+export async function updateProfile({ accountId, name, state, evidence, icon }:
+  { accountId: string; name: string; state: string; evidence: PreferredEvidence; icon: ProfileIcon }) {
   const display_name = name.trim();
   const home_state = state.trim();
   if (display_name.length > 80 || home_state.length > 60) throw new Error('Check the length of your name and state.');
   const account = await restoreAccount();
   if (!account) throw new Error('Sign in to edit your profile.');
-  const user = await auth<Session['user']>('user', { data: { display_name, home_state, preferred_evidence: evidence } }, account.accessToken, 'PUT');
+  if (account.user.id !== accountId) throw new Error('Your session changed. Open your profile again.');
+  const data = { display_name, home_state, preferred_evidence: evidence, profile_icon: readProfileIcon(icon) };
+  const user = await auth<Session['user']>('user', { data }, account.accessToken, 'PUT');
   if (current?.user.id !== account.user.id || user.id !== account.user.id) throw new Error('Your session changed. Open your profile again.');
   publish({ ...current, user });
+  return user;
 }
 
 export async function rejectAccount(authorization: string | undefined) {
