@@ -33,6 +33,7 @@ export function CaseListRow({ item, label, onRename, archived, featured = false,
   const offset = useSharedValue(0);
   const reduced = useReducedMotion();
   const translation = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }));
+  const actionsVisible = useAnimatedStyle(() => ({ opacity: Math.abs(offset.value) > 1 ? 1 : 0 }));
   const gesture = useMemo(() => Gesture.Pan()
     .enabled(!disabled && !optionsVisible)
     .maxPointers(1)
@@ -59,12 +60,13 @@ export function CaseListRow({ item, label, onRename, archived, featured = false,
   const title = label || (item.sample ? 'Sample investigation' : 'Hospital bill');
   const next = reviewed ? 'See findings' : 'Continue review';
   return <GestureDetector gesture={gesture}><View collapsable={false} style={styles.container}>
-    <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.actions}>
+    <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
+      style={[styles.actions, actionsVisible]}>
       <View style={styles.archiveAction}><AppIcon name={archived ? 'restore' : 'archive'} color={color.onPrimary} size={22} />
         <Text style={styles.actionLabel}>{archived ? 'Restore' : 'Archive'}</Text></View>
       <View style={styles.deleteAction}><AppIcon name="trash-2" color={color.onPrimary} size={22} />
         <Text style={styles.actionLabel}>Delete</Text></View>
-    </View>
+    </Animated.View>
     <Animated.View style={[styles.row, featured && styles.hero, translation]}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${title}, case ${reference}, ${status}`}
         accessibilityHint={next} disabled={disabled}
@@ -100,7 +102,7 @@ export function CaseListRow({ item, label, onRename, archived, featured = false,
 }
 
 const useStyles = themedStyles(({ color, material, dark }) => StyleSheet.create({
-  container: { overflow: 'hidden', borderRadius: 12, borderWidth: 1.5, borderColor: color.outline },
+  container: { overflow: 'hidden', borderRadius: 12, borderWidth: 1.5, borderColor: color.outline, backgroundColor: color.card },
   row: { alignItems: 'center', flexDirection: 'row', backgroundColor: color.card },
   open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, padding: 12, minHeight: 84 },
   hero: { backgroundColor: color.secondaryContainer },
@@ -118,7 +120,7 @@ const useStyles = themedStyles(({ color, material, dark }) => StyleSheet.create(
   statusPill: { borderRadius: 6, backgroundColor: dark ? color.surfaceContainer : color.tertiaryContainer, paddingHorizontal: 6, paddingVertical: 2 },
   completePill: { backgroundColor: color.primaryContainer },
   status: { fontFamily: font.semibold, color: color.ink, fontSize: 12 },
-  actions: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, flexDirection: 'row' },
+  actions: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, flexDirection: 'row', opacity: 0 },
   archiveAction: { flex: 1, gap: 2, alignItems: 'flex-start', justifyContent: 'center', backgroundColor: color.primary, paddingStart: 12 },
   deleteAction: { flex: 1, gap: 2, alignItems: 'flex-end', justifyContent: 'center', backgroundColor: material.colors.error, paddingEnd: 12 },
   actionLabel: { color: color.onPrimary, fontFamily: font.semibold, fontSize: 12 },

@@ -324,6 +324,7 @@ export default function Home() {
           </View>
           {!hostedBuild && <Text style={ui.body}>Use an itemised hospital bill that lists each charge.</Text>}
           <Button label={hostedBuild ? 'Open tester settings' : 'Scan a bill'} icon={hostedBuild ? 'key' : 'scan-bill'}
+            iconSize={hostedBuild ? undefined : 30}
             busy={busy === 'camera'} disabled={!!busy} onPress={hostedBuild ? () => setDestination('settings') : () => void start('camera')} />
         </Animated.View>
         {guide.visible && <FirstBillGuide onDismiss={guide.dismiss} />}

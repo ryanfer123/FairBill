@@ -92,3 +92,9 @@ The Samsung was used for navigation only in the case library. The preview expans
 - The installed Samsung build matched APK SHA-256 `e6cd658dc3d099efae6150a9a7fffd644f625a51b246a9a3237832506105bb2f`. In Light and Dark, the redesigned Summary and scan control rendered, populated case rows were present, and the Cases filters responded. The test did not open, edit or submit a bill.
 - The signed ARM64 release matched the handset build outside signing metadata. The hosted release APK SHA-256 is `2887509d50811b91f5ac502e4c77a4a04b50452a32e19ad1466fe9c58fcd330a`. Kotlin compilation, 131 backend tests, 21 mobile tests, TypeScript and the isolated database checks passed.
 - Desktop and mobile browser checks covered the new case and scan copy, What’s New, handset screenshots in both themes, keyboard navigation and the evidence walkthrough.
+
+## Android 0.2.4 scan icon and case filters
+
+- Light and Dark on the Samsung rendered the larger scan icon. Its visible ink bounds grew from 18 × 17 pixels to 37 × 33 pixels in the matching Light screenshot crops.
+- The swipe underlay starts hidden and becomes visible only while the row has a horizontal offset. Nine rapid filter switches on the updated Samsung build showed zero full-width action flashes in 94 captured frames. The intermittent flash was not reproduced in the baseline recording.
+- The installed development APK SHA-256 is `f7fec4d6d1fb38e9f28d36da947cfdec76cb5dcae20d74a571ab37d7e80ff887`. The matching release-signed ARM64 build SHA-256 is `37c7847cf8c30ae0f422fc5846683f39aad81a982e26deb1866a62a6449b0509`. The release build, TypeScript, 131 backend tests, 21 mobile tests, and isolated database checks passed.

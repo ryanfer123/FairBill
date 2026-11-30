@@ -80,8 +80,8 @@ export function Mark({ size = 36 }: { size?: number }) {
   return <Illustration name="corrected" size={size} />;
 }
 
-export function Button({ label, icon, onPress, busy = false, disabled = false, tone = 'primary' }:
-  { label: string; icon?: Icon; onPress: () => void; busy?: boolean; disabled?: boolean; tone?: 'primary' | 'light' | 'ghost' | 'destructive' }) {
+export function Button({ label, icon, iconSize, onPress, busy = false, disabled = false, tone = 'primary' }:
+  { label: string; icon?: Icon; iconSize?: number; onPress: () => void; busy?: boolean; disabled?: boolean; tone?: 'primary' | 'light' | 'ghost' | 'destructive' }) {
   const { color } = useFairBillTheme();
   const styles = useStyles();
   const filled = tone === 'primary';
@@ -90,7 +90,7 @@ export function Button({ label, icon, onPress, busy = false, disabled = false, t
   return <MaterialButton mode={filled || destructive ? 'contained' : quiet ? 'text' : 'outlined'} accessibilityLabel={label}
     accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy}
     loading={busy} onPress={onPress}
-    icon={icon ? ({ size, color: foreground }) => <AppIcon name={icon} size={size} color={foreground} /> : undefined}
+    icon={icon ? ({ size, color: foreground }) => <AppIcon name={icon} size={iconSize ?? size} color={foreground} /> : undefined}
     buttonColor={filled ? color.mint : destructive ? color.errorContainer : tone === 'light' ? color.card : undefined}
     textColor={filled ? color.accentInk : destructive ? color.onErrorContainer : color.ink}
     style={[styles.button, quiet && styles.quietButton, filled && !disabled && !busy && styles.stampedButton]}
