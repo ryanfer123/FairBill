@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { useNavigation, usePreventRemove } from 'expo-router/react-navigation';
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Chip } from 'react-native-paper';
 import { accountUser, listenAccount, profileIcons, readProfileIcon, updateProfile, type PreferredEvidence, type ProfileIcon } from '../src/cloud-auth';
 import { AppIcon } from '../src/icons';
 import { ProfileAvatar, profileIconLabels } from '../src/profile-avatar-icons';
 import { radius, themedStyles, useFairBillTheme } from '../src/theme';
-import { ActionBar, Button, Card, DiscardChangesSheet, IconButton, Input, Message, Screen, SectionHeader } from '../src/ui';
+import { ActionBar, Button, Card, ConfirmationOverlay, IconButton, Input, Message, Screen, SectionHeader } from '../src/ui';
 
 const preferences: { value: PreferredEvidence; label: string }[] = [
   { value: 'service_record', label: 'Service record' },
@@ -61,7 +61,7 @@ function IconPicker({ value, onChange, disabled }: { value: ProfileIcon; onChang
   </View>;
 }
 
-function ProfileForm({ user }: { user: User }) {
+function ProfileForm({ user, header }: { user: User; header: ReactNode }) {
   const { ui } = useFairBillTheme();
   const styles = useStyles();
   const navigation = useNavigation();
@@ -77,6 +77,10 @@ function ProfileForm({ user }: { user: User }) {
 
   usePreventRemove(dirty || saving, ({ data }) => {
     if (working.current) return;
+    if (pendingExit) {
+      setPendingExit(null);
+      return;
+    }
     Keyboard.dismiss();
     setPendingExit(() => () => navigation.dispatch(data.action));
   });
@@ -107,69 +111,82 @@ function ProfileForm({ user }: { user: User }) {
     }
   }
 
-  return <KeyboardAvoidingView style={ui.grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
-      <Card tone="tonal">
-        <View style={styles.identity}>
-          <ProfileAvatar icon={draft.icon} size={60} initial={Array.from(stored.name.trim())[0]?.toLocaleUpperCase()} />
-          <View style={ui.grow}>
-            <Text style={ui.heading}>{stored.name.trim() || 'Your FairBill account'}</Text>
-            <Text style={ui.small}>Sign-in email</Text>
-            <Text selectable style={ui.body}>{user.email || 'Email unavailable'}</Text>
+  return <View style={ui.grow}>
+    <KeyboardAvoidingView style={ui.grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      pointerEvents={pendingExit ? 'none' : 'auto'} accessibilityElementsHidden={!!pendingExit}
+      importantForAccessibility={pendingExit ? 'no-hide-descendants' : 'auto'}>
+      {header}
+      <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
+        <Card tone="tonal">
+          <View style={styles.identity}>
+            <ProfileAvatar icon={draft.icon} size={60} initial={Array.from(stored.name.trim())[0]?.toLocaleUpperCase()} />
+            <View style={ui.grow}>
+              <Text style={ui.heading}>{stored.name.trim() || 'Your FairBill account'}</Text>
+              <Text style={ui.small}>Sign-in email</Text>
+              <Text selectable style={ui.body}>{user.email || 'Email unavailable'}</Text>
+            </View>
           </View>
-        </View>
-      </Card>
-      <Card>
-        <SectionHeader>Profile icon</SectionHeader>
-        <IconPicker value={draft.icon} disabled={saving} onChange={icon => {
-          if (icon !== draft.icon) edit({ icon });
-        }} />
-        {pendingIcon && <Text style={ui.small}>Save profile to apply this icon.</Text>}
-      </Card>
-      <Card>
-        <SectionHeader>Personal details</SectionHeader>
-        <Input label="Display name" accessibilityLabel="Display name" value={draft.name}
-          onChangeText={name => edit({ name })} maxLength={80} autoCapitalize="words" editable={!saving} />
-      </Card>
-      <Card>
-        <SectionHeader>Bill review preferences</SectionHeader>
-        <Input label="State or union territory" accessibilityLabel="State or union territory" value={draft.state}
-          onChangeText={state => edit({ state })} maxLength={60} autoCapitalize="words" editable={!saving} />
-        <Text style={ui.small}>Optional. FairBill uses it to surface relevant assistance resources.</Text>
-        <Text style={ui.label}>Preferred supporting document</Text>
-        <View style={styles.choices}>
-          {preferences.map(({ value, label }) => <Chip key={value} selected={draft.evidence === value}
-            accessibilityLabel={label} accessibilityRole="radio" accessibilityState={{ checked: draft.evidence === value }}
-            disabled={saving} style={styles.choice} onPress={() => edit({ evidence: value })}>{label}</Chip>)}
-        </View>
-      </Card>
-    </ScrollView>
-    <ActionBar>
-      {error ? <Message text={error} /> : null}
-      {saved && <Text accessibilityLiveRegion="polite" style={ui.body}>Profile saved.</Text>}
-      <Button label="Save profile" icon="check" busy={saving} disabled={!dirty} onPress={() => void save()} />
-    </ActionBar>
-    {pendingExit && <DiscardChangesSheet title="Discard profile changes?"
-      message="Your saved profile stays the same. Edits made here will be lost."
-      onKeep={() => setPendingExit(null)} onDiscard={() => { setPendingExit(null); pendingExit(); }} />}
-  </KeyboardAvoidingView>;
+        </Card>
+        <Card>
+          <SectionHeader>Profile icon</SectionHeader>
+          <IconPicker value={draft.icon} disabled={saving} onChange={icon => {
+            if (icon !== draft.icon) edit({ icon });
+          }} />
+          {pendingIcon && <Text style={ui.small}>Save profile to apply this icon.</Text>}
+        </Card>
+        <Card>
+          <SectionHeader>Personal details</SectionHeader>
+          <Input label="Display name" accessibilityLabel="Display name" value={draft.name}
+            onChangeText={name => edit({ name })} maxLength={80} autoCapitalize="words" editable={!saving} />
+        </Card>
+        <Card>
+          <SectionHeader>Bill review preferences</SectionHeader>
+          <Input label="State or union territory" accessibilityLabel="State or union territory" value={draft.state}
+            onChangeText={state => edit({ state })} maxLength={60} autoCapitalize="words" editable={!saving} />
+          <Text style={ui.small}>Optional. FairBill uses it to surface relevant assistance resources.</Text>
+          <Text style={ui.label}>Preferred supporting document</Text>
+          <View style={styles.choices}>
+            {preferences.map(({ value, label }) => <Chip key={value} selected={draft.evidence === value}
+              accessibilityLabel={label} accessibilityRole="radio" accessibilityState={{ checked: draft.evidence === value }}
+              disabled={saving} style={styles.choice} onPress={() => edit({ evidence: value })}>{label}</Chip>)}
+          </View>
+        </Card>
+      </ScrollView>
+      <ActionBar>
+        {error ? <Message text={error} /> : null}
+        {saved && <Text accessibilityLiveRegion="polite" style={ui.body}>Profile saved.</Text>}
+        <Button label="Save profile" icon="check" busy={saving} disabled={!dirty} onPress={() => void save()} />
+      </ActionBar>
+    </KeyboardAvoidingView>
+    {pendingExit && <ConfirmationOverlay confirmation={{
+      title: 'Discard profile changes?',
+      detail: 'Your saved profile stays the same. Edits made here will be lost.',
+      keep: 'Keep editing',
+      discard: 'Discard changes',
+      onKeep: () => setPendingExit(null),
+      onDiscard: () => { setPendingExit(null); pendingExit(); },
+    }} />}
+  </View>;
 }
 
 export default function Profile() {
   const { ui } = useFairBillTheme();
   const styles = useStyles();
   const user = useSyncExternalStore(listenAccount, accountUser, accountUser);
+  const header = <View style={styles.header}>
+    <IconButton label="Back from Profile" icon="arrow-left" onPress={back} />
+    <Text accessibilityRole="header" style={[ui.title, ui.grow]}>Profile</Text>
+  </View>;
   return <Screen>
-    <View style={styles.header}>
-      <IconButton label="Back from Profile" icon="arrow-left" onPress={back} />
-      <Text accessibilityRole="header" style={[ui.title, ui.grow]}>Profile</Text>
-    </View>
-    {user ? <ProfileForm key={user.id} user={user} /> : <ScrollView contentContainerStyle={ui.content}>
-      <Card>
-        <Text style={ui.body}>Sign in to edit your profile and review preferences.</Text>
-        <Button label="Go to sign-in" onPress={() => router.replace('/signin')} />
-      </Card>
-    </ScrollView>}
+    {user ? <ProfileForm key={user.id} user={user} header={header} /> : <>
+      {header}
+      <ScrollView contentContainerStyle={ui.content}>
+        <Card>
+          <Text style={ui.body}>Sign in to edit your profile and review preferences.</Text>
+          <Button label="Go to sign-in" onPress={() => router.replace('/signin')} />
+        </Card>
+      </ScrollView>
+    </>}
   </Screen>;
 }
 

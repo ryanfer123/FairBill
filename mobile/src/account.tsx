@@ -105,7 +105,7 @@ const releaseChanges = [
   { title: 'A clearer bill check', detail: 'Scan, upload, or paste from Summary. New illustrations show where you are in a review.' },
   { title: 'True-black dark mode', detail: 'Black backgrounds and neutral cards. Choose Light, Dark, or System in Appearance.' },
   { title: 'A profile icon you pick', detail: 'Choose a character in Profile. Save it to see it in the app header.' },
-  { title: 'Keep or discard edits', detail: 'FairBill’s own confirmation sheets let you keep editing or leave without saving.' },
+  { title: 'Keep or discard edits', detail: 'FairBill’s own confirmations let you keep editing or leave without saving.' },
 ];
 
 function SettingRow({ label, icon, onPress, disabled, danger = false, external = false }:
