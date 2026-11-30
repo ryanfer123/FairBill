@@ -97,3 +97,14 @@ The 24-update pilot completed on the Apple M2. It trained about 131,000 paramete
 The tuned model generated 65 tokens across the ambiguous requests, down from 222. The reported warm p95 fell by about 44%. Cold startup was slower in this run. Both arms chose an acceptable first action on all 14 cases and reproduced the second lab-order result. The untuned arm's case results depended on rules fallback. This pilot supports improved action formatting and warm speed on fictional data. The small holdout and single-host timing do not establish production or Samsung performance. Rules remain the default.
 
 The final parity suite passed 160 backend tests, 42 mobile tests and TypeScript checks. The dataset separation test enumerated every reachable held-out prompt and verified its exclusion from both generated splits. Base weights, the adapter, generated data and raw run artifacts were stored locally outside the source checkout.
+
+### Reversed-order repeat
+
+Run the same adapter command with `--adapter-first` to measure the adapter before the untuned arm. This repeat used the same checkpoint, adapter, runtime and cases. The adapter SHA-256 was `9e8ef3b8219d6d11a84db1bb64c80e213d748c3e639ac5b3ccc796d4bb211720`.
+
+| Same MLX base and runtime | Usable actions | Generated tokens | Warm case p50 / p95 | Process-cold first case | MLX peak allocated |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Rank-4 LoRA, run first | 10/10 | 65 | 1.07 / 3.17 s | 19.55 s | 2,691 MiB |
+| Untuned, run second | 0/10 | 222 | 1.35 / 2.56 s | 14.25 s | 2,699 MiB |
+
+Each arm reproduced its original action traces, findings and scenarios across all 14 cases. Both completed the 17 important checks with zero clean-case flags or redundant checks. The adapter's usable-action and token gains reproduced, and its warm median was faster in both orders. Warm p95 improved in the first comparison and worsened in the repeat. The reversed-order adapter also exceeded the 15-second cold target. Each warm p95 is the slowest of four model-assisted cases, so the latency measurements do not support a consistent tail-latency improvement. Keep the adapter experimental. The consistent gains came from shorter, valid output. Weight pruning has no measured benefit here.

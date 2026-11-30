@@ -81,12 +81,19 @@ def main():
     parser.add_argument("--mlx-python", type=Path, required=True)
     parser.add_argument("--model", type=Path, required=True)
     parser.add_argument("--adapter", type=Path)
+    parser.add_argument("--adapter-first", action="store_true", help="Run the LoRA arm before the base arm")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.adapter_first and args.adapter is None:
+        parser.error("--adapter-first requires --adapter")
     fixtures = heldout()
-    results = {"mlx_base": compare(args.mlx_python.absolute(), args.model, None, fixtures)}
+    variants = [("mlx_base", None)]
     if args.adapter is not None:
-        results["mlx_lora"] = compare(args.mlx_python.absolute(), args.model, args.adapter, fixtures)
+        variants.append(("mlx_lora", args.adapter))
+    if args.adapter_first:
+        variants.reverse()
+    results = {tag: compare(args.mlx_python.absolute(), args.model, adapter, fixtures)
+               for tag, adapter in variants}
     args.output.write_text(json.dumps(results, indent=2) + "\n")
     print(json.dumps({tag: {key: value for key, value in result.items() if key != "case_results"}
                       for tag, result in results.items()}, indent=2))
