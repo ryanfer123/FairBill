@@ -27,7 +27,7 @@ def test_published_prices_are_revision_scoped_and_excluded_from_savings(client):
         "CHARGE|room|Room bed per day|B001|2026-11-20|2|500|1000",
         "CHARGE|icu|ICU per day|B003|2026-11-22|1|840|840",
         "CHARGE|prior|Room bed per day|B001|2026-10-30|1|500|500",
-        "CHARGE|outside|Room bed per day|B001|2026-11-24|2|500|1000",
+        "CHARGE|outside|Room bed per day|B001|2026-11-30|2|500|1000",
         "CHARGE|bad-math|Room bed per day|B001|2026-11-22|2|300|850",
         "CHARGE|unknown|Other service|X1|2026-11-22|1|500|500",
         "TOTAL|total|Total billed|4690",
@@ -117,3 +117,22 @@ def test_synthetic_itemised_pdf_requires_confirmation_before_comparison(client):
     finding, = response.json()["findings"]
     assert finding["record"]["quote"] == source.strip()
     assert finding["difference_paise"] == 16000
+
+
+def test_parel_registration_and_printing_use_their_own_units(client):
+    text = "\n".join((
+        "CHARGE|reg|Registration|A001|2026-11-30|1|130|130",
+        "CHARGE|reports|Report printing|A003|2026-11-30|3|8|24",
+        "CHARGE|copies|Bill copies|A100|2026-11-29|2|30|60",
+        "CHARGE|multi-reg|Unclear registrations|A001|2026-11-29|2|100|200",
+        "CHARGE|net|Net ICU charge|B003|2026-11-28|1||800",
+        "CHARGE|beyond|Report printing|A003|2026-12-01|1|10|10",
+    ))
+    case, invoice = attach(client, new_case(client, sample=False), "invoice", text)
+    response = pilot(client, case, **tariff(invoice))
+    assert response.status_code == 200
+    matches = response.json()["findings"]
+    assert [item["reference_paise"] for item in matches] == [10000, 1500, 6000]
+    assert [item["difference_paise"] for item in matches] == [3000, 900, 0]
+    assert all(item["source_url"].endswith("#page=1") for item in matches)
+    assert [item["record"]["quote"] for item in matches] == text.splitlines()[:3]
