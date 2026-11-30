@@ -175,6 +175,8 @@ main:focus { outline: none; }
 .release-entry ul { list-style: none; padding: 0; margin: .6rem 0 1rem; }
 .release-entry li { display: grid; gap: .15rem; padding: .65rem 0; border-bottom: 1px solid var(--line); }
 .release-entry li span { color: var(--muted); }
+.release-preview { max-width: 22rem; margin-bottom: .9rem; }
+.release-preview img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius); }
 .hero-screen {
   display: grid;
   justify-items: center;

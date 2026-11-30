@@ -104,6 +104,7 @@ export function SignIn({ restoring }: { restoring: boolean }) {
 const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', help: 'Help with a bill', whatsNew: 'What’s new', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', invite: 'Tester access' };
 
 const releaseChanges = [
+  { title: 'Preview your appearance', detail: 'See Light, Dark and System before you choose. The top bar also aligns with the screen below.' },
   { title: 'A new look for Scan a bill', detail: 'A larger camera icon makes the scan button easier to spot.' },
   { title: 'Clearer case cards', detail: 'See which bills are ready for review or complete, with matching document artwork.' },
   { title: 'Smoother case filters', detail: 'Swipe actions stay hidden when you switch between All, In review and Reviewed.' },
@@ -206,10 +207,7 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
           </View>
         </View>}
       </>}
-      {panel === 'appearance' && <Card>
-        <AppearanceChoices />
-        <Text style={ui.small}>System follows this device’s appearance setting.</Text>
-      </Card>}
+      {panel === 'appearance' && <AppearanceChoices />}
       {panel === 'management' && user && <View style={settings.group}>
         <SettingRow label="Sign out" icon="log-out" disabled={busy} onPress={() => void run(() => endSession(false))} />
         <Divider />

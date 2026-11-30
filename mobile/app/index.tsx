@@ -309,9 +309,9 @@ export default function Home() {
               if (cloudBuild) router.push('/profile');
               else { setArchiveOpen(false); setDestination('settings'); }
             }}
-            style={({ pressed }) => [styles.headerAction, pressed && styles.headerPressed]}>
+            style={({ pressed }) => [styles.headerAction, showProfileLabel && styles.headerProfile, pressed && styles.headerPressed]}>
             {cloudBuild ? <AccountProfileAvatar size={23} /> : <AppIcon name="settings" color={color.ink} size={21} />}
-            {showProfileLabel && <Text style={ui.label}>{cloudBuild ? 'Profile' : 'Settings'}</Text>}
+            {showProfileLabel && <Text style={[ui.label, styles.headerLabel]}>{cloudBuild ? 'Profile' : 'Settings'}</Text>}
           </Pressable>
         </View>
       </View>
@@ -425,12 +425,14 @@ export default function Home() {
 }
 
 const useStyles = themedStyles(({ color }) => StyleSheet.create({
-  appBar: { minHeight: 58, paddingStart: 18, paddingEnd: 8, paddingVertical: 4, backgroundColor: color.paper,
+  appBar: { minHeight: 58, paddingHorizontal: 16, paddingVertical: 4, backgroundColor: color.paper,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
-  brand: { flexShrink: 1, fontFamily: font.display, fontSize: 20, color: color.ink },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  headerAction: { flexDirection: 'row', gap: 6, paddingHorizontal: 9, alignItems: 'center', justifyContent: 'center',
+  brand: { flexShrink: 1, fontFamily: font.display, fontSize: 21, lineHeight: 27, color: color.ink, includeFontPadding: false },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  headerAction: { flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center',
     minWidth: 48, minHeight: 48, borderRadius: radius.control },
+  headerProfile: { paddingStart: 5 },
+  headerLabel: { includeFontPadding: false },
   headerPressed: { backgroundColor: color.surfaceContainer },
   homeContent: { gap: 20, paddingTop: 16 },
   scanIntro: { gap: 10 },

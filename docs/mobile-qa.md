@@ -98,3 +98,10 @@ The Samsung was used for navigation only in the case library. The preview expans
 - Light and Dark on the Samsung rendered the larger scan icon. Its visible ink bounds grew from 18 × 17 pixels to 37 × 33 pixels in the matching Light screenshot crops.
 - The swipe underlay starts hidden and becomes visible only while the row has a horizontal offset. Nine rapid filter switches on the updated Samsung build showed zero full-width action flashes in 94 captured frames. The intermittent flash was not reproduced in the baseline recording.
 - The installed development APK SHA-256 is `f7fec4d6d1fb38e9f28d36da947cfdec76cb5dcae20d74a571ab37d7e80ff887`. The matching release-signed ARM64 build SHA-256 is `37c7847cf8c30ae0f422fc5846683f39aad81a982e26deb1866a62a6449b0509`. The release build, TypeScript, 131 backend tests, 21 mobile tests, and isolated database checks passed.
+
+## Android 0.2.5 appearance and header
+
+- Samsung checks in both themes confirmed shared left gutters and vertically aligned scanner, wordmark and profile control. The three illustrated appearance choices fit at 125% text, Dark persisted across a relaunch, and System could be selected again.
+- The guarded case swipe from 0.2.4 still revealed Delete during an intentional drag. Android Back cancelled the confirmation. No bills were opened, saved or modified in these checks.
+- The APK built with Kotlin and passed TypeScript, 131 backend and 21 mobile tests, and isolated database checks. The signed ARM64 APK SHA-256 is `1176efa85f0e5e198ce4ba2e7cf33ec54f5038256db9669fd43bc1d37e8adfac`.
+- The website’s What’s New section used matching appearance screenshots in both themes. Browser checks passed at widths from 320 to 1440 pixels and at 200% text, including keyboard navigation and the evidence walkthrough.

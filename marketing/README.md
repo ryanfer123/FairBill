@@ -10,4 +10,4 @@ From the repository root, run `python3 -m http.server 8000 --directory marketing
 
 The paper surfaces, pastel action colours, ink outlines and small offset shadows match FairBill’s LifeAnchor-inspired Android design. The site follows the system colour scheme and honours reduced motion. Font notices are in `assets/`.
 
-The hero uses matching light and dark home-screen crops from FairBill 0.2.4 running on a Samsung. The two review screens underneath show an earlier FairBill build and use fictional charges.
+The hero uses matching light and dark home-screen crops from FairBill 0.2.5 running on a Samsung. What’s New also shows the illustrated Appearance choices. The two review screens underneath show an earlier FairBill build and use fictional charges.
