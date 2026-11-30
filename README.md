@@ -81,4 +81,4 @@ The [evaluation report](docs/eval-report.md) records performance on fictional bi
 
 [Hosted API health](https://fairbill-api.onrender.com/v1/health) · [Account deletion](https://fairbill-api.onrender.com/delete-account)
 
-Workflow inspiration: [BetterBill](https://github.com/matmanna/betterbill).
+
