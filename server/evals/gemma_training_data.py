@@ -19,9 +19,9 @@ def training_prompt(menu):
     return action_prompt(menu) + "\nReturn one compact JSON object with only the action key."
 
 
-def heldout_prompts():
+def heldout_prompts(fixtures=None):
     prompts = set()
-    for _, snapshot, *_ in heldout():
+    for _, snapshot, *_ in (heldout() if fixtures is None else fixtures):
         for steps in range(MAX_STEPS):
             for choice_order in permutations(CHECKS, steps):
                 choices = iter(choice_order)

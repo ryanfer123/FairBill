@@ -210,3 +210,33 @@ def test_synthetic_adapter_examples_exclude_every_reachable_heldout_prompt():
             seen.add(prompt)
             action = json.loads(answer["content"])["action"]
             assert f"\n{action}: " in prompt
+
+
+def test_teacher_data_uses_verified_labels_and_a_matched_control(tmp_path):
+    import json
+
+    from evals.gemma_distillation import evaluation_cases, label_data, teacher_menus
+    from evals.gemma_training_data import heldout_prompts, training_prompt
+    from evals.investigation_policy import CHECKS
+
+    seen = []
+    # Alternate a deliberately unusable answer with a valid different ranking.
+    def teacher(menu):
+        seen.append(menu)
+        choices = [action for action in menu.actions if action in CHECKS]
+        if len(seen) % 2 and len(choices) > 1:
+            return Decision(menu.revision, choices[1])
+        return Decision(menu.revision, "stop")
+
+    assert training_prompt(next(teacher_menus())) not in heldout_prompts(evaluation_cases())
+    label_data(tmp_path / "trial", teacher)
+    directory = tmp_path / "trial"
+    control, distilled = (
+        [json.loads(line)["messages"] for line in (directory / label / "train.jsonl").read_text().splitlines()]
+        for label in ("rules", "teacher")
+    )
+    assert [sample[0] for sample in control] == [sample[0] for sample in distilled]
+    assert (directory / "rules/valid.jsonl").read_bytes() == (directory / "teacher/valid.jsonl").read_bytes()
+    audit = json.loads((directory / "teacher-audit.json").read_text())
+    assert audit["rejected"] > 0
+    assert sum(a[1] != b[1] for a, b in zip(control, distilled, strict=True)) == audit["differs_from_rules"] > 0

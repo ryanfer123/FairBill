@@ -118,3 +118,17 @@ Six fresh fictional cases used group counts beyond the training range. The initi
 Both missed E2B checks came from one early request for a service record. The case still had a line-amount check and a patient-reported service check available. The policy now defers any proposed stop or evidence request while checks remain. It runs the next rules check, then reassesses. This preserves the trained adapter's menu and the four-step budget. The probe examples were kept out of training.
 
 The actual tuned E2B adapter then completed all 32 required checks across the original 14 cases and the six new cases, with zero missed findings, clean-case flags or redundant checks. In the reproduced failure, rules deferred the request and ran the line-amount check. E2B then selected the patient-reported service check before rules requested the record. The parity suite passed 162 backend tests, 42 mobile tests and TypeScript. The results support preserving the existing adapter with this guard. No weight transfer or teacher-based retraining was performed.
+
+### E4B-to-E2B sequence distillation
+
+E4B proposed labels for a separate fictional action-menu set. The verifier accepted 16 of 29 proposals. Ten accepted actions differed from the rules labels. The teacher and rules continuations both reused the same 12 replay rows and 20 validation rows. Each ran 12 updates from the same incumbent adapter at a learning rate of 0.00005. The benchmark cases stayed outside both continuations.
+
+| Adapter | Acceptable first actions | Important checks completed | Usable choices | Generated tokens | Warm case p50 / p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Incumbent E2B | 20/20 | 32/32 | 21/23 | 163 | 1.44 / 3.39 s |
+| Rules continuation | 20/20 | 32/32 | 21/23 | 165 | 1.50 / 9.55 s |
+| E4B-distilled continuation | 20/20 | 32/32 | 21/23 | 167 | 1.48 / 3.45 s |
+
+Each arm produced zero clean-case false flags, redundant checks or missed findings, and withdrew the duplicate question after the second lab order. Android compilation overlapped the benchmark on the Mac, so the small incumbent/distilled differences do not establish a speed change. The incumbent remains the selected adapter. The label and scoring commands are available from `python -m evals.gemma_distillation --help`.
+
+The incumbent four-layer, rank-4 adapter was also exported to a 525,600-byte GGUF and paired with the 2.29 GB E2B UD-IQ2_M base. A standalone Android ARM64 llama.cpp b12864 CPU probe on the Samsung SM-S942B loaded the model and adapter in 1.46 seconds. Three constrained decisions on one fictional 53-token prompt took 1.95, 1.97 and 2.02 seconds after load. This tests checkpoint compatibility and runtime latency for one input. The Mac benchmark and the Android probe use different base quantizations.
