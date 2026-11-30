@@ -124,7 +124,7 @@ def _try(selector: Selector | None, menu: Menu):
 
 
 def run(case: dict, revision: int, *, enabled: bool = False, primary: Selector | None = None,
-        primary_name: str = "rules", optional: Selector | None = None,
+        primary_name: str = "rules", ambiguous_only: bool = False,
         live_revision: Callable[[], int] | None = None,
         bundled: Callable[[Menu, dict], Decision | None] | None = None) -> dict:
     """Use only a caller-owned fictional snapshot. No writes, network, or outbound actions."""
@@ -150,7 +150,9 @@ def run(case: dict, revision: int, *, enabled: bool = False, primary: Selector |
             break
         menu = menu_at(case, rows, completed, findings)
         start = perf_counter()
-        if bundled is None:
+        if ambiguous_only and not menu.ambiguous:
+            answer, reason, source = rules(menu), "routine", "rules"
+        elif bundled is None:
             answer, reason = _try(primary, menu)
             source = primary_name
         else:
@@ -159,10 +161,6 @@ def run(case: dict, revision: int, *, enabled: bool = False, primary: Selector |
                         "investigated_revision": revision if checked else case["investigated_revision"]}
             answer, reason = _try(lambda choices: bundled(choices, snapshot), menu)
             source = "bundled"
-        if answer is None and menu.ambiguous and current() == revision and optional is not None:
-            answer, fallback = _try(optional, menu)
-            source = "gemma"
-            reason += f"/{fallback}"
         if answer is None:
             answer, source = rules(menu), "rules"
         if current() != revision:

@@ -16,7 +16,7 @@ def test_flag_off_uses_existing_review(monkeypatch):
 
     def reject_model(_):
         pytest.fail("The disabled experiment called a model")
-    result = run(case, 1, primary=reject_model, optional=reject_model)
+    result = run(case, 1, primary=reject_model)
     assert result["case"] == expected
     assert case["findings"] == []
     assert result["steps"] == []
@@ -79,19 +79,17 @@ def test_malformed_stale_and_abstaining_decisions_fall_back(bad, reason):
     assert result["steps"][0]["action"] == "duplicates"
 
 
-def test_timed_out_primary_falls_back_only_in_ambiguous_states():
-    invoked = []
+def test_gemma_stays_off_the_fast_path_and_timed_out_steps_use_rules():
+    menus = []
 
-    def timeout(_):
+    def timeout(menu):
+        menus.append(menu)
         raise TimeoutError
 
-    def gemma(menu):
-        invoked.append(menu.actions)
-        return Decision(menu.revision, "quantities")
-    result = run(lab(), 1, enabled=True, primary=timeout, optional=gemma)
-    assert [step["source"] for step in result["steps"]] == ["gemma", "rules", "rules"]
-    assert result["steps"][0]["decision"] == "timeout/selected"
-    assert len(invoked) == 1
+    result = run(lab(), 1, enabled=True, primary=timeout, primary_name="gemma", ambiguous_only=True)
+    assert [step["source"] for step in result["steps"]] == ["rules", "rules", "rules"]
+    assert [step["decision"] for step in result["steps"]] == ["timeout", "routine", "routine"]
+    assert len(menus) == 1 and menus[0].ambiguous
 
 
 def test_repeat_attempt_is_rejected_and_budget_is_hard():
@@ -142,3 +140,27 @@ def test_early_stop_reports_incomplete_and_hides_totals():
     assert result["unchecked"] == ["duplicates", "quantities"]
     assert result["scenario"] is None
     assert result["findings"] == []
+
+
+def test_gemma_selects_one_ambiguous_check_and_rules_finish_the_revision():
+    called = []
+
+    def model(menu):
+        called.append(menu.actions)
+        return Decision(menu.revision, "quantities")
+
+    result = run(lab(), 1, enabled=True, primary=model, primary_name="gemma", ambiguous_only=True)
+    assert called == [("duplicates", "quantities", "stop")]
+    assert [(step["action"], step["source"]) for step in result["steps"]] == [
+        ("quantities", "gemma"), ("duplicates", "rules"), ("stop", "rules"),
+    ]
+    assert result["scenario"]["conditional"] == 60_000
+
+
+def test_gemma_rejects_the_wrong_checkpoint_before_starting(tmp_path):
+    from evals.local_policy_models import Gemma
+
+    checkpoint = tmp_path / "candidate.gguf"
+    checkpoint.write_bytes(b"fictional placeholder for the checksum test")
+    with pytest.raises(ValueError, match="Checksum mismatch"):
+        Gemma(tmp_path / "never-started", checkpoint, "0" * 64)
