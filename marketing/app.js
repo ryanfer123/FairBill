@@ -9,15 +9,6 @@
     if (reduced.matches || !element.animate) return;
     transient.set(element, element.animate(frames, {duration, easing: pace}));
   }
-  if (!reduced.matches && 'IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(entries => {
-      for (const entry of entries) if (entry.isIntersecting) {
-        observer.unobserve(entry.target);
-        pulse(entry.target, [{opacity:.72,transform:'translateY(14px)'}, {opacity:1,transform:'none'}], 440);
-      }
-    }, {threshold:.2});
-    document.querySelectorAll('[data-reveal]').forEach(element => observer.observe(element));
-  }
   reduced.addEventListener?.('change', event => {
     if (event.matches) document.getAnimations?.().forEach(animation => animation.cancel());
   });
@@ -42,7 +33,7 @@
     byId('duplicateStatus').classList.toggle('resolved', added);
     byId('auditNote').textContent = added
       ? 'The new order explains the second charge. The separate ₹500 quantity question stays open.'
-      : 'Conditional total assumes billing accepts both questions. It is not the amount you owe.';
+      : 'The conditional total shows what would change if billing accepts both questions.';
     byId('announcement').textContent = added
       ? 'Revision 2. Duplicate question withdrawn. The quantity question remains. Conditional total: 12,800 rupees.'
       : 'Example reset to revision 1.';
@@ -54,4 +45,5 @@
   }
   add.addEventListener('click', () => update(true, true));
   reset.addEventListener('click', () => update(false, true));
+  add.hidden = false;
 })();
