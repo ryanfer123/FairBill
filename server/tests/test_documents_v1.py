@@ -383,8 +383,8 @@ def test_packet_includes_only_hash_bound_approved_letter_and_removes_ids(monkeyp
     for value in ["Alex Sample", "70000 44221", "SAMPLE-42", "12 Synthetic Lane"]:
         assert value not in "\n".join(preview)
         assert value not in rendered
-    assert "Evidence review" in rendered
-    assert "Revision history" in rendered
+    assert "What to ask about" in rendered
+    assert "Earlier reviews" in rendered
     assert "Approved letter" in rendered
     assert "[redacted]" in rendered
 
@@ -495,7 +495,7 @@ def test_styled_packet_keeps_revision_heading_totals_and_page_numbers():
         first, last = [page.get_text() for page in pdf]
         assert first.index("Redacted evidence packet") < first.index("Original invoice: ₹12,300.00")
         assert "Case revision 7" in first
-        assert "Evidence review" in first
+        assert "What to ask about" in first
         assert "Page 1 of 2" in first and "Page 2 of 2" in last
         assert "Revision 7: ₹12,300.00" in last
         assert (first + last).count("This question and its source continue onto the next page.") == 54
