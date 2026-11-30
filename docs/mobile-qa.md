@@ -86,3 +86,9 @@ The Samsung was used for navigation only in the case library. The preview expans
 - Kotlin renders the shared Android icon set and the panels used for import status, charge review and What’s New. Expo Router still handles navigation and TypeScript still manages review edits, consent, and requests. The fallback uses the same copy and icon paths.
 - In-place checks on the Samsung covered the native What’s New panel, Upload and Paste entry, Cases, and Android Back in Light and Dark. No hospital bill was submitted to the hosted API in this run. The extraction and confirmation API regression suite used fictional data locally.
 - The website What’s New link and release notes passed keyboard, 200% text and responsive checks from 320 to 1440 pixels. The interactive evidence example still works. The signed ARM64 APK SHA-256 is `059da590f5ab3f995353b846610cf11d99b8fb72da98a29f20883bf738d37243`.
+
+## Android 0.2.3 artwork and cases
+
+- The installed Samsung build matched APK SHA-256 `e6cd658dc3d099efae6150a9a7fffd644f625a51b246a9a3237832506105bb2f`. In Light and Dark, the redesigned Summary and scan control rendered, populated case rows were present, and the Cases filters responded. The test did not open, edit or submit a bill.
+- The signed ARM64 release matched the handset build outside signing metadata. The hosted release APK SHA-256 is `2887509d50811b91f5ac502e4c77a4a04b50452a32e19ad1466fe9c58fcd330a`. Kotlin compilation, 131 backend tests, 21 mobile tests, TypeScript and the isolated database checks passed.
+- Desktop and mobile browser checks covered the new case and scan copy, What’s New, handset screenshots in both themes, keyboard navigation and the evidence walkthrough.

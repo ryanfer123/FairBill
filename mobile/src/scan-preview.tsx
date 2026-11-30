@@ -4,7 +4,7 @@ import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import type { PickedDocument } from './document-picker';
-import { Illustration } from './illustrations';
+import { ReviewArt } from './review-art';
 import { surfaceReveal } from './motion';
 import { ActionBar, Button, Message } from './ui';
 import { NativePanel } from './native-panel';
@@ -58,7 +58,7 @@ export function ScanPreview({ asset, stage, discarding, onDiscard, recovery }:
       <Animated.View entering={surfaceReveal} style={styles.frame}
         accessibilityLabel={showPhoto ? 'Selected bill image' : 'Selected document'} accessible>
         {showPhoto ? <Image source={{ uri: asset.uri }} resizeMode="contain" style={styles.photo}
-          onError={() => setFailedPreview(true)} /> : <Illustration name="scan" size={100} />}
+          onError={() => setFailedPreview(true)} /> : <ReviewArt name="scan-bill" />}
         <View pointerEvents="none" style={StyleSheet.absoluteFill}><ViewfinderCorners /></View>
       </Animated.View>
       <Text style={ui.small}>{showPhoto ? 'Selected photo' : 'Selected document'}</Text>

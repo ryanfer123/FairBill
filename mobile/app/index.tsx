@@ -7,7 +7,7 @@ import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleS
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Ellipse } from 'react-native-svg';
 import { ScanPreview, type ScanStage } from '../src/scan-preview';
-import { Illustration } from '../src/illustrations';
+import { ReviewArt } from '../src/review-art';
 import { CaseList } from '../src/cases';
 import { ActivityIndicator, TouchableRipple } from 'react-native-paper';
 import { documentForm, pickDocument, type PickedDocument, type CaptureMethod } from '../src/document-picker';
@@ -73,9 +73,9 @@ function TabDock({ current, busy, compact, bottom, typing, onSelect }: { compact
   </Animated.View>;
 }
 
-function CaseLink({ title, label, detail, amount, progress, icon, disabled, pending = false, featured = false, onPress }:
+function CaseLink({ title, label, detail, amount, progress, icon, disabled, pending = false, featured = false, reviewed = false, onPress }:
   { title: string; label: string; detail?: string; amount?: string; progress?: number; icon: IconName;
-    disabled: boolean; pending?: boolean; featured?: boolean; onPress: () => void }) {
+    disabled: boolean; pending?: boolean; featured?: boolean; reviewed?: boolean; onPress: () => void }) {
   const { color, ui } = useFairBillTheme();
   const styles = useStyles();
   return <TouchableRipple
@@ -83,9 +83,9 @@ function CaseLink({ title, label, detail, amount, progress, icon, disabled, pend
     accessibilityHint={[detail, amount, progress != null ? `${progress} of 3 review steps complete` : null].filter(Boolean).join('. ') || undefined}
     accessibilityState={{ disabled, busy: pending }} disabled={disabled} onPress={onPress}>
     <View style={[styles.caseRow, featured && styles.featuredRow]}>
-      <View style={[styles.rowIcon, featured && styles.featuredIcon]}>
+      {featured ? <ReviewArt name={reviewed ? 'reviewed-bill' : 'bill'} size={52} /> : <View style={styles.rowIcon}>
         <AppIcon name={icon} size={22} color={color.primary} />
-      </View>
+      </View>}
       <View style={[ui.grow, styles.rowDescription]}>
         <Text style={ui.label}>{title}</Text>
         {!!detail && <Text style={ui.small}>{detail}</Text>}
@@ -320,10 +320,10 @@ export default function Home() {
         <Animated.View entering={surfaceReveal} style={styles.scanIntro}>
           <View style={styles.scanTop}>
             <Text accessibilityRole="header" style={[ui.title, ui.grow]}>Check a bill</Text>
-            {showProfileLabel && <Illustration name="scan" size={48} />}
+            {width >= 320 && fontScale <= 1.35 && <ReviewArt name="scan-bill" />}
           </View>
           {!hostedBuild && <Text style={ui.body}>Use an itemised hospital bill that lists each charge.</Text>}
-          <Button label={hostedBuild ? 'Open tester settings' : 'Scan a bill'} icon={hostedBuild ? 'key' : 'camera'}
+          <Button label={hostedBuild ? 'Open tester settings' : 'Scan a bill'} icon={hostedBuild ? 'key' : 'scan-bill'}
             busy={busy === 'camera'} disabled={!!busy} onPress={hostedBuild ? () => setDestination('settings') : () => void start('camera')} />
         </Animated.View>
         {guide.visible && <FirstBillGuide onDismiss={guide.dismiss} />}
@@ -346,7 +346,7 @@ export default function Home() {
           <View style={styles.linkGroup}>
             <CaseLink title={recent?.sample ? 'Sample investigation' : 'Hospital bill'} label={reviewed ? 'See findings' : recent?.documents.some(doc => !doc.confirmed) ? 'Confirm bill lines'
                 : recent?.documents.length ? 'Continue bill review' : 'Open case'}
-              featured icon="receipt" disabled={!!busy} onPress={() => open(latest)}
+              featured reviewed={!!reviewed} icon="receipt" disabled={!!busy} onPress={() => open(latest)}
               progress={progress} detail={activeQuestions ? `${recentDetail} · ${activeQuestions} ${activeQuestions === 1 ? 'question' : 'questions'}` : recentDetail}
               amount={conditionalAmount != null ? money(conditionalAmount) : undefined} />
           </View>
@@ -439,7 +439,6 @@ const useStyles = themedStyles(({ color }) => StyleSheet.create({
   caseRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 62 },
   featuredRow: { paddingVertical: 16 },
   rowIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  featuredIcon: { backgroundColor: color.secondaryContainer },
   rowDescription: { gap: 2 },
   progress: { flexDirection: 'row', gap: 3, maxWidth: 100, marginTop: 4 },
   progressPart: { flex: 1, height: 4, borderRadius: 2, backgroundColor: color.line },

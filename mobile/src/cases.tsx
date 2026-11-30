@@ -7,7 +7,7 @@ import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import * as SecureStore from 'expo-secure-store';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { CaseListRow } from './case-list-row';
-import { caseLibrary, type CaseFilter } from './case-library';
+import { caseLibrary, isReviewed, type CaseFilter } from './case-library';
 import { CaseTray } from './case-tray';
 import { ReviewArt } from './review-art';
 import { createCasePageRequests, mergeCasePage, syncArchivePage, type CaseCursor } from './case-page-state';
@@ -193,7 +193,10 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
       {failedCursor !== undefined && <Button label="Retry" icon="refresh-cw" onPress={() => void load(failedCursor)} />}
     </> : null}
     <Animated.View key={filter} entering={surfaceReveal} style={styles.shelf}>
-      {library.featured && renderCase(library.featured, true)}
+      {library.featured && <>
+        <SectionHeader>{isReviewed(library.featured) ? 'Latest review' : 'Continue a review'}</SectionHeader>
+        {renderCase(library.featured, true)}
+      </>}
       {library.rows.length > 0 && <>
         {!archiveView && <SectionHeader>{full ? 'All cases' : 'Recent cases'}</SectionHeader>}
         {library.rows.map(item => renderCase(item))}

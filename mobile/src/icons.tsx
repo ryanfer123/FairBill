@@ -40,6 +40,7 @@ const paths = {
   plus: 'M12 5v14M5 12h14',
   receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zm3 5h6m-6 4h6m-6 4h3',
   'refresh-cw': 'M20 10a8 8 0 1 0 .1 4m0-9v5h-5',
+  'scan-bill': 'M3 7V4h3m12 0h3v3m0 10v3h-3m-12 0H3v-3M7 9h2l1.2-2h3.6L15 9h2v7H7zm5 1.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z',
   search: 'M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm5 11 5 5',
   send: 'm3 10 18-7-7 18-3-8Zm8 3L21 3',
   settings: 'M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11M8 4h4v4H8zm5 6h4v4h-4zm-7 6h4v4H6z',

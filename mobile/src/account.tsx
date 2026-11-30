@@ -104,6 +104,8 @@ export function SignIn({ restoring }: { restoring: boolean }) {
 const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', help: 'Help with a bill', whatsNew: 'What’s new', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', invite: 'Tester access' };
 
 const releaseChanges = [
+  { title: 'A new look for Scan a bill', detail: 'The bill illustration and scan button now share a camera-focus motif.' },
+  { title: 'Clearer case cards', detail: 'See which bills are ready for review or complete, with matching document artwork.' },
   { title: 'See what FairBill is doing', detail: 'The import screen keeps the document in view and tells you when it’s preparing, reading, or extracting lines.' },
   { title: 'Get back to the source', detail: 'Open the original image or extracted text from the top of the charge review.' },
   { title: 'New review illustrations', detail: 'A casebook marks an empty case list, a calendar marks Timeline, and stacked documents mark Evidence.' },
