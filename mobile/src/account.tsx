@@ -20,8 +20,6 @@ import { accountUser, cloudBuild, confirmSignInLink, readProfileIcon, requestSig
 import { Button, Card, Divider, IconButton, Input, LoadingState, Mark, Message, Screen, SectionHeader, Sheet } from './ui';
 
 const privacyUrl: string | undefined = Constants.expoConfig?.extra?.fairbillPrivacyUrl;
-const hostedOrigin: string | undefined = Constants.expoConfig?.extra?.fairbillHostedApi;
-const contactsUrl = privacyUrl && hostedOrigin ? `${hostedOrigin}/help-contacts` : undefined;
 const appVersion = Constants.expoConfig?.version;
 
 export function SignIn({ restoring }: { restoring: boolean }) {
@@ -131,7 +129,13 @@ export function SignIn({ restoring }: { restoring: boolean }) {
   </Screen>;
 }
 
-const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', help: 'Help with a bill', tutorial: 'Try a bill review', whatsNew: 'What’s new', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', signOut: 'Sign out', invite: 'Tester access' };
+const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', help: 'Help with a bill', contacts: 'Useful contacts', tutorial: 'Try a bill review', whatsNew: 'What’s new', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', signOut: 'Sign out', invite: 'Tester access' };
+
+const usefulContacts = [
+  { title: 'IRDAI Bima Bharosa', number: '155255', purpose: 'Insurance complaints after contacting your insurer', url: 'https://bimabharosa.irdai.gov.in/Home/CallCenter' },
+  { title: 'Ayushman Bharat PM-JAY', number: '14555', purpose: 'Government health cover and participating hospital questions', url: 'https://cgrms.pmjay.gov.in/' },
+  { title: 'National Consumer Helpline', number: '1915', purpose: 'Guidance on consumer complaints about a bill or service', url: 'https://consumerhelpline.gov.in/public/' },
+] as const;
 
 const assistantTools = [
   { title: 'Read a scan', icon: 'scan-bill', tone: 'blue', detail: 'Straighten the image or use the detailed reader.' },
@@ -311,8 +315,7 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
           <View style={settings.group}>
             <SettingRow label="What’s new" icon="layers" disabled={busy} onPress={() => show('whatsNew')} /><Divider />
             <SettingRow label="Help with a bill" icon="message-circle" disabled={busy} onPress={() => show('help')} /><Divider />
-            {contactsUrl && <><SettingRow label="Useful contacts" icon="phone" external disabled={busy}
-              onPress={() => void run(() => Linking.openURL(contactsUrl))} /><Divider /></>}
+            <SettingRow label="Useful contacts" icon="phone" disabled={busy} onPress={() => show('contacts')} /><Divider />
             <SettingRow label="Service status" icon="alert-circle" disabled={busy} onPress={() => show('status')} /><Divider />
             <SettingRow label="About FairBill" icon="file-text" disabled={busy} onPress={() => show('about')} />
             {hostedBuild && <><Divider /><SettingRow label="Tester access" icon="key" disabled={busy} onPress={() => show('invite')} /></>}
@@ -365,6 +368,19 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
         <Button label="Try a bill review" icon="arrow-right" tone="light" onPress={() => show('tutorial')} />
         {cloudBuild && <><Divider /><Text style={ui.body}>FairBill uses the internet to sign in, save cases, and review documents.</Text></>}
       </Card>}
+      {panel === 'contacts' && <>
+        <Card tone="tonal">
+          <SectionHeader>Hospital billing desk</SectionHeader>
+          <Text style={ui.body}>Use the number on your bill or the hospital’s official website. Ask for an itemised copy or a reference for your question.</Text>
+        </Card>
+        {usefulContacts.map(contact => <Card key={contact.title}>
+          <SectionHeader>{contact.title}</SectionHeader>
+          <Text style={ui.label} selectable>{contact.number}</Text>
+          <Text style={ui.body}>{contact.purpose}</Text>
+          <Button label={`Open ${contact.title}`} icon="external-link" tone="light" disabled={busy}
+            onPress={() => void run(() => Linking.openURL(contact.url))} />
+        </Card>)}
+      </>}
       {panel === 'status' && <ConnectionStatus />}
       {panel === 'whatsNew' && <ReleaseNotes />}
       {panel === 'about' && <Card>
