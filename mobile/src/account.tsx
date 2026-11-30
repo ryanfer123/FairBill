@@ -12,7 +12,10 @@ import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSh
 import { ConnectionStatus } from './connection';
 import { configureInvite, forgetCase, hostedBuild, request } from './api';
 import { clearCaseGoal } from './case-goal';
-import { accountUser, cloudBuild, confirmSignInLink, requestSignInCode, restoreAccount, signOutAccount, verifySignInCode } from './cloud-auth';
+import { clearCoverageProfile } from './coverage-profile';
+import { Illustration } from './illustrations';
+import { ProfileAvatar } from './profile-avatar-icons';
+import { accountUser, cloudBuild, confirmSignInLink, readProfileIcon, requestSignInCode, restoreAccount, signOutAccount, verifySignInCode } from './cloud-auth';
 import { Button, Card, Divider, IconButton, Input, Mark, Message, Screen, SectionHeader, Sheet } from './ui';
 
 const privacyUrl: string | undefined = Constants.expoConfig?.extra?.fairbillPrivacyUrl;
@@ -110,20 +113,14 @@ export function SignIn({ restoring }: { restoring: boolean }) {
   </Screen>;
 }
 
-const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', help: 'Help with a bill', tutorial: 'Try a bill review', whatsNew: 'What’s new', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', invite: 'Tester access' };
+const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', help: 'Help with a bill', tutorial: 'Try a bill review', whatsNew: 'What’s new', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', signOut: 'Sign out', invite: 'Tester access' };
 
 const releaseChanges = [
-  { title: 'Check government health cover', detail: 'Compare official schemes in Hyderabad, Bengaluru, Mumbai, Chennai and New Delhi.' },
-  { title: 'Find a supported hospital', detail: 'Choose the treatment city for hospital-specific guidance and a checklist before paying.' },
-  { title: 'Set a private follow-up reminder', detail: 'Set one Android reminder from the coverage guide.' },
-  { title: 'Get an evidence-backed suggestion', detail: 'The Review tab can point you to a charge or source worth checking next.' },
-  { title: 'Try a bill review before signing in', detail: 'Practise confirming charges and adding a second lab order without uploading a document.' },
-  { title: 'A clearer evidence packet', detail: 'See what to ask about, the amount in question and the exact page and line to check.' },
-  { title: 'Review Indian itemised bills', detail: 'Confirm itemised charges, discounts and the printed bill total. Open the bill source from the review.' },
-  { title: 'Check insurer deductions', detail: 'Add final settlement advice and trace supported deductions to the printed amounts.' },
-  { title: 'See published hospital sources', detail: 'Compare supported Tata Memorial rates and check public assistance pages for selected hospital campuses.' },
-  { title: 'Continue a case goal', detail: 'The assistant resumes your selected goal and guides you to the supporting evidence or the next action.' },
-  { title: 'Decide what to share', detail: 'Review the exact wording of a draft or preview a redacted PDF before opening or saving it.' },
+  { title: 'Bill review alerts', detail: 'Get a private Android notification when a confirmed bill has a charge worth checking.' },
+  { title: 'More hospital sources', detail: 'Choose from at least five hospitals in each of FairBill’s five supported cities.' },
+  { title: 'A reusable coverage profile', detail: 'Save optional details on your phone and reuse them when checking schemes for your own bills.' },
+  { title: 'Better bill capture and evidence suggestions', detail: 'Read larger photos and skewed tables, and see which supporting document may help explain a charge.' },
+  { title: 'Clearer account tools', detail: 'Find sign-out, account deletion and service status in dedicated panels.' },
 ];
 
 function SettingRow({ label, icon, onPress, disabled, danger = false, external = false }:
@@ -168,6 +165,7 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
       await forgetCase();
       await request<void>('/account', { method: 'DELETE' });
       await clearCaseGoal().catch(() => undefined);
+      if (user) await clearCoverageProfile(user.id).catch(() => undefined);
     }
     await signOutAccount(deleteAccount);
   }
@@ -178,15 +176,26 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
     setPanel(next);
   }
 
+  const accountAction = panel === 'delete' || panel === 'signOut';
+  const name = user?.user_metadata?.display_name?.trim();
+
   const content = <KeyboardAvoidingView style={ui.grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView key={panel} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={[ui.content, clearance != null && { paddingBottom: clearance }]} keyboardShouldPersistTaps="handled">
       {error ? <Message text={error} /> : null}
       {panel === 'delete' && <Card>
+        <Illustration name="account-delete" size={58} />
+        <SectionHeader>Delete your FairBill data</SectionHeader>
         <Text style={ui.body}>This permanently deletes your account, saved cases and uploaded bills.</Text>
         <Input label="Type DELETE to confirm" accessibilityLabel="Type DELETE to confirm" value={confirmation}
           onChangeText={setConfirmation} autoCapitalize="characters" autoCorrect={false} editable={!busy} />
-        <Button label="Permanently delete account" icon="trash-2" busy={busy} disabled={confirmation !== 'DELETE'}
+        <Button label="Permanently delete account" icon="trash-2" tone="destructive" busy={busy} disabled={confirmation !== 'DELETE'}
           onPress={() => void run(() => endSession(true))} />
+      </Card>}
+      {panel === 'signOut' && <Card>
+        <Illustration name="signin" size={58} />
+        <SectionHeader>Sign out of this phone?</SectionHeader>
+        <Text style={ui.body}>Your cases stay in your account. Use an email code when you want to sign back in.</Text>
+        <Button label="Sign out of this phone" icon="log-out" busy={busy} onPress={() => void run(() => endSession(false))} />
       </Card>}
       {panel === 'main' && <>
         {embedded && <Text accessibilityRole="header" style={settings.title}>Settings</Text>}
@@ -222,11 +231,37 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
         </View>}
       </>}
       {panel === 'appearance' && <AppearanceChoices />}
-      {panel === 'management' && user && <View style={settings.group}>
-        <SettingRow label="Sign out" icon="log-out" disabled={busy} onPress={() => void run(() => endSession(false))} />
-        <Divider />
-        <SettingRow label="Delete account" icon="trash-2" danger disabled={busy} onPress={() => show('delete')} />
-      </View>}
+      {panel === 'management' && user && <>
+        <Card tone="tonal">
+          <View style={settings.identity}>
+            <ProfileAvatar icon={readProfileIcon(user.user_metadata?.profile_icon)} size={60}
+              initial={Array.from(name || '')[0]?.toLocaleUpperCase()} />
+            <View style={ui.grow}>
+              <Text style={ui.heading}>{name || 'Your FairBill account'}</Text>
+              <Text style={ui.small}>Sign-in email</Text>
+              <Text style={ui.body} selectable>{user.email || 'Email unavailable'}</Text>
+            </View>
+          </View>
+        </Card>
+        <Card>
+          <View style={ui.between}>
+            <View style={ui.grow}><SectionHeader>Sign-in on this phone</SectionHeader></View>
+            <Illustration name="signin" size={48} />
+          </View>
+          <Text style={ui.body}>Sign out here and return to your saved cases when you sign back in.</Text>
+          <Button label="Sign out" icon="log-out" tone="light" disabled={busy} onPress={() => show('signOut')} />
+        </Card>
+        <Card>
+          <View style={ui.between}>
+            <View style={ui.grow}><SectionHeader>Delete your account</SectionHeader></View>
+            <Illustration name="account-delete" size={48} />
+          </View>
+          <Text style={ui.body}>Permanently remove your account, cases and uploaded bills.</Text>
+          <View style={settings.group}>
+            <SettingRow label="Delete account" icon="trash-2" danger disabled={busy} onPress={() => show('delete')} />
+          </View>
+        </Card>
+      </>}
       {panel === 'help' && <Card>
         <SectionHeader>Review a bill</SectionHeader>
         <BillReviewSteps detailed />
@@ -235,7 +270,7 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
       </Card>}
       {panel === 'status' && <ConnectionStatus />}
       {panel === 'whatsNew' && <>
-        {!!appVersion && <NativePanel stage="India release" title={`Version ${appVersion}`} detail="Review your bill and check the sources behind each question." />}
+        {!!appVersion && <NativePanel title={`Version ${appVersion}`} detail="The latest changes in FairBill." />}
         <Card>
         {releaseChanges.map(({ title, detail }, index) => <View key={title} style={ui.stack}>
           {index > 0 && <Divider />}
@@ -259,7 +294,8 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
           onClose();
         })} />
       </Card>}
-      {panel !== 'main' && <Button label={panel === 'delete' ? 'Cancel' : 'Back to settings'} tone="ghost" disabled={busy} onPress={() => show(panel === 'delete' ? 'management' : 'main')} />}
+      {panel !== 'main' && <Button label={accountAction ? 'Cancel' : 'Back to settings'} tone="ghost"
+        disabled={busy} onPress={() => show(accountAction ? 'management' : 'main')} />}
     </ScrollView>
     </KeyboardAvoidingView>;
 
@@ -267,7 +303,7 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
   if (panel === 'tutorial') return <BillTutorial onClose={() => show('help')} />;
   return <Sheet title={panelTitles[panel]} onClose={() => {
     if (busy) return;
-    if (panel === 'delete') show('management');
+    if (accountAction) show('management');
     else if (embedded) show('main');
     else onClose();
   }}>{content}</Sheet>;
@@ -275,6 +311,7 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
 
 const useSettings = themedStyles(({ color }) => StyleSheet.create({
   title: { color: color.ink, fontFamily: font.display, fontSize: 31, lineHeight: 38 },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   group: { backgroundColor: color.card, borderWidth: 1, borderColor: color.outline, borderRadius: 12, overflow: 'hidden' },
   row: { minHeight: 54, paddingHorizontal: 16, paddingVertical: 12, gap: 14, alignItems: 'center', flexDirection: 'row' },
   pressed: { opacity: 0.62 },

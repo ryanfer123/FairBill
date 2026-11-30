@@ -7,7 +7,10 @@ test('only the five supported profile cities have source-backed hospital and gov
   assert.deepEqual(cities.map(item => item.name), ['Hyderabad', 'Bengaluru', 'Mumbai', 'Chennai', 'New Delhi']);
   for (const { id } of cities) {
     assert.equal(readCity(id), id);
-    assert.equal(new URL(hospitalDirectory[id].source.url).protocol, 'https:');
+    const hospitals = hospitalDirectory[id];
+    assert(hospitals.length >= 5);
+    assert.equal(new Set(hospitals.map(hospital => hospital.id)).size, hospitals.length);
+    assert(hospitals.every(hospital => hospital.next && new URL(hospital.source.url).protocol === 'https:'));
     assert.equal(coverageRoutes(id, {}).length, 2);
     assert(coverageRoutes(id, {}).every(route => !route.priority && new URL(route.source.url).protocol === 'https:'));
   }

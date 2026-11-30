@@ -196,6 +196,7 @@ export default function Home() {
     const importId = retryImportId ?? (action === 'paste' && pasteAttempt.current?.text === pasted
       ? pasteAttempt.current.id : newImportId());
     let usesVersionedApi = false;
+    let upload: Awaited<ReturnType<typeof documentForm>> | undefined;
     try {
       if (action === 'sample') {
         if (cloudBuild) return;
@@ -215,13 +216,13 @@ export default function Home() {
       if (!blank.current) blank.current = await createCase(false);
       if (discarded.current) return;
       const { id, revision } = blank.current;
-      const form = asset ? await documentForm('invoice', revision, asset, () => setScanStage('reading')) : undefined;
+      upload = asset ? await documentForm('invoice', revision, asset, () => setScanStage('reading')) : undefined;
       if (discarded.current) return;
-      if (form) setScanStage('processing');
+      if (upload) setScanStage('processing');
       uploadControl.current = new AbortController();
       const signal = uploadControl.current.signal;
-      const result = form
-        ? await postCase(`/cases/${id}/documents/file`, form, importId, signal)
+      const result = upload
+        ? await postCase(`/cases/${id}/documents/file`, upload.form, importId, signal)
         : await postCase(`/cases/${id}/documents/text`, { kind: 'invoice', revision, text: pasted }, importId, signal);
       if (discarded.current) return;
       committedImport.current = true;
@@ -257,6 +258,7 @@ export default function Home() {
       if (asset && action !== 'paste' && action !== 'sample') setFailedFile({ method: action, asset, message, importId });
       else setError(message);
     } finally {
+      upload?.release();
       if (discarded.current) {
         pasteAttempt.current = undefined;
         const current = blank.current;
@@ -419,7 +421,7 @@ export default function Home() {
               <Input label="Itemised bill text" accessibilityLabel="Itemised bill text" value={text} onChangeText={setText}
                 multiline editable={!busy} maxLength={20000} style={styles.paste} />
               <Button label="Read bill lines" icon="arrow-right" busy={busy === 'paste'} disabled={!!busy || !text.trim()} onPress={() => void start('paste')} />
-              {busy === 'paste' && <Button label="Discard import" tone="ghost" disabled={discarding} onPress={discardImport} />}
+              {busy === 'paste' && <Button label="Discard import" icon="x" tone="light" disabled={discarding} onPress={discardImport} />}
             </Card>}
             <View style={styles.note}>
               <AppIcon name="lock" size={16} color={color.primary} />

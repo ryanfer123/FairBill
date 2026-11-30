@@ -96,7 +96,7 @@ export function Intake({ busy, startKind, onClose, onPaste, onFile, discarding, 
           <Button label="Review pasted text" icon="arrow-right" tone="ghost" disabled={disabled || !body.trim()} onPress={() => void paste()} />
         </Card>
         {busy && <><LoadingState label={discarding ? 'Discarding the import' : 'Finding document lines'} icon="file-text" />
-          <Button label="Discard import" tone="ghost" disabled={discarding} onPress={onDiscard} /></>}
+          <Button label="Discard import" icon="x" tone="light" disabled={discarding} onPress={onDiscard} /></>}
       </ScrollView>
     </KeyboardAvoidingView>}
   </Sheet>;

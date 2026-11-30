@@ -1,11 +1,13 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Chip, RadioButton } from 'react-native-paper';
+import { Chip } from 'react-native-paper';
 import { accountUser } from './cloud-auth';
 import { cities, cityInfo, readCity, type City } from './india-cities';
 import { coverageQuestions, coverageRoutes, hospitalDirectory, officialBeneficiaryRights, type Answer, type Answers } from './india-coverage';
 import { CityChoices } from './city-choices';
 import { CoverageReminder } from './coverage-reminder';
+import { coverageProfileAnswers, loadCoverageProfile } from './coverage-profile';
+import { HospitalChoices } from './hospital-choices';
 import { Illustration } from './illustrations';
 import { useFairBillTheme } from './theme';
 import { ActionBar, Badge, Button, Card, CurrencyText, Divider, Message, SectionHeader, Sheet } from './ui';
@@ -14,17 +16,33 @@ const options: { id: Answer; label: string }[] = [
   { id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }, { id: 'unsure', label: 'Not sure' },
 ];
 
-export function CoverageGuide({ onClose }: { onClose: () => void }) {
+export function CoverageGuide({ onClose, initialCity, initialHospital = '' }:
+  { onClose: () => void; initialCity?: City; initialHospital?: string }) {
   const { ui } = useFairBillTheme();
-  const savedCity = readCity(accountUser()?.user_metadata?.home_city);
-  const [city, setCity] = useState<City | undefined>(savedCity);
-  const [hospital, setHospital] = useState('');
+  const user = accountUser();
+  const savedCity = readCity(user?.user_metadata?.home_city);
+  const [city, setCity] = useState<City | undefined>(initialCity ?? savedCity);
+  const [hospital, setHospital] = useState(initialHospital);
   const [answers, setAnswers] = useState<Answers>({});
+  const [profileAnswers, setProfileAnswers] = useState<Answers>({});
+  const [useProfile, setUseProfile] = useState(false);
   const [stage, setStage] = useState<'location' | 'questions' | 'routes'>('location');
   const [error, setError] = useState('');
   const scroll = useRef<ScrollView>(null);
-  const campus = city ? hospitalDirectory[city] : undefined;
+  const campus = city ? hospitalDirectory[city].find(item => item.id === hospital) : undefined;
   const location = city ? cityInfo(city) : undefined;
+  const hasProfile = Object.values(profileAnswers).some(value => value === 'yes' || value === 'no');
+  const effectiveAnswers = useProfile ? { ...profileAnswers, ...answers } : answers;
+  const questions = city ? coverageQuestions(city).filter(({ id }) =>
+    !useProfile || (profileAnswers[id] !== 'yes' && profileAnswers[id] !== 'no')) : [];
+
+  useEffect(() => {
+    let active = true;
+    if (user?.id) void loadCoverageProfile(user.id).then(details => {
+      if (active && accountUser()?.id === user.id) setProfileAnswers(coverageProfileAnswers(details));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [user?.id]);
 
   function move(next: typeof stage) {
     setError('');
@@ -61,23 +79,21 @@ export function CoverageGuide({ onClose }: { onClose: () => void }) {
           <CityChoices value={city} onChange={select} />
           <Text style={ui.small}>{cities.length} supported cities. Choose where the patient receives treatment.</Text>
         </Card>
-        {campus && <Card>
+        {city && <Card>
           <SectionHeader>Hospital</SectionHeader>
-          <RadioButton.Group value={hospital} onValueChange={setHospital}>
-            <RadioButton.Item value="listed" label={campus.name} labelStyle={ui.label} />
-            <RadioButton.Item value="other" label="Other hospital or not decided" labelStyle={ui.label} />
-          </RadioButton.Group>
-          <Text style={ui.small}>You can compare schemes for any hospital in the city. The hospital’s scheme desk verifies participation and coverage.</Text>
+          <HospitalChoices key={city} city={city} value={hospital} onChange={setHospital} />
+          <Text style={ui.small}>Choose a hospital to see its source and where to ask about coverage.</Text>
         </Card>}
+        {hasProfile && <Text style={ui.small}>For your own bill, use the details saved on this phone. For someone else, check without applying your profile.</Text>}
       </>}
       {city && stage === 'questions' && <>
         <View style={ui.stack}>
-          <Text style={ui.small}>{location?.name}{hospital === 'listed' && campus ? ` · ${campus.name}` : ''}</Text>
+          <Text style={ui.small}>{location?.name}{campus ? ` · ${campus.name}` : ''}</Text>
           <SectionHeader>Which routes should you check first?</SectionHeader>
-          <Text style={ui.body}>Answer what you know. These answers stay on this screen and can be skipped.</Text>
+          <Text style={ui.body}>Answer what you know about this bill. These answers are optional and stay on this screen.</Text>
         </View>
         <Card>
-          {coverageQuestions(city).map(({ id, label }, index) => <View key={id} style={ui.stack}>
+          {questions.map(({ id, label }, index) => <View key={id} style={ui.stack}>
             {index > 0 && <Divider />}
             <CurrencyText style={ui.label}>{label}</CurrencyText>
             <View accessibilityRole="radiogroup" style={styles.options}>
@@ -96,9 +112,10 @@ export function CoverageGuide({ onClose }: { onClose: () => void }) {
         <View style={ui.stack}>
           <Text style={ui.small}>{location?.name}</Text>
           <SectionHeader>Coverage routes to check</SectionHeader>
-          <Text style={ui.body}>Start with the options that match your answers. The scheme and hospital confirm eligibility, covered procedures and what you may need to pay.</Text>
+          {useProfile && <Badge tone="neutral">Using your coverage profile</Badge>}
+          <Text style={ui.body}>The scheme and hospital confirm eligibility, covered procedures and what you may need to pay.</Text>
         </View>
-        {coverageRoutes(city, answers).map(route => <Card key={route.title}>
+        {coverageRoutes(city, effectiveAnswers).map(route => <Card key={route.title}>
           <Badge tone={route.priority ? 'green' : 'neutral'}>{route.priority ? 'Check first' : 'Verify details'}</Badge>
           <SectionHeader>{route.title}</SectionHeader>
           <CurrencyText style={ui.body}>{route.detail}</CurrencyText>
@@ -107,7 +124,7 @@ export function CoverageGuide({ onClose }: { onClose: () => void }) {
           {!!route.secondarySource && <Button label={route.secondarySource.title} tone="ghost" icon="external-link"
             onPress={() => { if (route.secondarySource) open(route.secondarySource.url); }} />}
         </Card>)}
-        {hospital === 'listed' && campus && <Card tone="tonal">
+        {campus && <Card tone="tonal">
           <SectionHeader>{campus.name}</SectionHeader>
           <Text style={ui.body}>{campus.next}</Text>
           <Button label={campus.source.title} tone="light" icon="external-link" onPress={() => open(campus.source.url)} />
@@ -121,13 +138,21 @@ export function CoverageGuide({ onClose }: { onClose: () => void }) {
           <Button label="Read PM-JAY beneficiary rights" tone="light" icon="external-link" onPress={() => open(officialBeneficiaryRights)} />
         </Card>
         <CoverageReminder />
-        <Button label="Edit eligibility answers" tone="ghost" onPress={() => move('questions')} />
+        {!!questions.length && <Button label="Refine coverage options" tone="ghost" onPress={() => move('questions')} />}
         <Button label="Change city or hospital" tone="ghost" onPress={() => move('location')} />
       </>}
     </ScrollView>
     {stage !== 'routes' && <ActionBar>
-      <Button label={stage === 'location' ? 'Check coverage options' : 'Show coverage routes'} icon="arrow-right"
-        disabled={!city} onPress={() => move(stage === 'location' ? 'questions' : 'routes')} />
+      <Button label={stage === 'location' ? hasProfile ? 'Use my profile and check coverage' : 'Check coverage options' : 'Show coverage routes'}
+        icon="arrow-right" disabled={!city} onPress={() => {
+          if (stage === 'location') { setUseProfile(hasProfile); setAnswers({}); }
+          move('routes');
+        }} />
+      {stage === 'location' && hasProfile && <Button label="Check for someone else" tone="ghost" disabled={!city} onPress={() => {
+        setUseProfile(false);
+        setAnswers({});
+        move('routes');
+      }} />}
     </ActionBar>}
   </Sheet>;
 }

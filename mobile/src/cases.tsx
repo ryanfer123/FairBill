@@ -139,6 +139,7 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
     setError('');
     try {
       await deleteCase(id);
+      void dismissBillAlert(id).catch(() => undefined);
       setCases(items => items.filter(item => item.id !== id));
       onDeleted(id);
       setNotice('Case deleted.');
@@ -252,3 +253,4 @@ const useStyles = themedStyles(({ color }) => StyleSheet.create({
   empty: { padding: 16, gap: 10, borderRadius: 12, borderColor: color.outline,
     borderWidth: 1.5, backgroundColor: color.card, boxShadow: `2px 3px 0px ${color.stamp}` },
 }));
+import { dismissBillAlert } from './review-alerts';

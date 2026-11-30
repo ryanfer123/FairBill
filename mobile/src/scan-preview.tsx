@@ -1,20 +1,21 @@
 import { useFairBillTheme, themedStyles } from './theme';
 import { useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import type { PickedDocument } from './document-picker';
-import { ReviewArt } from './review-art';
+import { AppIcon } from './icons';
+import { Illustration } from './illustrations';
 import { surfaceReveal } from './motion';
-import { ActionBar, Button, Card, LoadingState, Message } from './ui';
+import { ActionBar, Badge, Button, Card, LoadingState, Message, SectionHeader } from './ui';
 
 export type ScanStage = 'preparing' | 'reading' | 'processing';
 
 const copy = {
-  preparing: { title: 'Preparing the file', detail: undefined },
-  reading: { title: 'Reading the photo on this phone', detail: 'Looking for the itemised lines.' },
-  processing: { title: 'Finding document lines', detail: 'You’ll compare the extracted lines with your document next.' },
-  discarding: { title: 'Discarding the import', detail: undefined },
+  preparing: { title: 'Preparing the document', detail: 'Getting the selected file ready.' },
+  reading: { title: 'Reading the photo on your phone', detail: 'Looking for item names, quantities and amounts.' },
+  processing: { title: 'Finding document lines', detail: 'Organising the charges so you can compare them with the original.' },
+  discarding: { title: 'Discarding the import', detail: 'Closing this import safely.' },
 };
 
 export type ImportRecovery = {
@@ -44,51 +45,57 @@ export function ScanPreview({ asset, stage, discarding, onDiscard, recovery }:
   { asset: PickedDocument; stage: ScanStage; discarding: boolean; onDiscard: () => void; recovery?: ImportRecovery }) {
   const { color, ui } = useFairBillTheme();
   const styles = useStyles();
-  const [failedPreview, setFailedPreview] = useState(false);
+  const { height } = useWindowDimensions();
+  const [failedPreview, setFailedPreview] = useState('');
   const status = discarding ? 'discarding' : stage;
   const { title, detail } = copy[status];
-  const showPhoto = asset.type.startsWith('image/') && !failedPreview;
+  const image = asset.type.startsWith('image/');
+  const showPhoto = image && failedPreview !== asset.uri;
   const pdf = asset.type === 'application/pdf';
   const duplicate = !!recovery && /already in the case/i.test(recovery.message);
+  const previewHeight = Math.min(360, Math.max(185, height * 0.38));
   return <View style={ui.grow}>
     <ScrollView contentContainerStyle={[ui.content, styles.content]}>
       <Card tone="tonal">
-        {recovery
-          ? <Text accessibilityRole="header" style={ui.heading}>{recoveryTitle(recovery.message)}</Text>
-          : <LoadingState label={title} detail={detail} icon={status === 'discarding' ? 'trash-2' : 'file-text'} />}
+        <View style={ui.between}>
+          <View style={[ui.grow, ui.stack]}>
+            <Badge tone={recovery ? 'amber' : 'neutral'}>{pdf ? 'PDF' : image ? 'Photo' : 'Document'}</Badge>
+            <SectionHeader>{recovery ? recoveryTitle(recovery.message) : 'Read your bill'}</SectionHeader>
+          </View>
+          <Illustration name={recovery ? 'receipt' : 'scan'} size={58} />
+        </View>
+        {showPhoto && <Animated.View key={asset.uri} entering={surfaceReveal} style={[styles.frame, { height: previewHeight }]}
+          accessibilityLabel="Preview of the selected bill" accessible>
+          <Image source={{ uri: asset.uri }} resizeMode="contain" style={styles.photo} onError={() => setFailedPreview(asset.uri)} />
+          <View pointerEvents="none" style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants"><ViewfinderCorners /></View>
+        </Animated.View>}
+        <View style={styles.file}>
+          <AppIcon name={image ? 'image' : 'file-text'} size={19} color={color.primary} />
+          <Text style={[ui.small, ui.grow]} numberOfLines={2} ellipsizeMode="middle">{asset.name}</Text>
+        </View>
+        {image && <Text style={ui.small}>FairBill may resize large photos for upload. The full page stays in view.</Text>}
+        {recovery && <Message text={recovery.message} />}
       </Card>
-      {showPhoto ? <Animated.View entering={surfaceReveal} style={styles.frame} accessibilityLabel="Selected bill image" accessible>
-        <Image source={{ uri: asset.uri }} resizeMode="contain" style={styles.photo} onError={() => setFailedPreview(true)} />
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}><ViewfinderCorners /></View>
-      </Animated.View> : <View style={styles.file}>
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <ReviewArt name="bill" size={44} />
-        </View>
-        <View style={ui.grow}>
-          <Text style={ui.label} numberOfLines={2} ellipsizeMode="middle">{asset.name}</Text>
-          <Text style={[ui.small, { color: color.muted }]}>{pdf ? 'PDF document' : 'Selected file'}</Text>
-        </View>
-      </View>}
-      {recovery && <>
-        <Message text={recovery.message} />
-        {!duplicate && <>
-          <Button label={recovery.replaceLabel} tone="light" onPress={recovery.onReplace} />
-          <Button label="Type it manually" tone="ghost" onPress={recovery.onPaste} />
-        </>}
+      {!recovery && <Card>
+        <LoadingState label={title} detail={detail} icon={status === 'discarding' ? 'trash-2' : status === 'processing' ? 'file-text' : 'search'} />
+        {!discarding && <Text style={ui.small}>Next: review the extracted charges before confirming.</Text>}
+      </Card>}
+      {recovery && !duplicate && <>
+        <Button label={recovery.replaceLabel} tone="light" onPress={recovery.onReplace} />
+        <Button label="Type it manually" icon="edit-2" tone="light" onPress={recovery.onPaste} />
       </>}
     </ScrollView>
     <ActionBar>{recovery
       ? <Button label={duplicate ? recovery.replaceLabel : 'Retry this file'} icon={duplicate ? 'upload' : 'refresh-cw'}
         onPress={duplicate ? recovery.onReplace : recovery.onRetry} />
-      : <Button label="Discard import" icon="x" tone="ghost" disabled={discarding} onPress={onDiscard} />}</ActionBar>
+      : <Button label="Discard import" icon="x" tone="light" disabled={discarding} onPress={onDiscard} />}</ActionBar>
   </View>;
 }
 
 const useStyles = themedStyles(({ color }) => StyleSheet.create({
-  content: { maxWidth: 500, paddingTop: 24 },
-  file: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14,
-    backgroundColor: color.card, borderWidth: 1, borderColor: color.line, borderRadius: 12 },
-  frame: { aspectRatio: 1.24, maxHeight: 260, backgroundColor: color.scanFrame, borderRadius: 12,
+  content: { maxWidth: 540 },
+  file: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  frame: { backgroundColor: color.scanFrame, borderRadius: 10,
     borderWidth: 1, borderColor: color.outline,
     overflow: 'hidden', justifyContent: 'center', alignItems: 'center' },
   photo: { width: '91%', height: '91%' },

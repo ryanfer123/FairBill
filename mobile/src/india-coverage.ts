@@ -3,32 +3,77 @@ import { cityInfo, type City } from './india-cities';
 type Reference = { title: string; url: string };
 type Scheme = { title: string; detail: string; next: string; source: Reference; secondarySource?: Reference; priority: boolean };
 
-export const hospitalDirectory: Record<City, { name: string; source: Reference; next: string }> = {
-  hyderabad: {
+export type Hospital = { id: string; name: string; source: Reference; next: string; policyId?: string; categoryReview?: boolean };
+
+const directorySources = {
+  hyderabad: { title: 'Telangana government hospital directory', url: 'https://www.telangana.gov.in/Contacts/hospitals/' },
+  bengaluru: { title: 'Bengaluru Urban district hospital directory', url: 'https://bengaluruurban.nic.in/en/public-utility-category/hospitals/' },
+  mumbai: { title: 'Mumbai City district hospital directory', url: 'https://mumbaicity.gov.in/en/public-utility-category/hospitals/' },
+  chennai: { title: 'Tamil Nadu government teaching hospitals', url: 'https://www.tnhealth.org/tngovin/dme/dme.php' },
+  'new-delhi': { title: 'Delhi Health Department hospital listing', url: 'https://health.delhi.gov.in/sites/default/files/inline-files/pmp.pdf' },
+} satisfies Record<City, Reference>;
+
+function listed(city: City, id: string, name: string, source = directorySources[city]): Hospital {
+  return { id, name, source, next: 'Contact admissions and ask which office verifies scheme participation and cashless approval for the exact treatment.' };
+}
+
+export const hospitalDirectory: Record<City, Hospital[]> = {
+  hyderabad: [{
+    id: 'nims',
     name: 'Nizam’s Institute of Medical Sciences',
     source: { title: 'Ministry of Health hospital listing', url: 'https://rarediseases.mohfw.gov.in/Home/NIMS' },
     next: 'Ask NIMS admissions where to check Aarogyasri registration, the procedure package, and any amount payable outside it.',
-  },
-  bengaluru: {
+  }, listed('hyderabad', 'osmania', 'Osmania General Hospital'),
+    listed('hyderabad', 'gandhi', 'Gandhi Hospital, Secunderabad'),
+    listed('hyderabad', 'mnj', 'MNJ Cancer Hospital, Red Hills'),
+    listed('hyderabad', 'niloufer', 'Niloufer Hospital, Red Hills')],
+  bengaluru: [{
+    id: 'kidwai',
     name: 'Kidwai Memorial Institute of Oncology',
     source: { title: 'Government of India institute listing', url: 'https://www.indiascienceandtechnology.gov.in/allstinstitutions/kidwai-memorial-institute-oncology-0?language=en' },
     next: 'Ask Kidwai’s admissions desk which public scheme can cover the planned cancer treatment and whether you need a referral.',
-  },
-  mumbai: {
+  }, listed('bengaluru', 'bowring', 'Bowring and Lady Curzon Hospital'),
+    listed('bengaluru', 'jayadeva', 'Jayadeva Institute of Cardiology'),
+    listed('bengaluru', 'kc-general', 'K.C. General Hospital'),
+    listed('bengaluru', 'esi-rajajinagar', 'ESI Hospital, Rajajinagar')],
+  mumbai: [{
+    id: 'tata-parel',
+    categoryReview: true,
     name: 'Tata Memorial Hospital, Parel',
     source: { title: 'Tata Memorial patient booklet, financial support', url: 'https://tmc.gov.in/event/upload/12112025_5/TMH_Brochure_%20patient%20booklet.pdf' },
     next: 'Ask Medical Social Services in the Golden Jubilee Block about applicable government packages and a needs assessment if there is still a gap.',
-  },
-  chennai: {
+  }, listed('mumbai', 'kem', 'KEM Hospital, Parel'),
+    listed('mumbai', 'jj', 'Sir J.J. Hospital'),
+    listed('mumbai', 'gt', 'Gokuldas Tejpal Hospital'),
+    listed('mumbai', 'st-george', 'St George Hospital'),
+    {
+      id: 'actrec', policyId: 'actrec-navi-mumbai', name: 'ACTREC, Navi Mumbai',
+      source: { title: 'ACTREC outpatient procedure', url: 'https://actrec.gov.in/out-patient-procedure' },
+      next: 'Ask the ACTREC Front Office about speaking with a Medical Social Worker for a patient category assessment.',
+    }],
+  chennai: [{
+    id: 'rgggh',
     name: 'Rajiv Gandhi Government General Hospital',
     source: { title: 'Madras Medical College insurance page', url: 'https://mmc.tn.gov.in/en/teaching-hospitals/rgggh/insurance/' },
     next: 'Ask the hospital’s CMCHIS desk for the current enrolment rules and whether the planned treatment is a listed package.',
-  },
-  'new-delhi': {
+  }, listed('chennai', 'stanley', 'Government Stanley Medical College Hospital'),
+    listed('chennai', 'kilpauk', 'Government Kilpauk Medical College Hospital'),
+    listed('chennai', 'omandurar', 'Tamil Nadu Government Multi Super Speciality Hospital, Omandurar'),
+    listed('chennai', 'kasturba', 'Government Kasturba Gandhi Hospital for Women and Children', {
+      title: 'Tamil Nadu Health Department teaching hospital listing', url: 'https://www.tnhealth.org/directorate/memmc.htm',
+    })],
+  'new-delhi': [{
+    id: 'aiims-rpc',
+    policyId: 'aiims-delhi-rpc',
     name: 'AIIMS New Delhi, R.P. Centre',
     source: { title: 'AIIMS Patient Welfare Services', url: 'https://aiims.edu/index.php/en/2023-07-19-08-55-03' },
     next: 'Ask the R.P. Centre Medical Social Welfare Unit about its assessment for charge exemptions and which documents to bring.',
-  },
+  }, listed('new-delhi', 'safdarjung', 'Safdarjung Hospital'),
+    listed('new-delhi', 'ssk', 'Lady Hardinge Medical College and Smt. Sucheta Kriplani Hospital'),
+    listed('new-delhi', 'lok-nayak', 'Lok Nayak Hospital', {
+      title: 'Lok Nayak Hospital information and help desk', url: 'https://lnjp.delhi.gov.in/lnjp/contact-us-13',
+    }),
+    listed('new-delhi', 'ddu', 'Deen Dayal Upadhyay Hospital')],
 };
 
 export const officialEligibility = 'https://beneficiary.nha.gov.in/';

@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { billSuggestions, rankBillSuggestions } = require(process.env.FAIRBILL_COMPILED_BILL_CHECKS);
+const { billSuggestions, rankBillSuggestions, suggestSupportingDocument } = require(process.env.FAIRBILL_COMPILED_BILL_CHECKS);
 
 function charge(id, fields = {}) {
   return {
@@ -50,12 +50,32 @@ test('unknown, withdrawn or stale findings cannot become current suggestions', (
     { ...question, status: 'withdrawn' },
     { ...question, status: 'active', evidence: [{ ...source, sha256: 'old-hash' }] },
     { ...question, status: 'active', evidence: [{ ...source, line: 2 }] },
+    { ...question, status: 'active', evidence: [source, { ...source, line: 2 }] },
     { ...question, status: 'active', id: 'confirmed' },
   ] });
   assert.deepEqual(billSuggestions(data).map(s => s.action), [{ type: 'finding', id: 'confirmed' }]);
   assert.deepEqual(billSuggestions({ ...data, investigated_revision: 2, history: [{}] }), []);
   data.documents[0].confirmed = false;
   assert.deepEqual(billSuggestions(data), []);
+});
+
+test('document suggestions use preferences only among grounded, missing documents', () => {
+  const source = { document_id: 'invoice', row_id: '1', sha256: 'source-hash', page: 1, line: 1 };
+  const data = snapshot([charge('1')], { investigated_revision: 3, findings: [
+    { id: 'dup', check: 'duplicates', status: 'active', evidence: [source] },
+    { id: 'ins', check: 'settlement', status: 'active', evidence: [
+      { ...source, document_id: 'statement', sha256: 'statement-hash' },
+    ] },
+  ] });
+  data.documents.push({ id: 'statement', kind: 'settlement', sha256: 'statement-hash', confirmed: true, rows: [charge('1')] });
+  assert.equal(suggestSupportingDocument(data, 'policy').kind, 'policy');
+  assert.equal(suggestSupportingDocument(data, 'service_record').kind, 'service_record');
+  assert.equal(suggestSupportingDocument(data, 'policy').findingId, 'ins');
+  data.documents[1].sha256 = 'updated';
+  assert.equal(suggestSupportingDocument(data, 'policy').findingId, 'dup');
+  data.documents.push({ id: 'record', kind: 'service_record', confirmed: true, rows: [] });
+  assert.equal(suggestSupportingDocument(data, 'policy'), undefined);
+  assert.equal(suggestSupportingDocument({ ...data, revision: 4 }, 'policy'), undefined);
 });
 
 test('device suggestions stay quiet on clean reviews and separate practice cases', () => {

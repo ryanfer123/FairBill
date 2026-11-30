@@ -1,21 +1,18 @@
 import { router } from 'expo-router';
 import { useNavigation, usePreventRemove } from 'expo-router/react-navigation';
-import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Chip } from 'react-native-paper';
 import { accountUser, listenAccount, profileIcons, readProfileIcon, updateProfile, type PreferredEvidence, type ProfileIcon } from '../src/cloud-auth';
 import { AppIcon } from '../src/icons';
 import { CityChoices } from '../src/city-choices';
+import { ageFromBirthday, loadCoverageProfile, saveCoverageProfile, type CoverageProfile } from '../src/coverage-profile';
+import { CoverageProfileFields } from '../src/coverage-profile-fields';
 import { readCity } from '../src/india-cities';
+import { Illustration } from '../src/illustrations';
 import { ProfileAvatar, profileIconLabels } from '../src/profile-avatar-icons';
+import { EvidencePreference, ReviewAlertPreference } from '../src/review-preferences';
 import { radius, themedStyles, useFairBillTheme } from '../src/theme';
 import { ActionBar, Button, Card, ConfirmationOverlay, IconButton, Input, Message, Screen, SectionHeader } from '../src/ui';
-
-const preferences: { value: PreferredEvidence; label: string }[] = [
-  { value: 'service_record', label: 'Service record' },
-  { value: 'settlement', label: 'Settlement' },
-  { value: 'policy', label: 'Insurance policy' },
-];
 
 type User = NonNullable<ReturnType<typeof accountUser>>;
 
@@ -69,13 +66,29 @@ function ProfileForm({ user, header }: { user: User; header: ReactNode }) {
   const navigation = useNavigation();
   const [stored, setStored] = useState(() => readProfile(user));
   const [draft, setDraft] = useState(stored);
+  const [coverageStored, setCoverageStored] = useState<CoverageProfile>();
+  const [coverageDraft, setCoverageDraft] = useState<CoverageProfile>();
+  const [coverageError, setCoverageError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
   const [pendingExit, setPendingExit] = useState<(() => void) | null>(null);
   const working = useRef(false);
   const pendingIcon = draft.icon !== stored.icon;
-  const dirty = pendingIcon || draft.name.trim() !== stored.name || draft.city !== stored.city || draft.evidence !== stored.evidence;
+  const profileDirty = pendingIcon || draft.name.trim() !== stored.name || draft.city !== stored.city || draft.evidence !== stored.evidence;
+  const coverageDirty = coverageDraft?.birthday !== coverageStored?.birthday ||
+    coverageDraft?.ayushman !== coverageStored?.ayushman || coverageDraft?.esi !== coverageStored?.esi;
+  const dirty = profileDirty || coverageDirty;
+
+  useEffect(() => {
+    let active = true;
+    void loadCoverageProfile(user.id).then(details => {
+      if (!active) return;
+      setCoverageStored(details);
+      setCoverageDraft(details);
+    }).catch(() => { if (active) setCoverageError(true); });
+    return () => { active = false; };
+  }, [user.id]);
 
   usePreventRemove(dirty || saving, ({ data }) => {
     if (working.current) return;
@@ -96,14 +109,23 @@ function ProfileForm({ user, header }: { user: User; header: ReactNode }) {
 
   async function save() {
     if (working.current || !dirty) return;
+    if (coverageDraft?.birthday && ageFromBirthday(coverageDraft.birthday) === undefined) {
+      setError('Enter a valid date of birth in DD/MM/YYYY format.');
+      return;
+    }
     working.current = true;
     setSaving(true);
     setError('');
     try {
-      const updatedUser = await updateProfile({ ...draft, accountId: user.id });
-      const next = readProfile(updatedUser);
-      setStored(next);
-      setDraft(next);
+      if (profileDirty) {
+        const next = readProfile(await updateProfile({ ...draft, accountId: user.id }));
+        setStored(next);
+        setDraft(next);
+      }
+      if (coverageDirty && coverageDraft && accountUser()?.id === user.id) {
+        await saveCoverageProfile(user.id, coverageDraft);
+        setCoverageStored(coverageDraft);
+      }
       setSaved(true);
     } catch (cause) {
       setError((cause as Error).message);
@@ -142,18 +164,24 @@ function ProfileForm({ user, header }: { user: User; header: ReactNode }) {
             onChangeText={name => edit({ name })} maxLength={80} autoCapitalize="words" editable={!saving} />
         </Card>
         <Card>
-          <SectionHeader>Bill review preferences</SectionHeader>
+          <View style={ui.between}>
+            <View style={ui.grow}><SectionHeader>Bill review preferences</SectionHeader></View>
+            <Illustration name="evidence" size={50} />
+          </View>
           <Text style={ui.label}>Preferred city</Text>
           <CityChoices value={draft.city} onChange={city => edit({ city })} disabled={saving} />
           {draft.city && <Button label="Clear preferred city" tone="ghost" disabled={saving} onPress={() => edit({ city: undefined })} />}
           <Text style={ui.small}>FairBill uses this optional preference to start the coverage guide. You can pick a different treatment city there.</Text>
-          <Text style={ui.label}>Preferred supporting document</Text>
-          <View style={styles.choices}>
-            {preferences.map(({ value, label }) => <Chip key={value} selected={draft.evidence === value}
-              accessibilityLabel={label} accessibilityRole="radio" accessibilityState={{ checked: draft.evidence === value }}
-              disabled={saving} style={styles.choice} onPress={() => edit({ evidence: value })}>{label}</Chip>)}
-          </View>
+          <EvidencePreference value={draft.evidence} onChange={evidence => edit({ evidence })} disabled={saving} />
+          <ReviewAlertPreference accountId={user.id} />
         </Card>
+        {coverageDraft && <CoverageProfileFields value={coverageDraft} disabled={saving} onChange={next => {
+          if (working.current) return;
+          setCoverageDraft(next);
+          setSaved(false);
+          setError('');
+        }} />}
+        {coverageError && <Message text="Coverage details could not be loaded from this phone." />}
       </ScrollView>
       <ActionBar>
         {error ? <Message text={error} /> : null}
@@ -210,6 +238,4 @@ const useStyles = themedStyles(({ color }) => StyleSheet.create({
   },
   pressedIcon: { opacity: 0.78 },
   iconLabel: { textAlign: 'center', color: color.ink },
-  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  choice: { minHeight: 48, justifyContent: 'center' },
 }));

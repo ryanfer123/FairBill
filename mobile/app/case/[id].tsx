@@ -2,6 +2,8 @@ import { useFairBillTheme, themedStyles } from '../../src/theme';
 import { AppIcon } from '../../src/icons';
 import { PacketPreview } from '../../src/packet-preview';
 import { BillSuggestionCard, useBillSuggestion } from '../../src/bill-suggestion';
+import { suggestSupportingDocument } from '../../src/bill-checks';
+import { checkConfirmedBill, dismissBillAlert } from '../../src/review-alerts';
 import { supportsLocalPacketActions, performPacketAction, type PacketAction } from '../../src/redacted-pdf';
 import Animated from 'react-native-reanimated';
 import { evidenceReveal } from '../../src/motion';
@@ -188,18 +190,20 @@ export default function CaseScreen() {
     const importRevision = retrying ? previousAttempt.revision : revision;
     if (typeof source !== 'string') fileAttempt.current = { id: importId, revision: importRevision };
     let submitted = false;
+    let upload: Awaited<ReturnType<typeof documentForm>> | undefined;
     try {
-      const form = typeof source === 'string' ? undefined : await documentForm(kind, importRevision, source, () => onStage?.('reading'));
+      upload = typeof source === 'string' ? undefined : await documentForm(kind, importRevision, source, () => onStage?.('reading'));
       if (cancelRequested.current) return;
-      if (form) onStage?.('processing');
+      if (upload) onStage?.('processing');
       submitted = true;
       uploadControl.current = new AbortController();
       const signal = uploadControl.current.signal;
-      const uploaded = form
-        ? await postCase(`/cases/${id}/documents/file`, form, importId, signal)
+      const uploaded = upload
+        ? await postCase(`/cases/${id}/documents/file`, upload.form, importId, signal)
         : await postCase(`/cases/${id}/documents/text`, { kind, revision, text: source }, importId, signal);
       // A replay can return the earlier snapshot, before changes on another device.
       const result = retrying && versioned && !cancelRequested.current ? await getCase(id) : uploaded;
+      void dismissBillAlert(id).catch(() => undefined);
       if (!cancelRequested.current) {
         fileAttempt.current = undefined;
         const imported = importedDocument(result.documents, kind, importId, versioned);
@@ -218,6 +222,7 @@ export default function CaseScreen() {
         throw cause;
       }
     } finally {
+      upload?.release();
       try {
         if (cancelRequested.current) {
           if (submitted) {
@@ -241,7 +246,9 @@ export default function CaseScreen() {
 
   async function confirm(rows: Row[]) {
     if (!reviewing) return;
-    await update('confirm', `/documents/${reviewing.id}/confirm`, { revision, rows });
+    const owner = accountUser()?.id;
+    const confirmed = await update('confirm', `/documents/${reviewing.id}/confirm`, { revision, rows });
+    if (reviewing.kind === 'invoice') void checkConfirmedBill(confirmed, owner).catch(() => undefined);
     setOverlay(undefined);
     setTab('Review');
   }
@@ -302,8 +309,10 @@ export default function CaseScreen() {
       row.id === source.row_id && row.page === source.page && row.line === source.line));
   const openEvidence = (entry: EvidenceView) => setOverlay({ type: 'evidence', entry });
   const preferredEvidence = accountUser()?.user_metadata?.preferred_evidence;
+  const nextDocument = canAddEvidence ? suggestSupportingDocument(data, preferredEvidence) : undefined;
   const addEvidence = () => setOverlay({ type: 'intake', kind: hasInvoice &&
-    (preferredEvidence === 'settlement' || preferredEvidence === 'policy') ? preferredEvidence : undefined });
+    (preferredEvidence === 'service_record' || preferredEvidence === 'settlement' || preferredEvidence === 'policy')
+    ? preferredEvidence : undefined });
   const showAssistant = () => {
     if (!working.current) setOverlay({ type: 'assistant' });
   };
@@ -435,6 +444,20 @@ export default function CaseScreen() {
         prepare={(item) => void prepare(item)} preview={() => void previewPacket()} />}
       {activeTab === 'Evidence' && <>
         <Text accessibilityRole="header" style={ui.title}>Evidence</Text>
+        {nextDocument && <Card tone="tonal">
+          <View style={ui.between}>
+            <View style={ui.grow}>
+              <Text style={ui.small}>Suggested supporting document</Text>
+              <SectionHeader>{nextDocument.title}</SectionHeader>
+            </View>
+            <Illustration name="evidence" size={50} />
+          </View>
+          <Text style={ui.body}>{nextDocument.detail}</Text>
+          <Button label={nextDocument.kind === 'policy' ? 'Add insurance policy' : 'Add service record'}
+            icon="file-plus" disabled={!!busy} onPress={() => setOverlay({ type: 'intake', kind: nextDocument.kind })} />
+          <Button label={`View sources for ${nextDocument.question}`} tone="ghost" disabled={!!busy}
+            onPress={() => takeAssistantAction({ type: 'finding', id: nextDocument.findingId })} />
+        </Card>}
         <EvidenceDocuments data={data} busy={!!busy} onOpen={(documentId, rowId) =>
           setOverlay({ type: 'review', id: documentId, rowId })} />
         {canAddEvidence && <Button label="Add evidence" icon="plus" onPress={addEvidence} disabled={!!busy} />}

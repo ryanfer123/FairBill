@@ -41,20 +41,34 @@ export async function pickDocument(method: CaptureMethod) {
 export type PickedDocument = NonNullable<Awaited<ReturnType<typeof pickDocument>>>;
 
 const deviceReader = Platform.OS === 'android'
-  ? requireOptionalNativeModule<{ readImage(uri: string): Promise<string | null> }>('FairBillOcr')
+  ? requireOptionalNativeModule<{
+      readImage(uri: string): Promise<string | null>;
+      prepareUpload(uri: string): Promise<string | null>;
+    }>('FairBillOcr')
   : null;
 
 export async function documentForm(kind: Kind, revision: number, asset: PickedDocument, onRead?: () => void) {
   const form = new FormData();
   form.append('kind', kind);
   form.append('revision', String(revision));
-  const file = new File(asset.uri);
-  form.append('file', file);
-  if (kind === 'invoice' && deviceReader && ['image/jpeg', 'image/png'].includes(asset.type) && file.size <= 10 * 1024 * 1024) {
-    // Send the original in the same request even if the device cannot transcribe it.
-    onRead?.();
-    const text = await deviceReader.readImage(asset.uri).catch(() => null);
-    if (text) form.append('device_ocr_text', text);
+  const photo = ['image/jpeg', 'image/png'].includes(asset.type);
+  const resized = photo && deviceReader?.prepareUpload ? await deviceReader.prepareUpload(asset.uri) : null;
+  const file = new File(resized ?? asset.uri);
+  function release() {
+    if (resized) {
+      try { file.delete(); } catch { /* The file is in the app's private cache. */ }
+    }
   }
-  return form;
+  try {
+    form.append('file', file);
+    if (kind === 'invoice' && deviceReader && photo && file.size <= 10 * 1024 * 1024) {
+      onRead?.();
+      const text = await deviceReader.readImage(file.uri).catch(() => null);
+      if (text) form.append('device_ocr_text', text);
+    }
+    return { form, release };
+  } catch (cause) {
+    release();
+    throw cause;
+  }
 }

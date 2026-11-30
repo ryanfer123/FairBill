@@ -10,7 +10,7 @@ Built by Team Honey Potato for AgenticX.
 
 ## Government health cover
 
-In **Government health cover**, choose the treatment city and answer optional questions about the patient’s existing public cover. FairBill helps you decide which scheme desk to check and what to ask about the campus, procedure and written balance. The guide covers Hyderabad, Bengaluru, Mumbai, Chennai and New Delhi. [Official references and scope](docs/india-coverage.md)
+In **Government health cover**, choose the treatment city to see official scheme routes. The guide lists at least five hospitals each in Hyderabad, Bengaluru, Mumbai, Chennai and New Delhi. In **Profile**, you can save optional coverage details on this phone and reuse them for your own bills. [Official references and scope](docs/india-coverage.md)
 
 ## Patient workflow
 
@@ -18,6 +18,8 @@ In **Government health cover**, choose the treatment city and answer optional qu
 2. **Confirm what was read.** Check charges against the source lines. Correct extraction errors and mark services you did not receive before running the review.
 3. **Review billing questions.** FairBill checks for repeated charges, quantity and arithmetic issues, and differences against an insurer's settlement. The case assistant suggests the next step based on the confirmed records. When new evidence explains a charge, rerunning the review can withdraw that question while preserving prior revisions in the timeline.
 4. **Decide what to share.** Approve the exact letter or call script before opening your email app or dialer. Preview, open, save, or share the redacted evidence PDF. FairBill does not send email or call a provider on its own.
+
+On Android, enable **Profile → Bill review alerts** if you want a private notification when the local check finds something after you confirm a bill.
 
 FairBill calculates amounts in integer paise. The conditional total shows what could change if billing accepts the questions. It keeps insurer deductions separate. See the supported campuses, tariff dates and policy wording in [India pilot sources](docs/india-pilot-sources.md).
 

@@ -3,12 +3,13 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useFairBillTheme } from './theme';
 
 export type IllustrationName = 'receipt' | 'balance' | 'corrected' | 'evidence' | 'letter' | 'history' | 'settings'
-  | 'cases' | 'confirm' | 'identity' | 'packet' | 'welcome' | 'signin' | 'scan';
+  | 'cases' | 'confirm' | 'identity' | 'packet' | 'welcome' | 'signin' | 'scan' | 'alert' | 'account-delete' | 'status';
 
 const accentByName: Record<IllustrationName, 'blue' | 'action' | 'mint' | 'lavender'> = {
   receipt: 'blue', balance: 'action', corrected: 'mint', evidence: 'blue', letter: 'action',
   history: 'lavender', settings: 'blue', cases: 'action', confirm: 'lavender',
-  identity: 'blue', packet: 'blue', welcome: 'mint', signin: 'lavender', scan: 'blue',
+  identity: 'blue', packet: 'blue', welcome: 'mint', signin: 'lavender', scan: 'blue', alert: 'action',
+  'account-delete': 'lavender', status: 'blue',
 };
 
 type ArtworkProps = {
@@ -22,6 +23,26 @@ type ArtworkProps = {
 function Artwork({ name, paper, accent, detail, dark }: ArtworkProps) {
   const smallFill = dark ? paper : accent;
   switch (name) {
+    case 'status':
+      return <>
+        <Rect x={17} y={17} width={30} height={28} rx={5} fill={paper} />
+        <Path d="M17 30.5h30M24 24h4m-4 14h4m6-14h6" />
+        <Circle cx={43} cy={41} r={8} fill={smallFill} />
+        <Path d="m39.5 41 2.5 2.5 4.5-5" stroke={detail} />
+      </>;
+    case 'account-delete':
+      return <>
+        <Rect x={17} y={16} width={26} height={31} rx={4} fill={paper} />
+        <Path d="M23 24h14m-14 6h10m-10 6h5" />
+        <Circle cx={41} cy={40} r={9} fill={smallFill} />
+        <Path d="M37.5 40h7" stroke={detail} />
+      </>;
+    case 'alert':
+      return <>
+        <Path d="M19 39c4-3 4-6 4-12a9 9 0 0 1 18 0c0 6 0 9 4 12v3H19Z" fill={paper} />
+        <Path d="M28 46c1.5 4 6.5 4 8 0M32 17v-2" />
+        <Circle cx={43} cy={23} r={5} fill={accent} />
+      </>;
     case 'scan':
       return <>
         <Path d="M23 19h13l6 6v20H23Z" fill={paper} />

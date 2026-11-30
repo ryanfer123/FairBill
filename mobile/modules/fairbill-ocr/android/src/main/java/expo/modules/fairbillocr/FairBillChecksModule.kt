@@ -129,10 +129,31 @@ class FairBillChecksModule : Module() {
       withContext(Dispatchers.Default) { ReviewSlot.complete(token) }
     }
 
+    AsyncFunction("reviewAlertStatus") { owner: String ->
+      val context = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
+      FairBillReviewAlerts.status(context, owner)
+    }
+
+    AsyncFunction("setReviewAlerts") { owner: String, enabled: Boolean ->
+      val context = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
+      FairBillReviewAlerts.setEnabled(context, owner, enabled)
+    }
+
+    AsyncFunction("postReviewAlert") { owner: String, caseKey: String, revisionKey: String, caseId: String ->
+      val context = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
+      FairBillReviewAlerts.post(context, owner, caseKey, revisionKey, caseId)
+    }
+
+    AsyncFunction("dismissReviewAlert") { caseKey: String ->
+      val context = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
+      FairBillReviewAlerts.dismiss(context, caseKey)
+    }
+
     AsyncFunction("clearReview") {
       val context = appContext.reactContext?.applicationContext
       ReviewSlot.clear()
       context?.getSystemService(JobScheduler::class.java)?.cancel(REVIEW_JOB_ID)
+      context?.let(FairBillReviewAlerts::clear)
     }
   }
 }

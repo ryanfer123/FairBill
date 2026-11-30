@@ -3,11 +3,15 @@ import { AppIcon } from './icons';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { hostedBuild, parseRupees, request, type AssistanceResult } from './api';
+import { accountUser } from './cloud-auth';
+import { CityChoices } from './city-choices';
 import { CoverageGuide } from './coverage-guide';
+import { HospitalChoices } from './hospital-choices';
 import { HospitalPolicyLookup } from './hospital-policy-lookup';
+import { Illustration } from './illustrations';
+import { cityInfo, readCity, type City } from './india-cities';
+import { hospitalDirectory } from './india-coverage';
 import { ActionBar, Badge, Button, Card, EmptyState, Input, Message, SectionHeader, Sheet } from './ui';
-
-const tataBooklet = 'https://tmc.gov.in/event/upload/12112025_5/TMH_Brochure_%20patient%20booklet.pdf';
 
 export function AssistanceSources({ onClose, lookup, onCategoryReview }: {
   onClose: () => void;
@@ -17,24 +21,48 @@ export function AssistanceSources({ onClose, lookup, onCategoryReview }: {
   const { ui } = useFairBillTheme();
   const [error, setError] = useState('');
   const [coverage, setCoverage] = useState(false);
-  if (coverage) return <CoverageGuide onClose={() => setCoverage(false)} />;
+  const [city, setCity] = useState<City | undefined>(() => readCity(accountUser()?.user_metadata?.home_city));
+  const [hospital, setHospital] = useState('');
+  const [editingCity, setEditingCity] = useState(!city);
+  const campus = city ? hospitalDirectory[city].find(item => item.id === hospital) : undefined;
+  if (coverage) return <CoverageGuide initialCity={city} initialHospital={hospital} onClose={() => setCoverage(false)} />;
   return <Sheet title="Help with paying" onClose={onClose}>
     <ScrollView contentContainerStyle={ui.content}>
       <Card tone="tonal">
-        <SectionHeader>Check government health cover</SectionHeader>
-        <Text style={ui.body}>Compare public schemes and hospital routes for your treatment city.</Text>
-        <Button label="Open coverage guide" icon="shield" onPress={() => setCoverage(true)} />
+        <View style={ui.between}>
+          <View style={ui.grow}><SectionHeader>Hospital assistance</SectionHeader></View>
+          <Illustration name="packet" size={58} />
+        </View>
+        <Text style={ui.body}>Find the right hospital office or an official assistance page for your bill.</Text>
+        {city && <View style={ui.stack}>
+          <Text style={ui.label}>Treatment city · {cityInfo(city).name}</Text>
+          <Button label={editingCity ? 'Keep this city' : 'Change treatment city'} tone="ghost" onPress={() => setEditingCity(open => !open)} />
+        </View>}
+        {editingCity && <CityChoices value={city} onChange={value => {
+          if (city !== value) { setHospital(''); setError(''); }
+          setCity(value);
+          setEditingCity(false);
+        }} />}
+        {city && <HospitalChoices key={city} city={city} value={hospital} onChange={value => {
+          setHospital(value);
+          setError('');
+        }} />}
       </Card>
-      {lookup && <HospitalPolicyLookup key={`${lookup.caseId}:${lookup.revision}`} {...lookup} />}
-      <SectionHeader>General guidance</SectionHeader>
-      <Text style={ui.body}>Ask your hospital’s billing or medical social work office about financial assistance and what documents they need.</Text>
+      {campus && <Card>
+        <SectionHeader>{campus.name}</SectionHeader>
+        <Text style={ui.body}>{campus.next}</Text>
+        <Button label={campus.source.title} icon="external-link" tone="light" onPress={() => {
+          void Linking.openURL(campus.source.url).catch(() => setError('The official hospital source could not open.'));
+        }} />
+        {campus.categoryReview && onCategoryReview && <Button label="Review a Parel bill category" tone="ghost" onPress={onCategoryReview} />}
+      </Card>}
+      {lookup && campus?.policyId && <HospitalPolicyLookup key={`${lookup.caseId}:${lookup.revision}:${campus.policyId}`}
+        hospital={campus.policyId} {...lookup} />}
       {error ? <Message text={error} onClose={() => setError('')} /> : null}
       <Card>
-        <SectionHeader>Tata Memorial Hospital, Mumbai</SectionHeader>
-        <Text style={ui.body}>If your bill is from Tata Memorial, section 14.2 of its patient booklet describes the hospital’s patient categories and means assessment.</Text>
-        <Button label="Open the hospital’s patient booklet" icon="external-link" tone="ghost"
-          onPress={() => void Linking.openURL(tataBooklet).catch(() => setError('Could not open the patient booklet.'))} />
-        {onCategoryReview && <Button label="Review a Parel bill category" tone="ghost" onPress={onCategoryReview} />}
+        <SectionHeader>Check government health cover</SectionHeader>
+        <Text style={ui.body}>See official schemes for your treatment city, including what to ask before paying.</Text>
+        <Button label="Open coverage guide" icon="shield" tone="light" onPress={() => setCoverage(true)} />
       </Card>
     </ScrollView>
   </Sheet>;

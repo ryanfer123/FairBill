@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
-import { RadioButton } from 'react-native-paper';
 import { ApiError, request } from './api';
 import type { components } from './generated/fairbill-v1';
 import { useFairBillTheme } from './theme';
-import { Badge, Button, Card, LoadingState, Message, SectionHeader } from './ui';
+import { Badge, Button, Card, Message, SectionHeader } from './ui';
 
-type Source = components['schemas']['PolicySource'];
 type Result = components['schemas']['PolicyLookup'];
 
 const statusCopy = {
@@ -16,28 +14,15 @@ const statusCopy = {
   stale: 'Published excerpt needs review',
 } as const;
 
-export function HospitalPolicyLookup({ caseId, revision, onRefreshCase }:
-  { caseId: string; revision: number; onRefreshCase: () => void }) {
+export function HospitalPolicyLookup({ caseId, revision, hospital, onRefreshCase }:
+  { caseId: string; revision: number; hospital: string; onRefreshCase: () => void }) {
   const { ui } = useFairBillTheme();
-  const [sources, setSources] = useState<Source[]>();
-  const [catalogError, setCatalogError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [hospital, setHospital] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result>();
   const [error, setError] = useState('');
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const activeLookup = useRef<AbortController | null>(null);
 
-  useEffect(() => {
-    const control = new AbortController();
-    void request<Source[]>('/assistance/policy-sources', { signal: control.signal }).then((catalog) => {
-      if (!control.signal.aborted) setSources(catalog);
-    }).catch(() => {
-      if (!control.signal.aborted) setCatalogError(true);
-    });
-    return () => control.abort();
-  }, [attempt]);
   useEffect(() => () => activeLookup.current?.abort(), []);
 
   async function check() {
@@ -68,30 +53,13 @@ export function HospitalPolicyLookup({ caseId, revision, onRefreshCase }:
 
   return <View style={ui.stack}>
     <Card>
-      <SectionHeader>Check your hospital’s assistance page</SectionHeader>
-      <Text style={ui.body}>Choose your hospital and campus. FairBill reads its public page without sending your bill or personal details.</Text>
-      {catalogError ? <>
-        <Message text="The hospital list couldn’t load." />
-        <Button label="Retry loading hospitals" tone="ghost" onPress={() => {
-          setCatalogError(false);
-          setAttempt((previous) => previous + 1);
-        }} />
-      </> : !sources ? <LoadingState label="Loading supported hospitals" /> : <>
-        <RadioButton.Group value={hospital} onValueChange={(value) => {
-          setHospital(value);
-          setResult(undefined);
-          setError('');
-        }}>
-          {sources.map((source) => <RadioButton.Item key={source.id} value={source.id}
-            label={source.hospital} disabled={busy} labelStyle={ui.label} />)}
-          <RadioButton.Item value="other" label="My hospital isn’t listed" disabled={busy} labelStyle={ui.label} />
-        </RadioButton.Group>
-        {needsRefresh ? <>
+      <SectionHeader>Verify the published assistance policy</SectionHeader>
+      <Text style={ui.body}>FairBill checks the public policy page for this campus. Your bill and personal details stay private.</Text>
+      {needsRefresh ? <>
           <Text style={ui.body}>This case changed. Reload it before checking again.</Text>
           <Button label="Reload case" icon="refresh-cw" onPress={() => onRefreshCase()} />
         </> : <Button label={busy ? 'Checking official page' : 'Check official page'} icon="search"
-          disabled={!hospital} busy={busy} onPress={() => void check()} />}
-      </>}
+          busy={busy} onPress={() => void check()} />}
       {error ? <Message text={error} /> : null}
     </Card>
     {result && <Card>
