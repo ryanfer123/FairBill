@@ -9,10 +9,11 @@ import { Illustration } from './illustrations';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { font } from './typography';
+import { PaperGrain } from './paper-grain';
 
 export function Screen({ children }: { children: ReactNode }) {
   const { ui } = useFairBillTheme();
-  return <SafeAreaView style={ui.safe} edges={['top', 'bottom', 'left', 'right']}>{children}</SafeAreaView>;
+  return <SafeAreaView style={ui.safe} edges={['top', 'bottom', 'left', 'right']}><PaperGrain />{children}</SafeAreaView>;
 }
 
 export function Card({ children, tone = 'outline' }: { children: ReactNode; tone?: 'outline' | 'tonal' }) {
@@ -22,11 +23,12 @@ export function Card({ children, tone = 'outline' }: { children: ReactNode; tone
 }
 
 export function Input({ style, label, accessibilityLabel, ...props }: ComponentProps<typeof TextInput>) {
-  const { ui, dark } = useFairBillTheme();
+  const { color, ui, dark } = useFairBillTheme();
   const currencyLabel = typeof label === 'string' && label.includes('₹') ? label : undefined;
   return <TextInput keyboardAppearance={dark ? 'dark' : 'light'} {...props}
     label={currencyLabel ? <CurrencyText>{currencyLabel}</CurrencyText> : label}
-    accessibilityLabel={accessibilityLabel ?? currencyLabel} mode="outlined" style={[ui.input, style]} />;
+    accessibilityLabel={accessibilityLabel ?? currencyLabel} mode="outlined" outlineColor={color.outline}
+    activeOutlineColor={color.focus} outlineStyle={{ borderRadius: radius.control }} style={[ui.input, style]} />;
 }
 
 export function CurrencyText({ children, ...props }: TextProps & { children: string }) {
@@ -78,13 +80,15 @@ export function Button({ label, icon, onPress, busy = false, disabled = false, t
   { label: string; icon?: Icon; onPress: () => void; busy?: boolean; disabled?: boolean; tone?: 'primary' | 'light' | 'ghost' | 'destructive' }) {
   const { color } = useFairBillTheme();
   const styles = useStyles();
-  const mode = tone === 'ghost' ? 'outlined' : tone === 'primary' ? 'contained' : 'contained-tonal';
-  return <MaterialButton mode={mode} accessibilityLabel={label}
+  const filled = tone === 'primary';
+  const destructive = tone === 'destructive';
+  return <MaterialButton mode={filled || destructive ? 'contained' : 'outlined'} accessibilityLabel={label}
     accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy}
     loading={busy} onPress={onPress}
     icon={icon ? ({ size, color: foreground }) => <AppIcon name={icon} size={size} color={foreground} /> : undefined}
-    buttonColor={tone === 'destructive' ? color.errorContainer : undefined}
-    textColor={tone === 'destructive' ? color.onErrorContainer : undefined}
+    buttonColor={filled ? color.mint : destructive ? color.errorContainer : tone === 'light' ? color.card : undefined}
+    textColor={filled ? color.accentInk : destructive ? color.onErrorContainer : color.ink}
+    style={[styles.button, filled && !disabled && !busy && styles.stampedButton]}
     contentStyle={styles.buttonContent} labelStyle={styles.buttonText}>
     {label}
   </MaterialButton>;
@@ -136,9 +140,10 @@ export function Sheet({ title, children, onClose, bottom = false, compact = fals
       {dark && <StatusBar style="light" />}
       <View style={bottom ? styles.backdrop : ui.grow}>
       <SafeAreaView style={bottom ? [styles.bottomSheet, compact && styles.compactSheet] : ui.safe} edges={bottom ? ['bottom', 'left', 'right'] : ['top', 'bottom', 'left', 'right']}>
+        {!bottom && <PaperGrain />}
         {bottom && <View style={styles.handle} importantForAccessibility="no" />}
         <View style={[ui.between, styles.sheetHeader]}>
-          <Text style={[ui.heading, ui.grow]}>{title}</Text>
+          <Text accessibilityRole="header" style={[ui.heading, ui.grow]}>{title}</Text>
           <IconButton label="Close" icon="x" onPress={onClose} />
         </View>
         {children}
@@ -149,11 +154,13 @@ export function Sheet({ title, children, onClose, bottom = false, compact = fals
 }
 
 const useStyles = themedStyles(({ color }) => StyleSheet.create({
-  tonal: { backgroundColor: color.surfaceContainer, borderColor: 'transparent' },
-  buttonContent: { minHeight: 48 },
-  buttonText: { fontFamily: font.semibold, fontSize: 14, textAlign: 'center' },
-  iconButton: { width: 48, height: 48, margin: 0 },
-  actionBar: { paddingVertical: 12, paddingHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+  tonal: { backgroundColor: color.surfaceContainer },
+  button: { borderRadius: radius.control, borderWidth: 1, borderColor: color.outline },
+  stampedButton: { borderWidth: 1.5, borderColor: color.accentInk, boxShadow: `1px 2px 0px ${color.stamp}` },
+  buttonContent: { minHeight: 50 },
+  buttonText: { fontFamily: font.display, fontSize: 15, textAlign: 'center' },
+  iconButton: { width: 48, height: 48, margin: 0, borderRadius: radius.control },
+  actionBar: { backgroundColor: color.paper, paddingVertical: 12, paddingHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
   actionContent: { width: '100%', maxWidth: 648, alignSelf: 'center', gap: 8 },
   handle: { alignSelf: 'center', marginTop: 10, width: 30, height: 4, borderRadius: 2, backgroundColor: color.line },
   badge: { maxWidth: '100%', alignSelf: 'flex-start', borderRadius: 99, paddingVertical: 5, paddingHorizontal: 9 },
@@ -165,6 +172,6 @@ const useStyles = themedStyles(({ color }) => StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: color.backdrop },
   bottomSheet: { height: '88%', backgroundColor: color.sheet, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
   compactSheet: { height: 'auto', maxHeight: '90%' },
-  sheetHeader: { paddingHorizontal: 20, paddingBottom: 12, borderBottomColor: color.line,
+  sheetHeader: { backgroundColor: color.paper, paddingHorizontal: 20, paddingBottom: 12, borderBottomColor: color.line,
     borderBottomWidth: 1, paddingTop: 6 },
 }));

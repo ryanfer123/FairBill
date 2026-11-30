@@ -236,16 +236,16 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
 
 const useStyles = themedStyles(({ color }) => StyleSheet.create({
   header: { gap: 4, paddingTop: 6 },
-  title: { color: color.ink, fontFamily: font.uiSans, fontSize: 36, lineHeight: 42 },
-  filters: { flexDirection: 'row', borderBottomWidth: 1, borderColor: color.line },
-  filter: { flex: 1, minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center', gap: 5, paddingVertical: 6, borderBottomWidth: 3, borderColor: 'transparent' },
-  selectedFilter: { borderColor: color.primary },
+  title: { color: color.ink, fontFamily: font.uiSans, fontSize: 31, lineHeight: 38 },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  filter: { flex: 1, minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center', gap: 5, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: color.outline, backgroundColor: color.card },
+  selectedFilter: { backgroundColor: color.mint, borderColor: color.accentInk },
   filterLabel: { fontFamily: font.semibold, color: color.muted, fontSize: 15 },
-  activeLabel: { color: color.primary },
+  activeLabel: { color: color.accentInk },
   shelf: { gap: 12 },
   notice: { color: color.primary, fontFamily: font.medium },
   archiveBack: { minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center' },
-  empty: { alignItems: 'center', padding: 22, gap: 10, borderRadius: 18, borderColor: color.line,
-    borderWidth: StyleSheet.hairlineWidth, backgroundColor: color.card },
+  empty: { alignItems: 'center', padding: 22, gap: 10, borderRadius: 12, borderColor: color.outline,
+    borderWidth: 1, backgroundColor: color.card },
   center: { textAlign: 'center' },
 }));

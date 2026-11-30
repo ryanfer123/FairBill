@@ -408,7 +408,7 @@ const useStyles = themedStyles(({ color }) => StyleSheet.create({
   intro: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   introText: { flex: 1, gap: 6 },
   metadata: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 },
-  ledger: { backgroundColor: color.card, borderWidth: 1, borderColor: color.line, borderRadius: 18, overflow: 'hidden' },
+  ledger: { backgroundColor: color.card, borderWidth: 1.5, borderColor: color.outline, borderRadius: 12, overflow: 'hidden' },
   lineRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
   rowActions: { flexDirection: 'row', alignItems: 'center', paddingRight: 6 },
   lineWarning: { paddingHorizontal: 16, paddingBottom: 8 },

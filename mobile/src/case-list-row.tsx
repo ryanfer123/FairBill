@@ -97,7 +97,7 @@ export function CaseListRow({ item, label, onRename, archived, featured = false,
 }
 
 const useStyles = themedStyles(({ color, material }) => StyleSheet.create({
-  container: { overflow: 'hidden', borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: color.line },
+  container: { overflow: 'hidden', borderRadius: 12, borderWidth: 1, borderColor: color.outline },
   row: { alignItems: 'center', flexDirection: 'row', backgroundColor: color.card },
   open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, minHeight: 84 },
   hero: { backgroundColor: color.secondaryContainer },

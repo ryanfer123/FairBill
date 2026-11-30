@@ -1,4 +1,4 @@
-import { useFairBillTheme, themedStyles } from './theme';
+import { radius, useFairBillTheme, themedStyles } from './theme';
 import { AppIcon } from './icons';
 import Animated from 'react-native-reanimated';
 import { Illustration } from './illustrations';
@@ -359,7 +359,7 @@ const useStyles = themedStyles(({ color, ui }) => StyleSheet.create({
   dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: color.primary },
   currentDot: { backgroundColor: color.primary },
   railLine: { width: 1, flex: 1, backgroundColor: color.line, marginBottom: -10 },
-  reviewHeadline: { gap: 10, padding: 16, backgroundColor: color.tertiaryContainer, borderRadius: 16 },
+  reviewHeadline: { ...ui.card, backgroundColor: color.primaryContainer },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4, borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: color.outline, paddingTop: 9 },
   metricValue: { ...ui.money, color: color.onTertiaryContainer },
@@ -371,9 +371,9 @@ const useStyles = themedStyles(({ color, ui }) => StyleSheet.create({
   excerpt: { ...ui.body, fontFamily: font.mono, fontSize: 13, lineHeight: 20, padding: 10,
     borderRadius: 8, backgroundColor: color.surfaceContainer },
   ledgerLine: { gap: 6, paddingVertical: 10, borderTopColor: color.line, borderTopWidth: StyleSheet.hairlineWidth },
-  finding: { gap: 4, paddingTop: 10, borderTopColor: color.line, borderTopWidth: StyleSheet.hairlineWidth },
+  finding: { ...ui.card, gap: 7 },
   withdrawnFinding: { backgroundColor: color.surfaceContainer, paddingHorizontal: 12, paddingBottom: 10 },
-  withdrawal: { backgroundColor: color.secondaryContainer, borderRadius: 12, padding: 14, gap: 6 },
+  withdrawal: { ...ui.card, backgroundColor: color.secondaryContainer, borderRadius: radius.card },
   hash: { color: color.muted, fontSize: 12, fontVariant: ['tabular-nums'] },
   value: { fontSize: 17, maxWidth: '56%', flexShrink: 1, textAlign: 'right' },
   comparison: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },

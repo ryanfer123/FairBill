@@ -237,8 +237,8 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
 }
 
 const useSettings = themedStyles(({ color }) => StyleSheet.create({
-  title: { color: color.ink, fontFamily: font.display, fontSize: 40, lineHeight: 44 },
-  group: { backgroundColor: color.card, borderWidth: 1, borderColor: color.line, borderRadius: 18, overflow: 'hidden' },
+  title: { color: color.ink, fontFamily: font.display, fontSize: 31, lineHeight: 38 },
+  group: { backgroundColor: color.card, borderWidth: 1, borderColor: color.outline, borderRadius: 12, overflow: 'hidden' },
   row: { minHeight: 54, paddingHorizontal: 16, paddingVertical: 12, gap: 14, alignItems: 'center', flexDirection: 'row' },
   pressed: { opacity: 0.62 },
 }));
