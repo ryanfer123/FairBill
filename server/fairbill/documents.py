@@ -96,24 +96,41 @@ ITEM_ROW = re.compile(
     re.IGNORECASE,
 )
 INVOICE_TOTAL = re.compile(
-    rf"(?P<label>(?:(?:grand|invoice|bill)\s+)?total)(?:\s*:\s*|\s+)(?P<amount>{RUPEE_AMOUNT})", re.IGNORECASE,
+    rf"(?P<label>(?:total\s+(?:invoice|bill)\s+amount|(?:invoice|bill)\s+total(?:\s+amount)?|"
+    rf"grand\s+total|total))(?:\s*:\s*|\s+)(?P<amount>{RUPEE_AMOUNT})", re.IGNORECASE,
 )
 SUMMARY = re.compile(
     r"(?:sub\s?total\b|(?:grand|invoice|bill)\s+total\b|(?:[ics]?gst|vat|tax)\b|"
-    r"discount\b|round[ -]?off|(?:net|balance|amount)\s+(?:due|payable)|(?:advance|payment)\s+(?:received|paid)|"
+    r"discount\b|round[ -]?off|(?:net|balance|amount)\s+(?:due|payable)|"
+    r"(?:advance|deposit|payment)\s+(?:received|paid|adjusted)|"
     r"(?:payment|insurance|tax)\s+details\b)",
     re.IGNORECASE,
 )
 COLUMNS = {
     "#": "serial", "s no": "serial", "sno": "serial", "sr no": "serial", "sl no": "serial", "serial no": "serial",
     "description": "description", "item description": "description", "service description": "description",
+    "particulars": "description", "item particulars": "description",
     "qty": "quantity", "oty": "quantity", "quantity": "quantity", "units": "quantity",
     "rate": "rate", "unit rate": "rate", "unit price": "rate", "price per unit": "rate",
     "amount": "amount", "line amount": "amount", "line total": "amount",
+    "net amount": "net_amount", "net line amount": "net_amount", "total item value": "net_amount",
+    "amount incl gst": "net_amount", "amount including gst": "net_amount",
+    "gross amount": "gross", "gross value": "gross",
+    "taxable amount": "taxable", "taxable value": "taxable",
+    "discount": "discount", "discount amount": "discount",
+    "gst": "gst", "gst amount": "gst", "tax amount": "gst",
+    "cgst": "cgst", "cgst amount": "cgst", "sgst": "sgst", "sgst amount": "sgst",
+    "igst": "igst", "igst amount": "igst",
+    "gst %": "gst_rate", "gst rate": "gst_rate", "tax rate": "gst_rate",
+    "hsn": "tax_code", "sac": "tax_code", "hsn/sac": "tax_code", "hsn/sac code": "tax_code",
+    "hsn/sag": "tax_code",  # OCR can confuse the C in a printed HSN/SAC header.
     "service date": "service_date", "date of service": "service_date", "service code": "code",
     "order id": "reference", "order no": "reference", "service reference": "reference",
 }
 ITEM_COLUMNS = ("description", "quantity", "rate", "amount")
+ADJUSTMENT_COLUMNS = {"gross", "taxable", "discount", "gst", "cgst", "sgst", "igst", "gst_rate"}
+MONEY_COLUMNS = {"rate", "amount", "net_amount"} | (ADJUSTMENT_COLUMNS - {"gst_rate"})
+ADJUSTED_RATE_NOTE = "Some lines use the printed net amount. Check discounts or taxes on the original before entering a unit rate."
 CELL_CURRENCY = re.compile(rf"(?P<label>.+?)(?P<currency>{COLUMN_CURRENCY})?", re.IGNORECASE)
 QUANTITY = re.compile(r"[0-9]{1,4}")
 CURRENCY_LINE = re.compile(r"\s*(?:invoice\s+)?currency\s*:\s*(?P<currency>\S.*?)\s*", re.IGNORECASE)
@@ -154,21 +171,25 @@ def invoice_cells(raw: str) -> list[str]:
     return [" ".join(cell.split()) for cell in cells]
 
 
-def invoice_header(cells: list[str], text: str) -> dict[str, bool]:
+def invoice_header(cells: list[str], text: str) -> dict[str, bool] | None:
     if len(cells) > 1:
+        labels = [CELL_CURRENCY.fullmatch(cell) for cell in cells]
+        fields = [COLUMNS.get(label["label"].lower().replace(".", "")) if label else None for label in labels]
+        if not {"description", "quantity"}.issubset(fields):
+            return None
         columns = {}
-        for cell in cells:
-            label = CELL_CURRENCY.fullmatch(cell)
-            if label is None:
-                return {}
-            field = COLUMNS.get(label["label"].lower().replace(".", ""))
-            if not field or field in columns or (label["currency"] and field not in {"rate", "amount"}):
+        for field, label in zip(fields, labels, strict=True):
+            if not field or not label or field in columns or (label["currency"] and field not in MONEY_COLUMNS):
                 return {}
             columns[field] = bool(label["currency"])
-        return columns if all(name in columns for name in ITEM_COLUMNS) else {}
+        if not all(name in columns for name in ("description", "quantity", "rate")):
+            return {}
+        if "net_amount" in columns or ("amount" in columns and not ADJUSTMENT_COLUMNS.intersection(columns)):
+            return columns
+        return {}
     header = ITEM_HEADER.fullmatch(text)
     if not header:
-        return {}
+        return None
     columns = {"serial": False} if header["serial"] else {}
     columns.update(description=False, quantity=False, rate=bool(header["rate_currency"]),
                    amount=bool(header["amount_currency"]))
@@ -177,7 +198,7 @@ def invoice_header(cells: list[str], text: str) -> dict[str, bool]:
 
 def invoice_item(cells: list[str], text: str, header: dict[str, bool], page_currency: bool) -> dict | None:
     if len(cells) > 1:
-        if len(cells) != len(header) or not all(cells):
+        if len(cells) != len(header):
             raise ValueError("Missing invoice table cell")
         fields = dict(zip(header, cells, strict=True))
     else:
@@ -192,11 +213,13 @@ def invoice_item(cells: list[str], text: str, header: dict[str, bool], page_curr
         raise ValueError("Invalid item number")
     if not QUANTITY.fullmatch(fields["quantity"]):
         raise ValueError("Invalid item quantity")
+    amount_field = "net_amount" if "net_amount" in fields else "amount"
+    amount = invoice_money(fields[amount_field], page_currency or header[amount_field])
+    rate = invoice_money(fields["rate"], page_currency or header["rate"])
     optional = {name: fields[name] for name in ("service_date", "code", "reference") if name in fields}
     return dict(
         type="charge", description=fields["description"], units=int(fields["quantity"]),
-        unit_price=invoice_money(fields["rate"], page_currency or header["rate"]),
-        amount=invoice_money(fields["amount"], page_currency or header["amount"]), **optional,
+        unit_price=None if amount_field == "net_amount" else rate, amount=amount, **optional,
     )
 
 
@@ -219,9 +242,11 @@ def observed_invoice_rows(pages: list[str]) -> tuple[list[dict], list[str]]:
             if not text:
                 continue
             current_header = invoice_header(cells, text)
-            if current_header:
+            if current_header is not None:
                 header = current_header
                 summary = False
+                if not header:
+                    notes.append(f"Page {page}, line {line} has an unclear charge table. Check its columns on the original.")
                 continue
             total = INVOICE_TOTAL.fullmatch(text)
             if not header and not (total and rows):
@@ -235,7 +260,7 @@ def observed_invoice_rows(pages: list[str]) -> tuple[list[dict], list[str]]:
                 if total or SUMMARY.match(summary_text):
                     summary = True
                     if total and rows:
-                        total_currency = page_currency or header.get("amount", False)
+                        total_currency = page_currency or header.get("net_amount", header.get("amount", False))
                         row = ObservedRow(**location, type="invoice_total", description=total["label"],
                                           amount=invoice_money(total["amount"], total_currency))
                         totals.append(row.model_dump())
@@ -243,6 +268,8 @@ def observed_invoice_rows(pages: list[str]) -> tuple[list[dict], list[str]]:
                     item = invoice_item(cells, text, header, page_currency)
                     if item:
                         rows.append(ObservedRow(**location, **item).model_dump())
+                        if item["unit_price"] is None and ADJUSTED_RATE_NOTE not in notes:
+                            notes.append(ADJUSTED_RATE_NOTE)
             except ValueError:
                 notes.append(f"Page {page}, line {line} needs manual review.")
     if len(totals) == 1:
@@ -359,7 +386,7 @@ def device_assisted_invoice(data: bytes, mime: str, lines: list[str]) -> tuple[l
     device = [records]
     rows, notes = read_rows(extracted_pages(device), "invoice", observed=True)
     device_coverage = invoice_coverage(rows)
-    if not device_coverage[0] or notes:
+    if not device_coverage[0] or any(note != ADJUSTED_RATE_NOTE for note in notes):
         try:
             hosted = [extract_image_lines(image)]
         except ValueError:
@@ -404,7 +431,7 @@ def make_document(
             parsed = rows, notes
             trusted = False
         else:
-            extracted = extract_versioned(data, mime, MAX_PAGES)
+            extracted = extract_versioned(data, mime, MAX_PAGES, invoice_layout=kind == "invoice")
         pages = extracted_pages(extracted)
     else:
         pages = extract(data)

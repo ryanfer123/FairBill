@@ -14,6 +14,7 @@ MAX_PIXELS = 16_000_000
 MAX_OUTPUT_EDGE = 2600
 MAX_PAGE_CHARS = 16000
 JPEG_FRAMES = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
+HOCR_BOX = re.compile(r"(?:^|;)\s*bbox\s+(\d+) (\d+) (\d+) (\d+)")
 
 
 def media_type(data: bytes) -> str:
@@ -135,9 +136,25 @@ def _ocr_lines(pixmap, source_transform: pymupdf.Matrix) -> list[dict]:
     for line in markup.iter():
         if line.get("class") != "ocr_line":
             continue
-        box = re.search(r"(?:^|;)\s*bbox\s+(\d+) (\d+) (\d+) (\d+)", line.get("title", ""))
+        box = HOCR_BOX.search(line.get("title", ""))
         words = [word for word in line.iter() if word.get("class") == "ocrx_word"]
-        text = " ".join("".join(word.itertext()).strip() for word in words).strip()
+        pieces = []
+        last_right = None
+        for word in words:
+            value = "".join(word.itertext()).strip()
+            word_box = HOCR_BOX.search(word.get("title", ""))
+            if not value:
+                continue
+            gap = " "
+            if word_box:
+                left, top, right, bottom = map(int, word_box.groups())
+                if last_right is not None and left - last_right >= 1.5 * (bottom - top):
+                    gap = "  "
+                last_right = right
+            else:
+                last_right = None
+            pieces.append(gap + value if pieces else value)
+        text = "".join(pieces)
         if not text or not box:
             continue
         confidence = []
@@ -155,7 +172,7 @@ def _ocr_lines(pixmap, source_transform: pymupdf.Matrix) -> list[dict]:
     return lines
 
 
-def _pdf_lines(page) -> list[dict]:
+def _pdf_lines(page, *, invoice_layout: bool = False) -> list[dict]:
     lines = []
     for block in page.get_text("dict", flags=pymupdf.TEXTFLAGS_TEXT)["blocks"]:
         for line in block.get("lines", []):
@@ -167,7 +184,31 @@ def _pdf_lines(page) -> list[dict]:
                     "confidence": None,
                     "source": "pdf_text",
                 })
-    return lines
+    if not invoice_layout:
+        return lines
+
+    # Many PDF generators emit each table cell as a separate text line.
+    # Join horizontally separated cells only when their vertical centres align.
+    bands = []
+    for line in sorted(lines, key=lambda entry: (entry["bbox"][1] + entry["bbox"][3], entry["bbox"][0])):
+        box = line["bbox"]
+        centre = (box[1] + box[3]) / 2
+        if not bands or centre - bands[-1][0] > 2:
+            bands.append((centre, []))
+        bands[-1][1].append(line)
+    rows = []
+    for _, band in bands:
+        previous = None
+        for line in sorted(band, key=lambda entry: entry["bbox"][0]):
+            box = line["bbox"]
+            if previous is not None and box[0] - previous["bbox"][2] >= 4:
+                left, top, _, bottom = previous["bbox"]
+                previous["bbox"] = [left, min(top, box[1]), box[2], max(bottom, box[3])]
+                previous["raw_text"] = previous["raw_text"].rstrip() + "  " + line["raw_text"].lstrip()
+            else:
+                previous = line
+                rows.append(line)
+    return rows
 
 
 def _bounded(lines: list[dict]) -> list[dict]:
@@ -194,7 +235,7 @@ def extract_image_lines(pixmap) -> list[dict]:
         raise ValueError("The image could not be read.") from exc
 
 
-def extract_versioned(data: bytes, mime: str, max_pages: int) -> list[list[dict]]:
+def extract_versioned(data: bytes, mime: str, max_pages: int, *, invoice_layout: bool = False) -> list[list[dict]]:
     if mime == "application/pdf":
         try:
             with pymupdf.open(stream=data, filetype="pdf") as pdf:
@@ -205,7 +246,7 @@ def extract_versioned(data: bytes, mime: str, max_pages: int) -> list[list[dict]
                 pages = []
                 scans = 0
                 for page in pdf:
-                    lines = _pdf_lines(page)
+                    lines = _pdf_lines(page, invoice_layout=invoice_layout)
                     if not lines:
                         scans += 1
                         if scans > 3:
