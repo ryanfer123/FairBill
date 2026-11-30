@@ -24,11 +24,15 @@ export function Card({ children, tone = 'outline' }: { children: ReactNode; tone
 
 export function Input({ style, label, accessibilityLabel, ...props }: ComponentProps<typeof TextInput>) {
   const { color, ui, dark } = useFairBillTheme();
-  const currencyLabel = typeof label === 'string' && label.includes('₹') ? label : undefined;
-  return <TextInput keyboardAppearance={dark ? 'dark' : 'light'} {...props}
-    label={currencyLabel ? <CurrencyText>{currencyLabel}</CurrencyText> : label}
-    accessibilityLabel={accessibilityLabel ?? currencyLabel} mode="outlined" outlineColor={color.outline}
-    activeOutlineColor={color.focus} outlineStyle={{ borderRadius: radius.control }} style={[ui.input, style]} />;
+  const styles = useStyles();
+  return <View style={styles.field}>
+    {typeof label === 'string' ? <CurrencyText accessibilityElementsHidden importantForAccessibility="no"
+      style={ui.label}>{label}</CurrencyText> : label}
+    <TextInput keyboardAppearance={dark ? 'dark' : 'light'} {...props} dense
+      accessibilityLabel={accessibilityLabel ?? (typeof label === 'string' ? label : undefined)}
+      mode="outlined" outlineColor={color.outline} activeOutlineColor={color.focus}
+      outlineStyle={{ borderRadius: radius.control, borderWidth: 1.5 }} style={[ui.input, style]} />
+  </View>;
 }
 
 export function CurrencyText({ children, ...props }: TextProps & { children: string }) {
@@ -82,13 +86,14 @@ export function Button({ label, icon, onPress, busy = false, disabled = false, t
   const styles = useStyles();
   const filled = tone === 'primary';
   const destructive = tone === 'destructive';
-  return <MaterialButton mode={filled || destructive ? 'contained' : 'outlined'} accessibilityLabel={label}
+  const quiet = tone === 'ghost';
+  return <MaterialButton mode={filled || destructive ? 'contained' : quiet ? 'text' : 'outlined'} accessibilityLabel={label}
     accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy}
     loading={busy} onPress={onPress}
     icon={icon ? ({ size, color: foreground }) => <AppIcon name={icon} size={size} color={foreground} /> : undefined}
     buttonColor={filled ? color.mint : destructive ? color.errorContainer : tone === 'light' ? color.card : undefined}
     textColor={filled ? color.accentInk : destructive ? color.onErrorContainer : color.ink}
-    style={[styles.button, filled && !disabled && !busy && styles.stampedButton]}
+    style={[styles.button, quiet && styles.quietButton, filled && !disabled && !busy && styles.stampedButton]}
     contentStyle={styles.buttonContent} labelStyle={styles.buttonText}>
     {label}
   </MaterialButton>;
@@ -155,6 +160,8 @@ export function Sheet({ title, children, onClose, bottom = false, compact = fals
 
 const useStyles = themedStyles(({ color }) => StyleSheet.create({
   tonal: { backgroundColor: color.surfaceContainer },
+  field: { gap: 4 },
+  quietButton: { borderWidth: 0 },
   button: { borderRadius: radius.control, borderWidth: 1, borderColor: color.outline },
   stampedButton: { borderWidth: 1.5, borderColor: color.accentInk, boxShadow: `1px 2px 0px ${color.stamp}` },
   buttonContent: { minHeight: 50 },

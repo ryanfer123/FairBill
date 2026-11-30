@@ -71,21 +71,21 @@ function TabDock({ current, busy, compact, bottom, typing, onSelect }: { compact
   </Animated.View>;
 }
 
-function CaseLink({ title, label, detail, amount, progress, icon, disabled, pending = false, featured = false, accent, onPress }:
+function CaseLink({ title, label, detail, amount, progress, icon, disabled, pending = false, featured = false, accent, tile = false, onPress }:
   { title: string; label: string; detail?: string; amount?: string; progress?: number; icon: IconName;
-    disabled: boolean; pending?: boolean; featured?: boolean; accent?: 'blue' | 'lavender'; onPress: () => void }) {
-  const { color, ui } = useFairBillTheme();
+    disabled: boolean; pending?: boolean; featured?: boolean; accent?: 'blue' | 'lavender'; tile?: boolean; onPress: () => void }) {
+  const { color, dark, ui } = useFairBillTheme();
   const styles = useStyles();
-  const foreground = accent ? color.accentInk : color.ink;
-  return <TouchableRipple style={accent && [styles.methodCard, { backgroundColor: color[accent] }]}
+  const foreground = accent && !dark ? color.accentInk : color.ink;
+  return <TouchableRipple style={accent && [styles.methodCard, tile && styles.methodTile, { backgroundColor: dark ? color.card : color[accent] }]}
     accessibilityRole="button" accessibilityLabel={title === label ? label : `${title}. ${label}`}
     accessibilityHint={[detail, amount, progress != null ? `${progress} of 3 review steps complete` : null].filter(Boolean).join('. ') || undefined}
     accessibilityState={{ disabled, busy: pending }} disabled={disabled} onPress={onPress}>
-    <View style={[styles.caseRow, featured && styles.featuredRow]}>
-      <View style={[styles.rowIcon, featured && styles.featuredIcon]}>
-        <AppIcon name={icon} size={22} color={accent ? foreground : color.primary} />
+    <View style={[styles.caseRow, tile && styles.tileRow, featured && styles.featuredRow]}>
+      <View style={[styles.rowIcon, tile && styles.tileIcon, featured && styles.featuredIcon]}>
+        <AppIcon name={icon} size={tile ? 19 : 22} color={accent && dark ? color[accent] : accent ? foreground : color.primary} />
       </View>
-      <View style={[ui.grow, styles.rowDescription]}>
+      <View style={[!tile && ui.grow, styles.rowDescription]}>
         <Text style={[ui.label, { color: foreground }]}>{title}</Text>
         {!!detail && <Text style={[ui.small, accent && { color: foreground }]}>{detail}</Text>}
         {!!amount && <Text style={[ui.money, styles.caseAmount]}>{amount}</Text>}
@@ -93,7 +93,7 @@ function CaseLink({ title, label, detail, amount, progress, icon, disabled, pend
           {[0, 1, 2].map((step) => <View key={step} style={[styles.progressPart, step < progress && styles.progressComplete]} />)}
         </View>}
       </View>
-      {pending ? <ActivityIndicator size="small" color={color.primary} /> : <AppIcon name="chevron-right" size={18} color={accent ? foreground : color.muted} />}
+      {pending ? <ActivityIndicator size="small" color={color.primary} /> : !tile && <AppIcon name="chevron-right" size={18} color={accent ? foreground : color.muted} />}
     </View>
   </TouchableRipple>;
 }
@@ -130,6 +130,7 @@ export default function Home() {
   const { bottom } = useSafeAreaInsets();
   const { fontScale, width } = useWindowDimensions();
   const showProfileLabel = width >= 350 && fontScale <= 1.35;
+  const sideBySide = width >= 345 && fontScale <= 1.2;
   const [typing, setTyping] = useState(() => Keyboard.isVisible());
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setTyping(true));
@@ -306,8 +307,8 @@ export default function Home() {
         {error && !capture ? <Message text={error} onClose={() => setError('')} /> : null}
         <Animated.View entering={surfaceReveal} style={styles.scanPanel}>
           <View style={styles.scanTop}>
-            <Text accessibilityRole="header" style={styles.headline}>Check a hospital bill</Text>
-            {showProfileLabel && <Illustration name="scan" size={54} />}
+            <Text accessibilityRole="header" style={styles.headline}>Check a bill</Text>
+            {showProfileLabel && <Illustration name="scan" size={42} />}
           </View>
           <TouchableRipple accessibilityRole="button" accessibilityState={{ disabled: !!busy, busy: busy === 'camera' }}
             disabled={!!busy} style={styles.scanAction} onPress={hostedBuild ? () => setDestination('settings') : () => void start('camera')}>
@@ -318,19 +319,21 @@ export default function Home() {
               <AppIcon name="arrow-right" size={20} color={color.accentInk} />
             </View>
           </TouchableRipple>
-          <Text style={styles.scanHint}>Use an itemised bill. You’ll confirm the charges before FairBill checks them.</Text>
+          <Text style={styles.scanHint}>Use an itemised bill that lists each charge.</Text>
         </Animated.View>
         {guide.visible && <FirstBillGuide onDismiss={guide.dismiss} />}
         {!hostedBuild && <View style={ui.stack}>
           <SectionHeader>Other ways to add a bill</SectionHeader>
-          <View style={styles.methods}>
-            <CaseLink title="Upload a file" label="Upload a file" detail="PDF or photo" accent="blue" icon="upload" disabled={!!busy} onPress={() => chooseCapture('upload')} />
-            <CaseLink title="Paste text" label="Paste text" detail="Copied from an itemised bill" accent="lavender" icon="file-text" disabled={!!busy} onPress={() => chooseCapture('paste')} />
-            {cloudBuild && <View style={styles.recentCase}>
-              <CaseLink title="Enter charges manually" label="Enter charges manually" detail="Check the total without uploading anything"
-                icon="receipt" disabled={!!busy} onPress={() => setGuest(true)} />
-            </View>}
+          <View style={[styles.methods, sideBySide && styles.methodPair]}>
+            <CaseLink title="Upload a file" label="Upload a file" detail="PDF or photo" accent="blue" tile={sideBySide}
+              icon="upload" disabled={!!busy} onPress={() => chooseCapture('upload')} />
+            <CaseLink title="Paste text" label="Paste text" detail="From an itemised bill" accent="lavender" tile={sideBySide}
+              icon="file-text" disabled={!!busy} onPress={() => chooseCapture('paste')} />
           </View>
+          {cloudBuild && <View style={styles.recentCase}>
+            <CaseLink title="Enter charges manually" label="Enter charges manually" detail="Check the total on this device"
+              icon="receipt" disabled={!!busy} onPress={() => setGuest(true)} />
+          </View>}
         </View>}
         {!!latest && <Animated.View entering={surfaceReveal} style={ui.stack}>
           <SectionHeader>{recent && !reviewed ? 'Needs your attention' : 'Recent case'}</SectionHeader>
@@ -423,15 +426,18 @@ const useStyles = themedStyles(({ color, ui }) => StyleSheet.create({
     minWidth: 48, minHeight: 48, borderRadius: radius.control },
   headerPressed: { backgroundColor: color.surfaceContainer },
   homeContent: { gap: 20, paddingTop: 16 },
-  scanPanel: { ...ui.card, gap: 12 },
+  scanPanel: { ...ui.card, padding: 14, gap: 9 },
   scanTop: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   headline: { flex: 1, fontFamily: font.uiSans, fontSize: 29, lineHeight: 35, letterSpacing: -0.3, color: color.ink },
-  scanHint: { ...ui.body },
+  scanHint: { ...ui.small },
   scanAction: { backgroundColor: color.action, borderWidth: 1.5, borderColor: color.accentInk, borderRadius: radius.control,
     boxShadow: `2px 3px 0px ${color.stamp}` },
   scanButton: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13, paddingHorizontal: 16, gap: 12, minHeight: 52 },
   scanLabel: { color: color.accentInk, flex: 1 },
-  methods: { gap: 10 },
+  methods: { gap: 9 },
+  methodPair: { flexDirection: 'row' },
+  methodTile: { flex: 1, minWidth: 0 },
+  tileRow: { flexDirection: 'column', alignItems: 'flex-start', gap: 2, padding: 11 },
   methodCard: { borderRadius: radius.card, borderWidth: 1, borderColor: color.outline, overflow: 'hidden' },
   sample: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
   recentCase: { borderRadius: radius.card, backgroundColor: color.card, borderWidth: 1, borderColor: color.outline, overflow: 'hidden' },
@@ -439,6 +445,7 @@ const useStyles = themedStyles(({ color, ui }) => StyleSheet.create({
   caseRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 62 },
   featuredRow: { paddingVertical: 16 },
   rowIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  tileIcon: { width: 24, height: 24, alignItems: 'flex-start' },
   featuredIcon: { backgroundColor: color.secondaryContainer },
   rowDescription: { gap: 2 },
   progress: { flexDirection: 'row', gap: 3, maxWidth: 100, marginTop: 4 },
