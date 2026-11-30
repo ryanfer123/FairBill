@@ -5,7 +5,7 @@ const { test } = require('node:test');
 const vm = require('node:vm');
 const ts = require('typescript');
 
-function loadAuth(fetch) {
+function loadAuth(fetch, clearReview = async () => undefined) {
   const source = fs.readFileSync(path.join(__dirname, '../src/cloud-auth.ts'), 'utf8');
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -25,6 +25,7 @@ function loadAuth(fetch) {
         setItemAsync: async (key, value) => values.set(key, value),
         deleteItemAsync: async key => values.delete(key),
       };
+      if (name === './native-bill-checks') return { nativeBillChecks: { clearReview } };
       if (name === 'expo-linking' || name === 'expo-crypto') return {};
       assert.fail(`Unexpected dependency: ${name}`);
     },
@@ -69,6 +70,7 @@ test('profile icon refreshes and resets on the correct account', async () => {
     ['second@example.invalid', { id: 'second', email: 'second@example.invalid', user_metadata: { profile_icon: 'retired-icon' } }],
   ]);
   let writes = 0;
+  let clearedReviews = 0;
   const auth = loadAuth(async (url, request) => {
     const payload = JSON.parse(request.body);
     if (url.endsWith('/verify')) {
@@ -82,7 +84,7 @@ test('profile icon refreshes and resets on the correct account', async () => {
     accounts.set(email, updated);
     writes++;
     return Response.json(updated);
-  });
+  }, async () => { clearedReviews++; });
   const choice = { accountId: 'first', name: '', state: '', evidence: 'service_record', icon: 'noor' };
   const activeIcon = () => auth.readProfileIcon(auth.accountUser()?.user_metadata?.profile_icon);
   const observed = [];
@@ -106,6 +108,7 @@ test('profile icon refreshes and resets on the correct account', async () => {
   await auth.updateProfile({ ...choice, icon: 'default' });
   assert.equal(activeIcon(), 'default');
   assert.deepEqual(observed, ['ari', 'noor', 'default', 'noor', 'default']);
+  assert.equal(clearedReviews, 2);
   unsubscribe();
 });
 

@@ -126,3 +126,11 @@ FAIRBILL_TEST_PYTHON=/path/to/venv/bin/python scripts/verify-fairbill-parity.sh
 ```
 
 Set `FAIRBILL_SQL_TEST_TOOLS` to the temporary PGlite tools directory described above to include the migration, RLS, expiry and revocation checks. The command uses fictional inputs, local auth fixtures and temporary databases. The patient PDF test imports a fresh invoice, confirms it, adds a second service order, verifies that the duplicate question is withdrawn and the separate quantity question persists, then checks the exact draft approval and the redacted PDF.
+
+## On-device case suggestions
+
+The case Review tab can surface one next action from confirmed evidence. A local pass checks explicit quantity × unit price and exact dated repeated order references. On a completed review, it uses only active findings with source rows that still match the current document hash. An unconfirmed document or a review awaiting new evidence suppresses the previous suggestion.
+
+A bundled, four-feature ranking model chooses which supported action to surface first. Run `python3 scripts/train-bill-check-model.py` to regenerate its weights from fictional ranking examples. These examples test task priority and do not measure medical or billing accuracy. The model cannot create findings, calculate money, edit records, or authorize outreach.
+
+Android schedules the ranker through JobScheduler and can finish while the app is in the background, subject to system scheduling. The queue and scores are memory-only. A process restart discards pending work and a reopened case can create a fresh suggestion. Other platforms rank in the app. Jobs receive an opaque token. The native bridge receives only bounded numeric features and no records, OCR text, source locations, or credentials. The suggestion does not require additional network access once the case is loaded. Opening its source or running the full review uses the existing patient workflow.

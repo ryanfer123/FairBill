@@ -14,8 +14,9 @@ trap 'rm -rf "$compiled"' EXIT
   cd "$root/mobile"
   npm run typecheck
   ./node_modules/.bin/tsc --target ES2022 --module commonjs --esModuleInterop \
-    --resolveJsonModule --skipLibCheck --outDir "$compiled" src/case-intent.ts
-  FAIRBILL_COMPILED_INTENT="$compiled/case-intent.js" node --test tests/*.test.cjs
+    --resolveJsonModule --skipLibCheck --outDir "$compiled" src/case-intent.ts src/bill-checks.ts
+  FAIRBILL_COMPILED_INTENT="$compiled/case-intent.js" \
+    FAIRBILL_COMPILED_BILL_CHECKS="$compiled/bill-checks.js" node --test tests/*.test.cjs
 )
 if [[ -n "${FAIRBILL_SQL_TEST_TOOLS:-}" ]]; then
   node "$root/supabase/tests/report_links.mjs"

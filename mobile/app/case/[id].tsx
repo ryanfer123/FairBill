@@ -1,6 +1,7 @@
 import { useFairBillTheme, themedStyles } from '../../src/theme';
 import { AppIcon } from '../../src/icons';
 import { PacketPreview } from '../../src/packet-preview';
+import { BillSuggestionCard, useBillSuggestion } from '../../src/bill-suggestion';
 import { supportsLocalPacketActions, performPacketAction, type PacketAction } from '../../src/redacted-pdf';
 import Animated from 'react-native-reanimated';
 import { evidenceReveal } from '../../src/motion';
@@ -46,6 +47,7 @@ export default function CaseScreen() {
   const params = useLocalSearchParams<{ id: string; document?: string; section?: string }>();
   const id = typeof params.id === 'string' && caseID.test(params.id) ? params.id : '';
   const [data, setData] = useState<Case>();
+  const suggestion = useBillSuggestion(data?.id === id ? data : undefined);
   const [versioned, setVersioned] = useState(false);
   const [indiaReview, setIndiaReview] = useState(false);
   const [policyLookup, setPolicyLookup] = useState(false);
@@ -371,6 +373,12 @@ export default function CaseScreen() {
           </Card>}
         {ready && <ReviewChange data={data} onEvidence={openEvidence}
           onRevision={item => setOverlay({ type: 'revision', revision: item })} />}
+        {suggestion && <BillSuggestionCard suggestion={suggestion} busy={!!busy} onOpen={() => {
+          if (working.current) return;
+          const action = suggestion.action;
+          if (action.type === 'finding') takeAssistantAction(action);
+          else setOverlay({ type: 'review', id: action.location.documentId, rowId: action.location.rowId });
+        }} />}
         <ScenarioCard data={data} stale={!ready} onEvidence={openEvidence} />
         {canAct && <Card>
           <Text style={ui.label}>Ready to follow up?</Text>

@@ -1,3 +1,4 @@
+import { nativeBillChecks } from './native-bill-checks';
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import { parse as parseLink } from 'expo-linking';
@@ -43,6 +44,9 @@ export function listenAccount(listener: Listener) {
 }
 
 function publish(value: Current | undefined) {
+  if (current?.user.id && current.user.id !== value?.user.id) {
+    void nativeBillChecks?.clearReview().catch(() => undefined);
+  }
   current = value;
   state = value ? 'signed-in' : 'signed-out';
   listeners.forEach((listener) => listener());
