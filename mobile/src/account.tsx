@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
 import { ConnectionStatus } from './connection';
 import { configureInvite, forgetCase, hostedBuild, request } from './api';
+import { clearCaseGoal } from './case-goal';
 import { accountUser, cloudBuild, confirmSignInLink, requestSignInCode, restoreAccount, signOutAccount, verifySignInCode } from './cloud-auth';
 import { Button, Card, Divider, IconButton, Input, Mark, Message, Screen, SectionHeader, Sheet } from './ui';
 
@@ -154,6 +155,7 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
     if (deleteAccount) {
       await forgetCase();
       await request<void>('/account', { method: 'DELETE' });
+      await clearCaseGoal().catch(() => undefined);
     }
     await signOutAccount(deleteAccount);
   }

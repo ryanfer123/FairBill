@@ -14,7 +14,8 @@ import type { ScanStage } from '../../src/scan-preview';
 import { Illustration } from '../../src/illustrations';
 import { ReviewArt } from '../../src/review-art';
 import { CaseActions } from '../../src/case-actions';
-import { CaseAssistant, type AssistantAction, type SavedPlan } from '../../src/case-assistant';
+import { CaseAssistant, resumeCaseGoal, type AssistantAction, type SavedPlan } from '../../src/case-assistant';
+import { clearCaseGoal, loadCaseGoal, saveCaseGoal } from '../../src/case-goal';
 import { Assistance, AssistanceSources } from '../../src/assistance';
 import { IndiaReview } from '../../src/india-review';
 import { ReportLinks } from '../../src/report-links';
@@ -63,6 +64,22 @@ export default function CaseScreen() {
   const [assistantPlan, setAssistantPlan] = useState<SavedPlan>();
   const [directed, setDirected] = useState(false);
   const [revealedRevision, setRevealedRevision] = useState<number>();
+
+  useEffect(() => {
+    if (!id) return;
+    let disposed = false;
+    setAssistantPlan(undefined);
+    void loadCaseGoal(id).then(goal => {
+      if (goal && !disposed) setAssistantPlan(current => current ?? resumeCaseGoal(goal));
+    }).catch(() => undefined);
+    return () => { disposed = true; };
+  }, [id]);
+
+  function rememberGoal(plan: SavedPlan) {
+    setAssistantPlan(plan);
+    if (plan.intent === 'unknown') void clearCaseGoal(id).catch(() => undefined);
+    else void saveCaseGoal({ caseId: id, revision: plan.revision, intent: plan.intent }).catch(() => undefined);
+  }
 
   useEffect(() => {
     if (!data || directed) return;
@@ -294,6 +311,11 @@ export default function CaseScreen() {
       case 'intake': setOverlay({ type: 'intake', kind: item.kind }); break;
       case 'document': setOverlay({ type: 'review', id: item.id }); break;
       case 'evidence': setOverlay(undefined); setTab('Evidence'); break;
+      case 'finding': {
+        const finding = data.findings.find(entry => entry.id === item.id);
+        if (ready && finding) openEvidence(finding);
+        break;
+      }
       case 'result': setOverlay(undefined); setTab('Review'); break;
       case 'investigate': setOverlay(undefined); void run(); break;
       case 'prepare': setOverlay(undefined); void prepare(item.action); break;
@@ -416,7 +438,7 @@ export default function CaseScreen() {
     {overlay?.type === 'assistant' && <CaseAssistant data={data} busy={!!busy} canAct={canAct}
       canAddEvidence={canAddEvidence} canReviewDocuments={!hostedBuild && !(cloudBuild && data.sample)}
       supportsAssistance={versioned && (!cloudBuild || !data.sample)} supportsPolicyLookup={live && policyLookup}
-      live={live} savedPlan={assistantPlan} onPlan={setAssistantPlan} onAction={takeAssistantAction} onClose={close} />}
+      live={live} savedPlan={assistantPlan} onPlan={rememberGoal} onAction={takeAssistantAction} onClose={close} />}
     {canAddEvidence && overlay?.type === 'intake' && <Intake busy={!!busy} startKind={overlay.kind ?? (hasInvoice ? 'service_record' : 'invoice')} onClose={close}
       discarding={discarding} onDiscard={() => { cancelRequested.current = true; uploadControl.current?.abort(); setDiscarding(true); }}
       onPaste={importEvidence} onFile={importEvidence} />}

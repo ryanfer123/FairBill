@@ -7,12 +7,25 @@ const model: {
   centroids: Record<string, Record<string, number>>;
 } = weights;
 
-export type Intent = keyof typeof weights.centroids | 'unknown';
+export type Intent = keyof typeof weights.centroids | 'insurance' | 'unknown';
+export type CaseGoal = Exclude<Intent, 'unknown'>;
+export type StoredCaseGoal = { caseId: string; revision: number; intent: CaseGoal };
+
+export function readStoredCaseGoal(raw: string | null, caseId: string): StoredCaseGoal | undefined {
+  if (!raw) return;
+  try {
+    const value = JSON.parse(raw);
+    if (value?.caseId === caseId && typeof value.intent === 'string' && Number.isSafeInteger(value.revision) && value.revision > 0
+        && (value.intent === 'insurance' || Object.hasOwn(weights.centroids, value.intent))) {
+      return { caseId, revision: value.revision, intent: value.intent };
+    }
+  } catch { /* A corrupt local preference can be replaced with the next selected goal. */ }
+}
 
 // These explicit, common billing phrases supplement the trained classifier.
 const commonRequests: [RegExp, Intent][] = [
   [/\b(?:charg(?:ed|ing)|bill(?:ed|ing)|count(?:ed|ing))\b.{0,28}\btwice\b/i, 'investigate'],
-  [/\b(?:insurance|insurer)\b.{0,36}\b(?:pay|paid|cover)\s+less\b/i, 'investigate'],
+  [/\b(?:insurance|insurer|tpa)\b.{0,36}\b(?:pay|paid|cover)\s+less\b|\b(?:insurance|insurer|tpa)\s+deductions?\b|\b(?:review|check|explain)\b.{0,36}\bsettlement advice\b/i, 'insurance'],
   [/\b(?:what|how much)\s+(?:do i|should i|must i)\s+(?:owe|pay)\b/i, 'investigate'],
   [/\b(?:ask|request)\b.{0,55}\bitemi[sz]ed\s+(?:bill|invoice)\b/i, 'letter'],
   [/\b(?:help me )?question (?:this|a|that) charge\b/i, 'investigate'],

@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { accountUser, cloudAuthorization, cloudBuild, rejectAccount } from './cloud-auth';
+import { clearCaseGoal } from './case-goal';
 import type { components } from './generated/fairbill-v1';
 
 type V1 = components['schemas'];
@@ -302,7 +303,10 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
 
 export const getCase = (id: string) => request<Case>(`/cases/${id}`);
 export const createCase = (sample: boolean) => postCase('/cases', { sample });
-export const deleteCase = (id: string) => request<void>(`/cases/${id}`, { method: 'DELETE' });
+export const deleteCase = async (id: string) => {
+  await request<void>(`/cases/${id}`, { method: 'DELETE' });
+  await clearCaseGoal(id).catch(() => undefined);
+};
 export const newImportId = () => Crypto.randomUUID().replace(/-/g, '');
 export function postCase(path: string, data: object | FormData, importId?: string, signal?: AbortSignal) {
   const multipart = data instanceof FormData;

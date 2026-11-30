@@ -35,6 +35,18 @@ In the app, use **Review → Insurance review → Add settlement advice**. On su
 
 The [settlement-only production build](https://github.com/ryanfer123/FairBill/commit/e1d435379c65f166995658e544987a3279a0583e) passed 101 backend tests before deployment. The same signed Android package was updated in place on the Samsung. The redesigned review showed a single invoice total and its linked source in Light and Dark. In the approved fictional case, the app imported and confirmed a ₹1,200 deduction from the final advice, opened its source and rechecked the case with the ₹1,23,830 hospital total unchanged. The matching policy-clause transition was verified by the local API test.
 
+### Checkpoint 3 hospital prices and assistance
+
+FairBill now covers five verified Parel tariff codes and three live hospital assistance pages. See [India pilot sources](india-pilot-sources.md) for applicable categories, supported dates and the hospital references. FairBill requires a confirmed unit price for tariff comparisons and skips net lines when the gross unit charge is unclear.
+
+Samsung Chrome, using an isolated test API, checked the exact tariff amounts for fictional B001 and A003 lines, verified excerpts directly from all three hospitals, and exercised the unlisted hospital fallback. The separate [hosted source candidate](https://github.com/ryanfer123/FairBill/commit/122ad873aacbb284c3b5d4a0573efae481987d8e) passed 123 backend tests. The production app still needs the exact candidate deployment and the matching native sheet check.
+
+### Checkpoint 4 assistant and follow-ups
+
+The assistant resumes the last selected case goal on the same device and account after the app restarts. It stores only the goal type, case ID and evidence revision. For insurer questions, it requests final settlement advice, waits for confirmation, and then opens the evidence for the reviewed deduction. Updated cases show which previously open questions were withdrawn and what to do next. Follow-up saves reuse the same request ID when a response is lost.
+
+Verified in the installed Android app on the Samsung with the approved fictional case. The insurance goal opened the linked ₹1,200 deduction and resumed after a full app restart. The regression suite checked the evidence change when a second lab order is supplied. On the same Samsung, the isolated Chrome test verified typed-code portal access, consented guest transfer and retry, private follow-up outcome tracking, account isolation, and downloading and revoking a revision-bound PDF. The expiry and RLS checks ran in the isolated test suite. The hosted portal, hosted report links and the native follow-up and guest transfer endpoints have separate staging gates.
+
 | Checkpoint | Status | Dependency or safety gate |
 | --- | --- | --- |
 | India assistance policy lookup | Implemented on the feature branch | Check both registered hospital pages from the deployed server and verify the Android sheet before release. Expand the catalog by campus and source after review. |

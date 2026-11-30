@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { RadioButton } from 'react-native-paper';
-import { request, type Case } from './api';
+import { getCase, newImportId, request, type Case } from './api';
 import type { components } from './generated/fairbill-v1';
 import { useFairBillTheme } from './theme';
 import { Badge, Button, Card, Input, Message, SectionHeader, Sheet } from './ui';
@@ -33,6 +33,8 @@ export function FollowUps({ data, onUpdate, onClose }:
   const [outcome, setOutcome] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+  const pendingSave = useRef<{ path: string; body: string; key: string } | undefined>(undefined);
   const entries = [...(data.follow_ups ?? [])].sort((one, two) =>
     Number(two.status === 'open') - Number(one.status === 'open') || one.due_on.localeCompare(two.due_on));
 
@@ -47,24 +49,33 @@ export function FollowUps({ data, onUpdate, onClose }:
   }
 
   async function save() {
-    if (busy) return;
+    if (saving.current) return;
+    saving.current = true;
     setBusy(true);
     setError('');
     const base = `/cases/${data.id}/follow-ups`;
     const common = { revision: data.revision, due_on: dueOn.trim() };
+    const path = editing ? `${base}/${editing.id}` : base;
+    const body = JSON.stringify(editing
+      ? { ...common, status, reference: status === 'open' ? '' : reference,
+        outcome: status === 'open' ? '' : outcome, confirmed: true }
+      : { ...common, title: title.trim() });
+    const previous = pendingSave.current;
+    const retry = previous?.path === path && previous.body === body;
+    const key = retry ? previous.key : `follow-up-${newImportId()}`;
+    pendingSave.current = { path, body, key };
     try {
-      const updated = await request<Case>(editing ? `${base}/${editing.id}` : base, {
-        method: editing ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editing
-          ? { ...common, status, reference: status === 'open' ? '' : reference,
-            outcome: status === 'open' ? '' : outcome, confirmed: true }
-          : { ...common, title: title.trim() }),
+      const updated = await request<Case>(path, {
+        method: editing ? 'PATCH' : 'POST', body,
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
       });
-      onUpdate(updated);
+      onUpdate(retry ? await getCase(data.id) : updated);
+      pendingSave.current = undefined;
       open();
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }

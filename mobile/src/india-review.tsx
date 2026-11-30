@@ -74,7 +74,7 @@ export function IndiaReview({ data, initial, onClose }: { data: Case; initial: R
           setSelected({ ...selected, invoice: value }); setConfirmed(false); clear();
         }} />
         {mode !== 'insurance' ? <>
-          <Text style={ui.body}>{mode === 'tariff' ? 'Select the category printed on the bill. This comparison covers registration, report printing, bill copies, and daily room or ICU charges dated 1–30 November 2026.'
+          <Text style={ui.body}>{mode === 'tariff' ? 'Select the category printed on the bill. FairBill compares the confirmed lines that match a supported Parel tariff code and service date.'
             : 'Select the category shown on your Tata Memorial Hospital bill for guidance from the patient booklet.'}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(mode === 'aid' ? [...categories, 'BP', 'F'] as Category[] : categories).map((item) => <Chip key={item}
             selected={category === item} disabled={busy} accessibilityState={{ selected: category === item }}
