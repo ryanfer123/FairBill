@@ -29,6 +29,9 @@
     byId('duplicateIcon').classList.toggle('resolved', added);
     byId('duplicateFinding').classList.toggle('resolved-row', added);
     byId('duplicateSource').textContent = added ? 'Second lab order explains the repeated charge' : 'Invoice · page 1, lines 4–5';
+    byId('auditSourceOrders').textContent = added
+      ? 'Two separate lab orders support both panels'
+      : 'One order on file for the two billed panels';
     byId('duplicateStatus').textContent = added ? 'Withdrawn' : '₹900 question';
     byId('duplicateStatus').classList.toggle('resolved', added);
     byId('auditNote').textContent = added

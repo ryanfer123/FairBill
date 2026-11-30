@@ -2,15 +2,15 @@
   "expo": {
     "name": "FairBill",
     "slug": "fairbill",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "scheme": "fairbill",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "dev.honeypotato.fairbill",
-      "versionCode": 8,
+      "versionCode": 9,
       "adaptiveIcon": {
-        "backgroundColor": "#1F5C4A",
+        "backgroundColor": "#B9E9A2",
         "foregroundImage": "./assets/launcher/foreground.png",
         "monochromeImage": "./assets/launcher/monochrome.png"
       },

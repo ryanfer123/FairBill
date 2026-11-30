@@ -155,28 +155,63 @@ def evidence_packet(lines: list[str]) -> bytes:
     rupee = pymupdf.Font(fontfile=str(fonts / "FairBillUISans-Semibold.ttf"))
     page_width, margin = 595, 46
     ink = (0.10, 0.20, 0.19)
+    styled_packet = bool(lines and lines[0] == "FairBill  /  Redacted evidence packet")
+    sections = {"Evidence review", "Revision history", "Approved letter | Simulation only"}
+    totals = (
+        "Original invoice:", "Conditional adjustments:", "Conditional invoice:", "Unresolved insurer deduction:",
+    )
+    edge = page_width - margin
     with pymupdf.open() as pdf:
         page = None
         y = 0
-        for line in lines:
+        source = lines[1:] if styled_packet else lines
+        for index, line in enumerate(source):
             title = line.startswith("FairBill  /")
-            size, face = (18, heading) if title else (10.5, body)
-            for part in _packet_parts(line, face, currency_body, rupee, size, page_width - 2 * margin):
-                if page is None or y > 782:
+            section = styled_packet and line in sections
+            size, face = (18, heading) if title else (13, heading) if section else (10.5, body)
+            if styled_packet and not line:
+                y += 9
+                continue
+            parts = list(_packet_parts(line, face, currency_body, rupee, size, edge - margin))
+            for part in parts:
+                page_end = 765 if styled_packet else 782
+                if page is None or y > page_end - (24 if section else 0):
                     page = pdf.new_page(width=page_width, height=842)
                     y = 55
-                if "₹" in part:
-                    # Keep the original body face and give the symbol its own font.
-                    writer = pymupdf.TextWriter(page.rect)
-                    position = (margin, y)
-                    for text in re.split("(₹)", part):
-                        if text:
-                            _, position = writer.append(position, text, font=rupee if text == "₹" else currency_body,
-                                                        fontsize=size)
-                    writer.write_text(page, color=ink)
+                    if styled_packet:
+                        page.insert_text((margin, 43), "FairBill", fontsize=11, fontname="hebo", color=ink)
+                        page.draw_line((margin, 53), (edge, 53), color=(0.63, 0.72, 0.64), width=0.6)
+                        y = 76
+                        if len(pdf) == 1:
+                            page.insert_text((margin, y), "Redacted evidence packet", fontsize=24,
+                                             fontname="hebo", color=ink)
+                            y += 25
+                assert page is not None
+                if styled_packet and index == 0:
+                    page.insert_text((margin, y), part, fontsize=size, fontname="helv", color=(0.24, 0.33, 0.28))
                 else:
-                    page.insert_text((margin, y), part, fontsize=size, fontname="hebo" if title else "helv", color=ink)
-                y += 28 if title else 16
+                    if section:
+                        page.draw_line((margin, y - 16), (edge, y - 16), color=(0.63, 0.72, 0.64), width=0.6)
+                    if styled_packet and line.startswith(totals):
+                        page.draw_rect((margin - 6, y - 12, edge + 6, y + 7), color=None, fill=(0.93, 0.96, 0.92))
+                    if "₹" in part:
+                        # Keep the original body face and give the symbol its own font.
+                        writer = pymupdf.TextWriter(page.rect)
+                        position = (margin, y)
+                        for text in re.split("(₹)", part):
+                            if text:
+                                _, position = writer.append(position, text, font=rupee if text == "₹" else currency_body,
+                                                            fontsize=size)
+                        writer.write_text(page, color=ink)
+                    else:
+                        page.insert_text((margin, y), part, fontsize=size,
+                                         fontname="hebo" if title or section else "helv", color=ink)
+                y += 28 if title else 23 if section or (styled_packet and line.startswith(totals)) else 16
+        if styled_packet:
+            for number, page in enumerate(pdf, 1):
+                page.draw_line((margin, 793), (edge, 793), color=(0.63, 0.72, 0.64), width=0.6)
+                page.insert_text((margin, 809), f"Page {number} of {len(pdf)}", fontsize=9, fontname="helv", color=ink)
+            pdf.set_metadata({"title": "Redacted evidence packet", "author": "FairBill"})
         return pdf.tobytes(garbage=4, deflate=True)
 
 

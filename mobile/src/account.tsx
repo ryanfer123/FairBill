@@ -1,8 +1,8 @@
 import { useFairBillTheme, themedStyles } from './theme';
-import { Illustration } from './illustrations';
 import { AppIcon, type IconName } from './icons';
 import { font } from './typography';
 import { BillReviewSteps } from './first-run';
+import { BillTutorial, BillTutorialArt } from './bill-tutorial';
 import { AppearanceChoices } from './appearance';
 import { NativePanel } from './native-panel';
 import { GuestReview } from './guest-review';
@@ -27,6 +27,7 @@ export function SignIn({ restoring }: { restoring: boolean }) {
   const [busy, setBusy] = useState(restoring);
   const [settings, setSettings] = useState(false);
   const [guest, setGuest] = useState(false);
+  const [tutorial, setTutorial] = useState(false);
   const pending = useRef(false);
 
   async function run(action: () => Promise<unknown>) {
@@ -66,44 +67,54 @@ export function SignIn({ restoring }: { restoring: boolean }) {
   return <Screen>
     <KeyboardAvoidingView style={ui.grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
-        <View style={ui.between}><Mark size={48} /><IconButton label="Settings" icon="settings" onPress={() => setSettings(true)} /></View>
         <View style={ui.between}>
-          <View style={[ui.grow, ui.stack]}>
-            <Text accessibilityRole="header" style={ui.title}>Sign in</Text>
-            <Text style={ui.body}>Continue your bill reviews with an email code or sign-in link.</Text>
-          </View>
-          <Illustration name="signin" size={62} />
+          <View style={ui.row}><Mark size={38} /><Text style={ui.label}>FairBill</Text></View>
+          <IconButton label="Settings" icon="settings" onPress={() => setSettings(true)} />
+        </View>
+        <View style={ui.stack}>
+          {!destination && !restoring && <BillTutorialArt />}
+          <Text accessibilityRole="header" style={ui.title}>{destination ? 'Check your email' : 'Sign in to FairBill'}</Text>
+          {!destination && <Text style={ui.body}>Use an email code to keep your bill reviews in one place.</Text>}
         </View>
         {error ? <Message text={error} onClose={() => setError('')} /> : null}
         {restoring ? <Button label="Restore session" icon="refresh-cw" busy={busy} onPress={() => void run(restoreAccount)} /> : <Card>
-          <SectionHeader>{destination ? 'Check your email' : 'Sign in with email'}</SectionHeader>
           {destination ? <>
-            <Text style={ui.body}>Open the sign-in link on this phone, or enter the code if your email includes one. We sent it to {destination}.</Text>
+            <Text style={ui.body}>We sent a sign-in code to {destination}. Enter the code or open the link from that email on this phone.</Text>
             <Input label="Email code" accessibilityLabel="Email code" value={code}
               onChangeText={(value) => setCode(value.replace(/\D/g, ''))} keyboardType="number-pad"
-              autoComplete="one-time-code" maxLength={10} editable={!busy} />
+              autoComplete="one-time-code" maxLength={10} editable={!busy} autoFocus onSubmitEditing={() => {
+                if (!busy && code.length >= 6) void run(() => verifySignInCode(destination, code));
+              }} />
             <Button label="Verify code" icon="arrow-right" busy={busy} disabled={code.length < 6}
               onPress={() => void run(() => verifySignInCode(destination, code))} />
             <Button label="Send a new email" tone="ghost" disabled={busy} onPress={() => void run(send)} />
             <Button label="Use a different email" tone="ghost" disabled={busy} onPress={() => { setDestination(''); setError(''); }} />
           </> : <>
             <Input label="Email address" accessibilityLabel="Email address" value={email} onChangeText={setEmail}
-              autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" editable={!busy} />
+              autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" editable={!busy}
+              returnKeyType="go" onSubmitEditing={() => { if (!busy) void run(send); }} />
             <Button label="Send sign-in email" icon="mail" busy={busy} onPress={() => void run(send)} />
           </>}
         </Card>}
-        <Button label="Review on this device" tone="light" icon="receipt" onPress={() => setGuest(true)} />
+        {!destination && !restoring && <Card tone="tonal">
+          <SectionHeader>Before you sign in</SectionHeader>
+          <Button label="Try a bill review" tone="light" icon="arrow-right" onPress={() => setTutorial(true)} />
+          <Button label="Review on this device" tone="ghost" icon="receipt" onPress={() => setGuest(true)} />
+        </Card>}
         {privacyUrl && <Button label="Privacy notice" tone="ghost" onPress={() => void run(() => Linking.openURL(privacyUrl))} />}
       </ScrollView>
     </KeyboardAvoidingView>
     {settings && <AccountSettings onClose={() => setSettings(false)} />}
     {guest && <GuestReview onClose={() => setGuest(false)} />}
+    {tutorial && <BillTutorial onClose={() => setTutorial(false)} />}
   </Screen>;
 }
 
-const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', help: 'Help with a bill', whatsNew: 'What’s new', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', invite: 'Tester access' };
+const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', help: 'Help with a bill', tutorial: 'Try a bill review', whatsNew: 'What’s new', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', invite: 'Tester access' };
 
 const releaseChanges = [
+  { title: 'Try a bill review before signing in', detail: 'Practise confirming charges and adding a second lab order without uploading a document.' },
+  { title: 'A clearer evidence packet', detail: 'Read the amounts, questions and revision history in separate sections before opening or saving the PDF.' },
   { title: 'Review Indian itemised bills', detail: 'Confirm itemised charges, discounts and the printed bill total. Open the bill source from the review.' },
   { title: 'Check insurer deductions', detail: 'Add final settlement advice and trace supported deductions to the printed amounts.' },
   { title: 'See published hospital sources', detail: 'Compare supported Tata Memorial rates and check public assistance pages for selected hospital campuses.' },
@@ -215,6 +226,7 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
       {panel === 'help' && <Card>
         <SectionHeader>Review a bill</SectionHeader>
         <BillReviewSteps detailed />
+        <Button label="Try a bill review" icon="arrow-right" tone="light" onPress={() => show('tutorial')} />
         {cloudBuild && <><Divider /><Text style={ui.body}>FairBill uses the internet to sign in, save cases, and review documents.</Text></>}
       </Card>}
       {panel === 'status' && <ConnectionStatus />}
@@ -248,6 +260,7 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
     </KeyboardAvoidingView>;
 
   if (embedded && panel === 'main') return content;
+  if (panel === 'tutorial') return <BillTutorial onClose={() => show('help')} />;
   return <Sheet title={panelTitles[panel]} onClose={() => {
     if (busy) return;
     if (panel === 'delete') show('management');

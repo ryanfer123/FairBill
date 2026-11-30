@@ -1,5 +1,6 @@
 import { useFairBillTheme, themedStyles } from '../../src/theme';
 import { AppIcon } from '../../src/icons';
+import { PacketPreview } from '../../src/packet-preview';
 import { supportsLocalPacketActions, performPacketAction, type PacketAction } from '../../src/redacted-pdf';
 import Animated from 'react-native-reanimated';
 import { evidenceReveal } from '../../src/motion';
@@ -495,27 +496,12 @@ export default function CaseScreen() {
       } : undefined} />}
     {overlay?.type === 'packet' && <Sheet title="Redacted PDF preview" onClose={close}>
       <ScrollView contentContainerStyle={ui.content}>
-        <Animated.View entering={evidenceReveal}>
-          <Card tone="tonal">
-            <View style={ui.row}>
-              <Illustration name="packet" size={48} />
-              <View style={ui.grow}><SectionHeader>Check before sharing</SectionHeader></View>
-            </View>
-            <Text style={ui.body}>{live
-              ? 'Findings, amounts, source locations and revision history. Uploaded text and approved letters are omitted.'
-              : 'Findings, amounts, source locations and revision history.'}</Text>
-          </Card>
-        </Animated.View>
         {error ? <Message text={error} /> : null}
-        {overlay.lines.length ? <Card>
-          <SectionHeader>{overlay.lines[0]}</SectionHeader>
-          {overlay.lines.slice(1).join('\n').split(/\n{2,}/).filter((section) => section.trim()).map((section, index) =>
-            <View key={index} style={ui.stack}>
-              <Divider />
-              <CurrencyText selectable style={[ui.body, styles.paperCopy]}>{section}</CurrencyText>
-            </View>
-          )}
-        </Card> : <EmptyState>The preview is empty. Close this view and try again.</EmptyState>}
+        {overlay.lines.length
+          ? <Animated.View entering={evidenceReveal} style={ui.stack}>
+            <PacketPreview lines={overlay.lines} revision={overlay.revision} live={live} />
+          </Animated.View>
+          : <EmptyState>The preview is empty. Close this view and try again.</EmptyState>}
         {live && reportLinks && overlay.revision === revision && overlay.lines.length > 0 &&
           <ReportLinks key={`${id}:${revision}`} caseId={id} revision={revision} />}
       </ScrollView>
@@ -541,7 +527,6 @@ export default function CaseScreen() {
 
 const useStyles = themedStyles(({ color }) => StyleSheet.create({
   toolbar: { paddingHorizontal: 16, paddingVertical: 6, gap: 8 },
-  paperCopy: { color: color.ink },
   packetNotice: { color: color.primary },
   tabBar: { flexGrow: 0, borderBottomWidth: 1, borderBottomColor: color.line },
   tabs: { flexGrow: 1, flexDirection: 'row', paddingHorizontal: 8 },

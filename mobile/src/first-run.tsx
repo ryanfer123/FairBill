@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { request, type CasePage } from './api';
 import { finishFirstBillGuide, shouldShowFirstBillGuide } from './first-bill-guide';
 import { useFairBillTheme } from './theme';
+import { BillTutorial } from './bill-tutorial';
 import { Button, Card, Divider, SectionHeader } from './ui';
 
 const steps = [
@@ -25,11 +26,16 @@ export function BillReviewSteps({ detailed = false }: { detailed?: boolean }) {
 }
 
 export function FirstBillGuide({ onDismiss }: { onDismiss: () => void }) {
-  return <Card tone="tonal">
-    <SectionHeader>Your first bill review</SectionHeader>
-    <BillReviewSteps />
-    <Button label="Hide guide" tone="ghost" onPress={onDismiss} />
-  </Card>;
+  const [practice, setPractice] = useState(false);
+  return <>
+    <Card tone="tonal">
+      <SectionHeader>Your first bill review</SectionHeader>
+      <BillReviewSteps />
+      <Button label="Try a bill review" icon="arrow-right" tone="light" onPress={() => setPractice(true)} />
+      <Button label="Hide guide" tone="ghost" onPress={onDismiss} />
+    </Card>
+    {practice && <BillTutorial onClose={() => setPractice(false)} />}
+  </>;
 }
 
 export function useFirstBillGuide(enabled: boolean) {

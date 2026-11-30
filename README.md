@@ -2,7 +2,11 @@
 
 FairBill helps patients in India understand an itemised hospital bill and prepare questions for the billing team. It links each finding to evidence instead of guessing what the patient owes.
 
-Built by **Team Honey Potato** for AgenticX. The tested client is a standalone Android app backed by a hosted FastAPI service. [Build Android](#build-android) · [Run locally](#run-locally) · [Tests](#tests) · [Privacy](https://fairbill-api.onrender.com/privacy)
+**[Download the Android APK](https://github.com/ryanfer123/FairBill/releases/latest)** · [Product site](https://fairbill-product.onrender.com/) · [Privacy](https://fairbill-api.onrender.com/privacy)
+
+The signed ARM64 APK and its SHA-256 checksum are on the release page. Open **Try a bill review** to see how FairBill reads an itemised bill, checks charges and updates a question when new evidence arrives. The practice uses fictional charges on your device.
+
+Built by Team Honey Potato for AgenticX.
 
 ## Patient workflow
 
@@ -11,7 +15,7 @@ Built by **Team Honey Potato** for AgenticX. The tested client is a standalone A
 3. **Review billing questions.** FairBill checks for repeated charges, quantity and arithmetic issues, and differences against an insurer's settlement. The case assistant suggests the next step based on the confirmed records. When new evidence explains a charge, rerunning the review can withdraw that question while preserving prior revisions in the timeline.
 4. **Decide what to share.** Approve the exact letter or call script before opening your email app or dialer. Preview, open, save, or share the redacted evidence PDF. FairBill does not send email or call a provider on its own.
 
-Amounts are calculated in integer paise. A flagged amount is a question, not a confirmed overcharge or savings. The conditional invoice assumes the billing team accepts the included questions; insurance deductions are shown separately. [India pilot sources](docs/india-pilot-sources.md) cover selected tariffs, policy clauses, and assistance guidance, not nationwide coverage or eligibility decisions.
+FairBill calculates amounts in integer paise. The conditional total shows what could change if billing accepts the questions. It keeps insurer deductions separate. See the supported campuses, tariff dates and policy wording in [India pilot sources](docs/india-pilot-sources.md).
 
 **Appearance:** Open **Settings → Appearance** for System, Light, or true-black Dark. The choice is saved on the device.
 
@@ -64,6 +68,7 @@ The [evaluation report](docs/eval-report.md) records performance on fictional bi
 | Path | Contents |
 | --- | --- |
 | [mobile/](mobile/) | Expo and React Native client |
+| [marketing/](marketing/) | Product site, Android download and interactive example |
 | [server/](server/) | FastAPI API, document extraction and billing checks, PDF export |
 | [supabase/](supabase/) | Authentication, database migrations, and private storage |
 | [demo/](demo/) | Fictional records for local use |

@@ -349,3 +349,9 @@ h2 { font-size: clamp(2rem, 5vw, 3.6rem); letter-spacing: -.04em; line-height: 1
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+.audit-source { margin-block: 16px 12px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; }
+.audit-source summary { cursor: pointer; min-height: 44px; padding-block: 10px; font-weight: 700; }
+.audit-source dl { display: grid; gap: 8px; margin: 0 0 12px; }
+.audit-source dt { font-weight: 700; }
+.audit-source dd { margin: 0; }
