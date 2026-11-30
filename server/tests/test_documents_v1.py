@@ -482,3 +482,21 @@ def test_packet_keeps_wide_currency_lines_inside_the_page():
         for page in pdf:
             assert all(46 <= left < right <= page.rect.width - 45
                        for left, _, right, *_ in page.get_text("words"))
+
+
+def test_styled_packet_keeps_revision_heading_totals_and_page_numbers():
+    lines = [
+        "FairBill  /  Redacted evidence packet", "Case revision 7", "", "Original invoice: ₹12,300.00",
+        "", "Evidence review", "", *(["This question and its source continue onto the next page."] * 54),
+        "", "Revision history", "Revision 7: ₹12,300.00",
+    ]
+    with pymupdf.open(stream=resolution.evidence_packet(lines), filetype="pdf") as pdf:
+        assert len(pdf) == 2
+        first, last = [page.get_text() for page in pdf]
+        assert first.index("Redacted evidence packet") < first.index("Original invoice: ₹12,300.00")
+        assert "Case revision 7" in first
+        assert "Evidence review" in first
+        assert "Page 1 of 2" in first and "Page 2 of 2" in last
+        assert "Revision 7: ₹12,300.00" in last
+        assert (first + last).count("This question and its source continue onto the next page.") == 54
+        assert pdf.metadata["title"] == "Redacted evidence packet"
