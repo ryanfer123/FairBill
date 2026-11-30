@@ -132,11 +132,40 @@ export function SignIn({ restoring }: { restoring: boolean }) {
 
 const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', help: 'Help with a bill', tutorial: 'Try a bill review', whatsNew: 'What’s new', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', signOut: 'Sign out', invite: 'Tester access' };
 
-const releaseChanges = [
-  { title: 'Built-in on-device assistant', detail: 'Gemma E2B can choose which verified billing question to show first. Its decisions run on supported Android phones.' },
-  { title: 'Smarter photo reading', detail: 'For a difficult image, FairBill can choose between straightening it and trying the detailed table reader.' },
-  { title: 'More useful next steps', detail: 'Find the supporting document that could explain a charge, or get a suggestion when two checks apply to a manual review.' },
-];
+const assistantTools = [
+  { title: 'Read a scan', icon: 'scan-bill', tone: 'blue', detail: 'Choose between straightening a photo and trying the detailed table reader.' },
+  { title: 'Review charges', icon: 'check-square', tone: 'lavender', detail: 'Pick which verified billing question to show first.' },
+  { title: 'Find evidence', icon: 'folder', tone: 'action', detail: 'Suggest a supporting document that could explain a charge.' },
+] as const;
+
+function AssistantArchitecture() {
+  const { color, ui } = useFairBillTheme();
+  const styles = useSettings();
+  return <Card>
+    <SectionHeader>How the on-device assistant works</SectionHeader>
+    <View style={styles.modelHub}>
+      <AppIcon name="layers" size={28} color={color.accentInk} />
+      <View style={styles.modelBody}>
+        <Text accessibilityRole="header" style={[ui.label, { color: color.accentInk }]}>Gemma E2B</Text>
+        <Text style={[ui.small, { color: color.accentInk }]}>Chooses a verified tool on supported Android phones</Text>
+      </View>
+    </View>
+    <View style={styles.modelTools}>
+      {assistantTools.map(({ title, icon, tone, detail }) => <View key={title} style={styles.modelBranch}>
+        <View style={styles.modelConnector} />
+        <View style={[styles.modelTool, { backgroundColor: color[tone] }]}>
+          <AppIcon name={icon} size={22} color={color.accentInk} />
+          <View style={styles.modelBody}>
+            <Text accessibilityRole="header" style={[ui.label, { color: color.accentInk }]}>{title}</Text>
+            <Text style={[ui.small, { color: color.accentInk }]}>{detail}</Text>
+          </View>
+        </View>
+      </View>)}
+    </View>
+    <Divider />
+    <Text style={ui.body}>FairBill verifies amounts and evidence. You approve what leaves the app.</Text>
+  </Card>;
+}
 
 function SettingRow({ label, icon, onPress, disabled, danger = false, external = false }:
   { label: string; icon: IconName; onPress: () => void; disabled: boolean; danger?: boolean; external?: boolean }) {
@@ -286,13 +315,7 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
       {panel === 'status' && <ConnectionStatus />}
       {panel === 'whatsNew' && <>
         {!!appVersion && <NativePanel title={`Version ${appVersion}`} detail="The latest changes in FairBill." />}
-        <Card>
-        {releaseChanges.map(({ title, detail }, index) => <View key={title} style={ui.stack}>
-          {index > 0 && <Divider />}
-          <Text accessibilityRole="header" style={ui.label}>{title}</Text>
-          <Text style={ui.body}>{detail}</Text>
-        </View>)}
-        </Card>
+        <AssistantArchitecture />
       </>}
       {panel === 'about' && <Card>
         <Mark size={44} />
@@ -333,5 +356,12 @@ const useSettings = themedStyles(({ color }) => StyleSheet.create({
   identity: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   group: { backgroundColor: color.card, borderWidth: 1, borderColor: color.outline, borderRadius: 12, overflow: 'hidden' },
   row: { minHeight: 54, paddingHorizontal: 16, paddingVertical: 12, gap: 14, alignItems: 'center', flexDirection: 'row' },
+  modelHub: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1,
+    borderColor: color.outline, borderRadius: 10, backgroundColor: color.mint },
+  modelBody: { flex: 1, gap: 2 },
+  modelTools: { marginLeft: 12, borderLeftWidth: 1, borderColor: color.outline, gap: 8, marginTop: -12, paddingTop: 12 },
+  modelBranch: { flexDirection: 'row', alignItems: 'center' },
+  modelConnector: { width: 12, borderTopWidth: 1, borderColor: color.outline },
+  modelTool: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 10, borderRadius: 8 },
   pressed: { opacity: 0.62 },
 }));

@@ -170,9 +170,78 @@ main:focus { outline: none; }
 .release { display: grid; gap: 1rem; padding-bottom: clamp(2.5rem, 6vw, 4.5rem); }
 .release-intro p { margin-top: .35rem; color: var(--muted); }
 .release-entry { min-width: 0; padding: clamp(1rem, 3vw, 1.65rem); }
-.release-entry ul { list-style: none; padding: 0; margin: .6rem 0 1rem; }
-.release-entry li { display: grid; gap: .15rem; padding: .65rem 0; border-bottom: 1px solid var(--line); }
-.release-entry li span { color: var(--muted); }
+.release-intro .release-availability { margin-top: .8rem; font-size: .92rem; }
+.release-entry figcaption { margin-bottom: 1rem; }
+.model-hub {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  position: relative;
+  max-width: 21rem;
+  margin-inline: auto;
+  padding: .65rem .85rem;
+  border-radius: .6rem;
+  border: 2px solid var(--line);
+  box-shadow: 2px 2px 0 var(--shadow);
+  background: var(--mint);
+  color: var(--accent-ink);
+}
+.model-hub strong, .model-hub span { display: block; }
+.model-hub strong { font-family: var(--display); font-size: 1.2rem; }
+.model-hub-icon { flex: 0 0 2rem; align-self: center; }
+.model-hub-icon svg { width: 100%; }
+.model-tools {
+  position: relative;
+  display: grid;
+  gap: .5rem;
+  list-style: none;
+  margin: 0;
+  padding: 1.15rem 0 0 1rem;
+}
+.model-tools::before {
+  content: "";
+  position: absolute;
+  inline-size: 1px;
+  inset: 0 auto .9rem .35rem;
+  background: var(--line);
+}
+.model-tools li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.35rem minmax(0, 1fr);
+  column-gap: .5rem;
+  align-content: start;
+  padding: .55rem .65rem;
+  border-radius: .45rem;
+  color: var(--accent-ink);
+  background: var(--blue);
+}
+.model-tools li::before {
+  content: "";
+  position: absolute;
+  inset: .88rem auto auto -.65rem;
+  inline-size: .65rem;
+  block-size: 1px;
+  background: var(--line);
+}
+.model-tools li:nth-child(2) { background: var(--lavender); }
+.model-tools li:nth-child(3) { background: var(--yellow); }
+.model-tools svg { width: 1.35rem; margin-top: .03rem; }
+.model-tools li span { grid-column: 2; font-size: .94rem; }
+.model-safeguard { margin-top: .95rem; padding-top: .7rem; border-top: 1px solid var(--line); color: var(--muted); }
+.model-safeguard strong { color: var(--ink); }
+@media (min-width: 42rem) {
+  .model-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-left: 0; padding-top: 1.5rem; }
+  .model-tools::before {
+    inline-size: auto;
+    inset: 0 16.666% .7rem;
+    background: linear-gradient(var(--line), var(--line)) center top / 1px .75rem no-repeat,
+      linear-gradient(var(--line), var(--line)) center .75rem / 100% 1px no-repeat;
+  }
+  .model-tools li { grid-template-columns: minmax(0, 1fr); row-gap: .2rem; }
+  .model-tools li::before { inset: -.75rem auto auto 50%; inline-size: 1px; block-size: .75rem; }
+  .model-tools li span { grid-column: 1; }
+}
 .hero-screen {
   display: grid;
   justify-items: center;
