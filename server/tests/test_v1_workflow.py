@@ -344,3 +344,38 @@ def test_cancel_before_and_after_import(client, tmp_path):
     with sqlite3.connect(os.environ["FAIRBILL_DB"]) as db:
         assert not db.execute("SELECT 1 FROM case_snapshots_v1 WHERE snapshot LIKE '%TOTAL|T|Payable|18%'").fetchall()
         assert not db.execute("SELECT 1 FROM request_replays_v1 WHERE response LIKE '%TOTAL|T|Payable|18%'").fetchall()
+
+
+def test_confirmed_settlement_deduction_stays_separate_from_bill_and_links_to_policy(client):
+    case = new_case(client, sample=False)
+    case = operation(client, case, "documents/text", kind="invoice",
+                     text="Currency: INR\nDescription Qty Rate Amount\nImaging 1 5000 5000\nTotal 5000")
+    invoice = case["documents"][-1]
+    case = operation(client, case, f"documents/{invoice['id']}/confirm", rows=invoice["rows"])
+    case = operation(client, case, "documents/text", kind="settlement", text=(
+        "Final Claim Settlement Advice\nCurrency: INR\n"
+        "Particulars | Claimed Amount | Approved Amount | Deduction Amount | Policy Clause\n"
+        "Imaging | 5000 | 3800 | 1200 | Clause 3.2"
+    ))
+    settlement = case["documents"][-1]
+    assert not settlement["confirmed"]
+    before_confirmation = client.post(f"/v1/cases/{case['id']}/investigate", json={"revision": case["revision"]})
+    assert before_confirmation.status_code == 422
+    case = operation(client, case, f"documents/{settlement['id']}/confirm", rows=settlement["rows"])
+    reviewed = operation(client, case, "investigate")
+    assert reviewed["scenario"]["billed"] == reviewed["scenario"]["conditional"] == 500000
+    assert reviewed["scenario"]["unresolved_deduction"] == 120000
+    question, = reviewed["findings"]
+    assert question["status"] == "active"
+    assert question["evidence"][0]["document_id"] == settlement["id"]
+    assert "5000 | 3800 | 1200" in question["evidence"][0]["quote"]
+    case = operation(client, reviewed, "documents/text", kind="policy",
+                     text="CLAUSE | policy3 | Fictional room category rule | 3.2")
+    policy = case["documents"][-1]
+    case = operation(client, case, f"documents/{policy['id']}/confirm", rows=policy["rows"])
+    updated = operation(client, case, "investigate")
+    linked, = updated["findings"]
+    assert linked["id"] == question["id"]
+    assert linked["status"] == "linked"
+    assert {item["document_id"] for item in linked["evidence"]} == {policy["id"], settlement["id"]}
+    assert updated["scenario"]["conditional"] == 500000
