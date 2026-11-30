@@ -39,7 +39,7 @@ The [settlement-only production build](https://github.com/ryanfer123/FairBill/co
 
 FairBill now covers five verified Parel tariff codes and three live hospital assistance pages. See [India pilot sources](india-pilot-sources.md) for applicable categories, supported dates and the hospital references. FairBill requires a confirmed unit price for tariff comparisons and skips net lines when the gross unit charge is unclear.
 
-Samsung Chrome, using an isolated test API, checked the exact tariff amounts for fictional B001 and A003 lines, verified excerpts directly from all three hospitals, and exercised the unlisted hospital fallback. The separate [hosted source candidate](https://github.com/ryanfer123/FairBill/commit/122ad873aacbb284c3b5d4a0573efae481987d8e) passed 123 backend tests. The production app still needs the exact candidate deployment and the matching native sheet check.
+Samsung Chrome, using an isolated test API, checked the exact tariff amounts for fictional B001 and A003 lines, verified excerpts directly from all three hospitals, and exercised the unlisted hospital fallback. The [hosted source build](https://github.com/ryanfer123/FairBill/commit/122ad873aacbb284c3b5d4a0573efae481987d8e) passed 123 backend tests and is [live on Render](https://dashboard.render.com/web/srv-dc2o9us0916s73an3vr0/deploys/dep-dc6nuc4ipgvc73di5d50). Health returned HTTP 200 with India review and policy lookup enabled. Unauthenticated case access returned HTTP 401. The installed app on the Samsung retrieved verified excerpts for ACTREC, AIIMS R.P. Centre and MPMMCC from the hosted API. An unlisted hospital returned general guidance without attributing it to a hospital policy.
 
 ### Checkpoint 4 assistant and follow-ups
 
@@ -49,7 +49,7 @@ Verified in the installed Android app on the Samsung with the approved fictional
 
 | Checkpoint | Status | Dependency or safety gate |
 | --- | --- | --- |
-| India assistance policy lookup | Implemented on the feature branch | Check both registered hospital pages from the deployed server and verify the Android sheet before release. Expand the catalog by campus and source after review. |
+| India assistance policy lookup | Live on Render, verified on Samsung | Expand the catalog by campus and source after review. |
 | Revocable report links | Implemented on the feature branch | Local API, PostgreSQL grants and deletion, and Chromium download/revocation passed. Apply the migration on isolated staging and verify the existing Android app before enabling the server flag. |
 | Approved follow-ups and outcomes | Implemented on the feature branch | Patient-owned due dates, status changes, reference numbers and confirmed outcomes. Stage and test in the Android app. Live delivery remains gated separately. |
 | Guest and device-only review | Implemented on the feature branch | Manual on-device ledger and total comparison. Account transfer needs explicit consent and binds retries to the selected account. Local storage and reopening passed on the Samsung. Verify explicit transfer with an isolated staging account. |

@@ -4,7 +4,6 @@ import { AppIcon, type IconName } from './icons';
 import { font } from './typography';
 import { BillReviewSteps } from './first-run';
 import { AppearanceChoices } from './appearance';
-import { ReviewArt } from './review-art';
 import { NativePanel } from './native-panel';
 import { GuestReview } from './guest-review';
 import Constants from 'expo-constants';
@@ -105,13 +104,11 @@ export function SignIn({ restoring }: { restoring: boolean }) {
 const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', help: 'Help with a bill', whatsNew: 'What’s new', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', invite: 'Tester access' };
 
 const releaseChanges = [
-  { title: 'Preview your appearance', detail: 'See Light, Dark and System before you choose. The top bar also aligns with the screen below.' },
-  { title: 'A new look for Scan a bill', detail: 'A larger camera icon makes the scan button easier to spot.' },
-  { title: 'Clearer case cards', detail: 'See which bills are ready for review or complete, with matching document artwork.' },
-  { title: 'Smoother case filters', detail: 'Swipe actions stay hidden when you switch between All, In review and Reviewed.' },
-  { title: 'See what FairBill is doing', detail: 'The import screen keeps the document in view and tells you when it’s preparing, reading, or extracting lines.' },
-  { title: 'Get back to the source', detail: 'Open the original image or extracted text from the top of the charge review.' },
-  { title: 'New review illustrations', detail: 'A casebook marks an empty case list, a calendar marks Timeline, and stacked documents mark Evidence.' },
+  { title: 'Review Indian itemised bills', detail: 'Confirm itemised charges, discounts and the printed bill total. Open the bill source from the review.' },
+  { title: 'Check insurer deductions', detail: 'Add final settlement advice and trace supported deductions to the printed amounts.' },
+  { title: 'See published hospital sources', detail: 'Compare supported Tata Memorial rates and check public assistance pages for selected hospital campuses.' },
+  { title: 'Continue a case goal', detail: 'The assistant resumes your selected goal and guides you to the supporting evidence or the next action.' },
+  { title: 'Decide what to share', detail: 'Review the exact wording of a draft or preview a redacted PDF before opening or saving it.' },
 ];
 
 function SettingRow({ label, icon, onPress, disabled, danger = false, external = false }:
@@ -222,16 +219,11 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
       </Card>}
       {panel === 'status' && <ConnectionStatus />}
       {panel === 'whatsNew' && <>
-        {!!appVersion && <NativePanel stage="Android preview" title={`Version ${appVersion}`} detail="A clearer path from scanning to checking charges." />}
+        {!!appVersion && <NativePanel stage="India release" title={`Version ${appVersion}`} detail="Review your bill and check the sources behind each question." />}
         <Card>
         {releaseChanges.map(({ title, detail }, index) => <View key={title} style={ui.stack}>
           {index > 0 && <Divider />}
           <Text accessibilityRole="header" style={ui.label}>{title}</Text>
-          {title === 'New review illustrations' && <View style={settings.reviewArtwork}>
-            <ReviewArt name="casebook" />
-            <ReviewArt name="calendar" />
-            <ReviewArt name="evidence" />
-          </View>}
           <Text style={ui.body}>{detail}</Text>
         </View>)}
         </Card>
@@ -268,6 +260,5 @@ const useSettings = themedStyles(({ color }) => StyleSheet.create({
   title: { color: color.ink, fontFamily: font.display, fontSize: 31, lineHeight: 38 },
   group: { backgroundColor: color.card, borderWidth: 1, borderColor: color.outline, borderRadius: 12, overflow: 'hidden' },
   row: { minHeight: 54, paddingHorizontal: 16, paddingVertical: 12, gap: 14, alignItems: 'center', flexDirection: 'row' },
-  reviewArtwork: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   pressed: { opacity: 0.62 },
 }));

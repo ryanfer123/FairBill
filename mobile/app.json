@@ -2,13 +2,13 @@
   "expo": {
     "name": "FairBill",
     "slug": "fairbill",
-    "version": "0.2.5",
+    "version": "1.0.0",
     "scheme": "fairbill",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "dev.honeypotato.fairbill",
-      "versionCode": 7,
+      "versionCode": 8,
       "adaptiveIcon": {
         "backgroundColor": "#1F5C4A",
         "foregroundImage": "./assets/launcher/foreground.png",
@@ -58,7 +58,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "FairBill uses the camera to scan synthetic demo documents.",
+          "cameraPermission": "FairBill uses the camera to scan your itemised bill or supporting document.",
           "microphonePermission": false
         }
       ],
