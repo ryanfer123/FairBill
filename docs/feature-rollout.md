@@ -27,6 +27,14 @@ Verified on the Samsung SM-S942B in Chrome against the isolated API. PDF and ima
 
 The intake-only production build is [664eb63](https://github.com/ryanfer123/FairBill/commit/664eb63d44c37d85fb0827db836275212ec7b254), based on the previous live API revision. All 96 backend tests on that branch passed. Hosted health returned 200, continued to advertise only India review and returned 401 for unauthenticated case access. The installed Android app (0.2.5) imported one approved fictional PDF on the Samsung, displayed both charges and the bill total, and showed the printed discount in the linked source. Confirmation and investigation completed without false billing questions. Physical camera capture was outside this test.
 
+### Checkpoint 2 settlement advice
+
+The [ESIC consolidated claim format](https://esic.gov.in/attachments/tenderfile/968bb79a3708ff8770be4bcf9df8ff34.pdf) separates claimed and entitled amounts. [New India Assurance's claims guide](https://www.newindia.co.in/health-claim-info) distinguishes cashless pre-authorisation from settlement. The fictional fixture uses an explicit final advice heading and separately labelled claimed, admitted and disallowed amounts.
+
+In the app, use **Review → Insurance review → Add settlement advice**. On supported layouts, FairBill imports a printed deduction when the three rupee amounts on the row reconcile. Provisional paperwork, totals and uncertain currency stay out of the automatic check. Confirm the document against the source before rerunning. The deduction is separate from the hospital bill total, and a cited clause remains subject to applicability review.
+
+The [settlement-only production build](https://github.com/ryanfer123/FairBill/commit/e1d435379c65f166995658e544987a3279a0583e) passed 101 backend tests before deployment. The same signed Android package was updated in place on the Samsung. The redesigned review showed a single invoice total and its linked source in Light and Dark. In the approved fictional case, the app imported and confirmed a ₹1,200 deduction from the final advice, opened its source and rechecked the case with the ₹1,23,830 hospital total unchanged. The matching policy-clause transition was verified by the local API test.
+
 | Checkpoint | Status | Dependency or safety gate |
 | --- | --- | --- |
 | India assistance policy lookup | Implemented on the feature branch | Check both registered hospital pages from the deployed server and verify the Android sheet before release. Expand the catalog by campus and source after review. |

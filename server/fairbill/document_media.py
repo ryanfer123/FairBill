@@ -172,7 +172,7 @@ def _ocr_lines(pixmap, source_transform: pymupdf.Matrix) -> list[dict]:
     return lines
 
 
-def _pdf_lines(page, *, invoice_layout: bool = False) -> list[dict]:
+def _pdf_lines(page, *, table_layout: bool = False) -> list[dict]:
     lines = []
     for block in page.get_text("dict", flags=pymupdf.TEXTFLAGS_TEXT)["blocks"]:
         for line in block.get("lines", []):
@@ -184,7 +184,7 @@ def _pdf_lines(page, *, invoice_layout: bool = False) -> list[dict]:
                     "confidence": None,
                     "source": "pdf_text",
                 })
-    if not invoice_layout:
+    if not table_layout:
         return lines
 
     # Many PDF generators emit each table cell as a separate text line.
@@ -235,7 +235,7 @@ def extract_image_lines(pixmap) -> list[dict]:
         raise ValueError("The image could not be read.") from exc
 
 
-def extract_versioned(data: bytes, mime: str, max_pages: int, *, invoice_layout: bool = False) -> list[list[dict]]:
+def extract_versioned(data: bytes, mime: str, max_pages: int, *, table_layout: bool = False) -> list[list[dict]]:
     if mime == "application/pdf":
         try:
             with pymupdf.open(stream=data, filetype="pdf") as pdf:
@@ -246,7 +246,7 @@ def extract_versioned(data: bytes, mime: str, max_pages: int, *, invoice_layout:
                 pages = []
                 scans = 0
                 for page in pdf:
-                    lines = _pdf_lines(page, invoice_layout=invoice_layout)
+                    lines = _pdf_lines(page, table_layout=table_layout)
                     if not lines:
                         scans += 1
                         if scans > 3:

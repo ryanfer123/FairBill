@@ -306,10 +306,10 @@ export default function CaseScreen() {
       <IconButton label="Back to FairBill" icon="arrow-left" onPress={() => { if (!busy) router.back(); }} />
       <View style={ui.grow}>
         <Text accessibilityRole="header" style={ui.label}>{data.sample ? 'Sample case' : 'Hospital bill'}</Text>
-        {!data.sample && <Text style={ui.small}>Case {data.id.slice(-6).toUpperCase()}</Text>}
+        {!data.sample && <Text style={ui.small}>{`Case\u00a0${data.id.slice(-6).toUpperCase()}`}</Text>}
       </View>
       <IconButton label="Case assistant" icon="message-circle" onPress={showAssistant} />
-      {canAddEvidence && !compact && <Button label="Add evidence" icon="plus" tone="ghost" disabled={!!busy} onPress={addEvidence} />}
+      {canAddEvidence && <IconButton label="Add evidence" icon="plus" disabled={!!busy} onPress={addEvidence} />}
     </View>
     <ConnectionStatus problemsOnly />
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabBar}
@@ -348,11 +348,9 @@ export default function CaseScreen() {
             onPress={() => { setRevealedRevision(undefined); setTab('Act'); }} />
         </Card>}
 
-        {ready && <>
+        {ready && billingFindings.length > 0 && <>
           <SectionHeader>Questions to ask billing</SectionHeader>
           {billingFindings.filter((finding) => finding.status !== 'withdrawn').map((finding) => <FindingCard key={finding.id} finding={finding} onPress={openEvidence} />)}
-          {!billingFindings.some((finding) => finding.status === 'active') &&
-            <Text style={ui.body}>No open billing questions in the confirmed lines.</Text>}
           {billingFindings.filter((finding) => finding.status === 'withdrawn').map((finding) =>
             <FindingCard key={finding.id} finding={finding} onPress={openEvidence} />)}
         </>}
@@ -369,9 +367,14 @@ export default function CaseScreen() {
           <SectionHeader>Insurance review</SectionHeader>
           {insuranceFindings.map((finding) => <FindingCard key={finding.id} finding={finding}
             onPress={openEvidence} />)}
-          {!insuranceFindings.length && <Text style={ui.body}>{hasSettlement
-            ? 'No deductions were flagged in the confirmed statement.'
-            : 'Add a settlement statement to check deductions.'}</Text>}
+          {hasSettlement && !insuranceFindings.length &&
+            <Text style={ui.body}>No deductions were flagged in the confirmed statement.</Text>}
+          {!hasSettlement && <Card>
+            <Text style={ui.label}>Check insurance deductions</Text>
+            <Text style={ui.body}>Use the final settlement advice from your insurer or claims administrator.</Text>
+            {canAddEvidence && <Button label="Add settlement advice" icon="file-plus" tone="light" disabled={!!busy}
+              onPress={() => setOverlay({ type: 'intake', kind: 'settlement' })} />}
+          </Card>}
           {live && indiaReview && <Button label="Check hospital prices and policy" icon="search" tone="light" disabled={!!busy}
             onPress={() => setOverlay({ type: 'india-review' })} />}
         </>}

@@ -99,9 +99,10 @@ export function Button({ label, icon, iconSize, onPress, busy = false, disabled 
   </MaterialButton>;
 }
 
-export function IconButton({ label, icon, onPress }: { label: string; icon: Icon; onPress: () => void }) {
+export function IconButton({ label, icon, onPress, disabled = false }:
+  { label: string; icon: Icon; onPress: () => void; disabled?: boolean }) {
   const styles = useStyles();
-  return <MaterialIconButton mode="contained-tonal" accessibilityLabel={label} size={20} onPress={onPress}
+  return <MaterialIconButton mode="contained-tonal" accessibilityLabel={label} size={20} onPress={onPress} disabled={disabled}
     style={styles.iconButton}
     icon={({ size, color: foreground }) => <AppIcon name={icon} size={size} color={foreground} />} />;
 }

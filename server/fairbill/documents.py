@@ -134,6 +134,29 @@ ADJUSTED_RATE_NOTE = "Some lines use the printed net amount. Check discounts or 
 CELL_CURRENCY = re.compile(rf"(?P<label>.+?)(?P<currency>{COLUMN_CURRENCY})?", re.IGNORECASE)
 QUANTITY = re.compile(r"[0-9]{1,4}")
 CURRENCY_LINE = re.compile(r"\s*(?:invoice\s+)?currency\s*:\s*(?P<currency>\S.*?)\s*", re.IGNORECASE)
+FINAL_SETTLEMENT = re.compile(r"final\s+(?:claim\s+)?settlement\s+(?:advice|statement)", re.IGNORECASE)
+PROVISIONAL_SETTLEMENT = re.compile(
+    r"(?:cashless\s+)?(?:pre[ -]?authori[sz]ation(?:\s+(?:letter|advice))?|"
+    r"(?:provisional|interim)\s+(?:claim\s+)?settlement\s+(?:advice|statement))", re.IGNORECASE,
+)
+SETTLEMENT_SUBTOTAL = re.compile(
+    r"(?:sub\s*total|(?:grand\s+|claim\s+|page\s+)?total"
+    r"(?:\s+(?:claim(?:ed)?|approved|admitted|disallowed|deductions?))?(?:\s+amount)?|net\s+payable)",
+    re.IGNORECASE,
+)
+CLAUSE_ID = re.compile(r"(?:clause\s+)?(?P<id>[A-Z0-9][A-Z0-9.()/\-]{0,47})", re.IGNORECASE)
+SETTLEMENT_COLUMNS = {
+    "description": "description", "particulars": "description", "service description": "description",
+    "amount claimed": "claimed", "claimed amount": "claimed",
+    "amount admitted": "admitted", "admitted amount": "admitted",
+    "amount approved": "admitted", "approved amount": "admitted",
+    "amount disallowed": "disallowed", "disallowed amount": "disallowed",
+    "deduction amount": "disallowed", "amount deducted": "disallowed",
+    "reason": "reason", "deduction reason": "reason", "remarks": "reason",
+    "policy clause": "clause", "clause": "clause",
+    "s no": "serial", "sr no": "serial", "sl no": "serial", "#": "serial",
+}
+SETTLEMENT_AMOUNTS = ("claimed", "admitted", "disallowed")
 
 
 def paise(raw: str) -> int | None:
@@ -279,6 +302,81 @@ def observed_invoice_rows(pages: list[str]) -> tuple[list[dict], list[str]]:
     return sorted(rows, key=lambda row: (row["page"], row["line"])), notes
 
 
+def settlement_header(cells: list[str]) -> dict[str, bool] | None:
+    labels = [CELL_CURRENCY.fullmatch(cell) for cell in cells]
+    fields = [SETTLEMENT_COLUMNS.get(label["label"].lower().replace(".", "")) if label else None
+              for label in labels]
+    if "description" not in fields or not any(field in SETTLEMENT_AMOUNTS for field in fields):
+        return None
+    columns = {}
+    for field, label in zip(fields, labels, strict=True):
+        if not field or not label or field in columns or (label["currency"] and field not in SETTLEMENT_AMOUNTS):
+            return {}
+        columns[field] = bool(label["currency"])
+    return columns if all(name in columns for name in SETTLEMENT_AMOUNTS) else {}
+
+
+def observed_settlement_rows(pages: list[str]) -> tuple[list[dict], list[str]]:
+    rows = []
+    notes = []
+    final_section = False
+    has_final = False
+    for page, body in enumerate(pages, 1):
+        lines = body.splitlines()
+        labels = [match["currency"] for line in lines if (match := CURRENCY_LINE.fullmatch(line))]
+        if any(not re.fullmatch(RUPEE_MARK, label, re.IGNORECASE) for label in labels):
+            return [], ["The statement has a non-rupee or ambiguous currency label. Check the original before adding amounts."]
+        header = {}
+        for line, raw in enumerate(lines, 1):
+            title = " ".join(raw.split())
+            if FINAL_SETTLEMENT.fullmatch(title):
+                has_final = final_section = True
+                header = {}
+                continue
+            if PROVISIONAL_SETTLEMENT.fullmatch(title):
+                final_section = False
+                continue
+            if not final_section:
+                continue
+            cells = invoice_cells(raw)
+            current = settlement_header(cells)
+            if current is not None:
+                header = current
+                if not header:
+                    notes.append(f"Page {page}, line {line} has an unclear deduction table. Check its columns on the original.")
+                continue
+            if not header or len(cells) == 1:
+                continue
+            try:
+                if len(cells) != len(header):
+                    raise ValueError("Missing settlement table cell")
+                fields = dict(zip(header, cells, strict=True))
+                if SETTLEMENT_SUBTOTAL.fullmatch(fields["description"]):
+                    header = {}
+                    continue
+                if "serial" in fields and not re.fullmatch(r"[0-9]+\.?", fields["serial"]):
+                    raise ValueError("Invalid settlement line number")
+                claimed, admitted, disallowed = (
+                    invoice_money(fields[name], bool(labels) or header[name]) for name in SETTLEMENT_AMOUNTS
+                )
+                if claimed - admitted != disallowed:
+                    raise ValueError("Claimed, admitted and disallowed amounts do not reconcile")
+                if disallowed == 0:
+                    continue
+                clause = fields.get("clause", "")
+                match = CLAUSE_ID.fullmatch(clause) if clause.casefold() not in {"nil", "na", "n/a", "none"} else None
+                row = ObservedRow(
+                    id=f"p{page}-l{line}", page=page, line=line, type="deduction", amount=disallowed,
+                    description=fields["description"], reference=match["id"] if match else "",
+                )
+                rows.append(row.model_dump())
+            except ValueError:
+                notes.append(f"Page {page}, line {line} needs manual review. Check claimed, admitted and disallowed amounts.")
+    if not has_final:
+        notes.append("Use the final settlement advice. Provisional approvals and claim forms need manual review.")
+    return rows, notes
+
+
 def read_rows(pages: list[str], kind: Kind, *, observed: bool = False) -> tuple[list[dict], list[str]]:
     rows = []
     notes = []
@@ -322,6 +420,9 @@ def read_rows(pages: list[str], kind: Kind, *, observed: bool = False) -> tuple[
                 notes.append(f"Page {page}, line {line} needs manual review.")
     if not rows and observed and kind == "invoice":
         rows, table_notes = observed_invoice_rows(pages)
+        notes.extend(table_notes)
+    if not rows and observed and kind == "settlement":
+        rows, table_notes = observed_settlement_rows(pages)
         notes.extend(table_notes)
     if not rows:
         notes.append("Add rows manually using the extracted text.")
@@ -431,7 +532,7 @@ def make_document(
             parsed = rows, notes
             trusted = False
         else:
-            extracted = extract_versioned(data, mime, MAX_PAGES, invoice_layout=kind == "invoice")
+            extracted = extract_versioned(data, mime, MAX_PAGES, table_layout=kind in {"invoice", "settlement"})
         pages = extracted_pages(extracted)
     else:
         pages = extract(data)

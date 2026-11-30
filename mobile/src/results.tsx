@@ -104,19 +104,18 @@ export function ReviewHeadline({ data, animate }: { data: Case; animate: boolean
   const { ui } = useFairBillTheme();
   const styles = useStyles();
   const active = data.findings.filter((finding) => finding.check !== 'settlement' && finding.status === 'active');
-  const sources = unique(active.flatMap((finding) => finding.evidence)).length;
+  const title = active.length ? `${active.length} open billing ${active.length === 1 ? 'question' : 'questions'}` : 'No open billing questions';
   return <Animated.View entering={animate ? surfaceReveal : undefined} style={styles.reviewHeadline}>
     <View style={ui.between}>
-      <View style={ui.grow}>
-        <Text accessibilityRole="header" style={ui.heading}>Questions to ask billing</Text>
-        <Text style={ui.body}>{active.length > 0 ? 'Each open question links to the charges or records behind it.'
-          : 'No open billing questions in the confirmed lines.'}</Text>
+      <View style={[ui.grow, styles.headlineCopy]}>
+        <Text style={ui.label}>Review complete</Text>
+        <Text accessibilityRole="header" style={ui.heading}>{title}</Text>
+        <Text style={ui.body}>{active.length > 0 ? 'Open a question to see the charges and records behind it.'
+          : 'FairBill checked the confirmed charges.'}</Text>
       </View>
-      <Illustration name="balance" size={58} />
-    </View>
-    <View style={styles.metrics}>
-      <Text style={ui.small}><Text style={styles.metricValue}>{active.length}</Text> {active.length === 1 ? 'active question' : 'active questions'}</Text>
-      <Text style={ui.small}><Text style={styles.metricValue}>{sources}</Text> {sources === 1 ? 'source' : 'sources'}</Text>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Illustration name="balance" size={52} />
+      </View>
     </View>
   </Animated.View>;
 }
@@ -129,24 +128,27 @@ export function ScenarioCard({ data, stale, onEvidence }:
   const invoices = scenario.sources?.billed ?? (stale ? [] : invoiceSources(data));
   const adjustments = data.findings.filter((finding) => scenario.included.includes(finding.id));
   const adjustmentSources = scenario.sources?.adjustments ?? unique(adjustments.flatMap((finding) => finding.evidence));
-  const explanation = !scenario.reconciled
-    ? 'The invoice total and itemised lines need to be reconciled.'
-    : 'This estimate assumes billing agrees with every question included in the calculation.';
+  const hasConditional = scenario.conditional !== null && scenario.conditional !== scenario.billed
+    && scenario.adjustments !== null && scenario.adjustments > 0;
+  const estimateExplanation = 'This estimate assumes billing agrees with the included questions.';
   return <View style={styles.ledger}>
     <SectionHeader>{stale ? 'Previous calculation' : 'Bill summary'}</SectionHeader>
     <LedgerLine onEvidence={onEvidence} entry={{
-      title: 'Billed', amount: scenario.billed, explanation: 'Total from the confirmed hospital invoice.', evidence: invoices,
+      title: 'Invoice total', amount: scenario.billed, explanation: 'Total from the confirmed hospital invoice.', evidence: invoices,
     }} />
-    <LedgerLine onEvidence={onEvidence} subtract entry={{
-      title: 'Questions to ask billing', amount: scenario.adjustments, explanation: 'Billing questions included in this calculation.',
-      rule: [...new Set(adjustments.map((finding) => RULES[finding.check]).filter(Boolean))].join(' · '),
-      evidence: adjustmentSources,
-    }} />
-    <LedgerLine onEvidence={onEvidence} supportingText={explanation} entry={{
-      title: conditionalTitle, amount: scenario.conditional, explanation,
-      rule: 'Invoice total and supported billing adjustments',
-      evidence: scenario.sources?.conditional ?? unique([...invoices, ...adjustmentSources]),
-    }} />
+    {hasConditional && <>
+      <LedgerLine onEvidence={onEvidence} subtract entry={{
+        title: 'Potential adjustment', amount: scenario.adjustments, explanation: 'Billing questions included in this calculation.',
+        rule: [...new Set(adjustments.map((finding) => RULES[finding.check]).filter(Boolean))].join(' · '),
+        evidence: adjustmentSources,
+      }} />
+      <LedgerLine onEvidence={onEvidence} supportingText={estimateExplanation} entry={{
+        title: conditionalTitle, amount: scenario.conditional, explanation: estimateExplanation,
+        rule: 'Invoice total and supported billing adjustments',
+        evidence: scenario.sources?.conditional ?? unique([...invoices, ...adjustmentSources]),
+      }} />
+    </>}
+    {!scenario.reconciled && <Text style={styles.ledgerNote}>Check that the printed total matches the confirmed charges before estimating adjustments.</Text>}
     {scenario.unresolved_deduction !== null && scenario.unresolved_deduction > 0 &&
       <LedgerLine onEvidence={onEvidence} supportingText="Kept separate from the bill calculation." entry={{
         title: 'Insurance deduction', amount: scenario.unresolved_deduction,
@@ -360,12 +362,11 @@ const useStyles = themedStyles(({ color, ui }) => StyleSheet.create({
   currentDot: { backgroundColor: color.primary },
   railLine: { width: 1, flex: 1, backgroundColor: color.line, marginBottom: -10 },
   reviewHeadline: { ...ui.card, backgroundColor: color.primaryContainer },
-  metrics: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4, borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: color.outline, paddingTop: 9 },
-  metricValue: { ...ui.money, color: color.onTertiaryContainer },
+  headlineCopy: { gap: 4 },
   ledger: { gap: 4, padding: 14, paddingBottom: 0, backgroundColor: color.card, borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth, borderColor: color.line },
-  ledgerSource: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: 44, gap: 6 },
+  ledgerNote: { ...ui.small, paddingBottom: 10 },
+  ledgerSource: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: 48, gap: 6 },
   perforation: { flexDirection: 'row', justifyContent: 'space-between' },
   perforationHole: { width: 8, height: 5, borderTopLeftRadius: 5, borderTopRightRadius: 5, backgroundColor: color.paper },
   excerpt: { ...ui.body, fontFamily: font.mono, fontSize: 13, lineHeight: 20, padding: 10,

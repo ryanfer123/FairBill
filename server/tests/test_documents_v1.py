@@ -210,6 +210,60 @@ def test_india_invoice_does_not_reuse_header_across_an_unclear_section():
     assert document["extracted_lines"][-1]["needs_manual_entry"]
 
 
+INDIA_SETTLEMENT_TABLE = (
+    ("Particulars", "Amount Claimed", "Amount Admitted", "Amount Disallowed", "Reason", "Policy Clause"),
+    ("Imaging", "1,23,449.75", "1,22,249.75", "1,200.00", "Room category limit", "Clause 3.2"),
+    ("Lab panel", "380.25", "380.25", "0.00", "Allowed", "N/A"),
+    ("Total", "1,23,830.00", "1,22,630.00", "1,200.00", "", ""),
+)
+
+
+def aligned_india_settlement():
+    with pymupdf.open() as pdf:
+        page = pdf.new_page(width=890, height=230)
+        page.insert_text((24, 29), "Final Claim Settlement Advice", fontsize=14)
+        page.insert_text((24, 53), "Currency: INR", fontsize=12)
+        for y, row in zip((85, 111, 137, 163), INDIA_SETTLEMENT_TABLE, strict=True):
+            for x, cell in zip((24, 148, 280, 420, 562, 729), row, strict=True):
+                if cell:
+                    page.insert_text((x, y), cell, fontsize=12)
+        return pdf.tobytes()
+
+
+@pytest.mark.parametrize("mime", ["text/plain", "application/pdf", "image/png"])
+def test_final_indian_settlement_imports_only_printed_reconciled_deductions(mime):
+    if mime == "text/plain":
+        data = "\n".join(("Final Settlement Advice", "Currency: INR",
+                          *(" | ".join(row) for row in INDIA_SETTLEMENT_TABLE))).encode()
+    else:
+        data = aligned_india_settlement()
+        if mime == "image/png":
+            if not shutil.which("tesseract"):
+                pytest.skip("Tesseract is needed for local OCR")
+            with pymupdf.open(stream=data) as pdf:
+                data = pdf[0].get_pixmap(dpi=144).tobytes("png")
+    doc = make_document("settlement", "settlement", data, versioned=True, pasted=mime == "text/plain", media_type=mime)
+    row, = doc["rows"]
+    assert (row["type"], row["description"], row["amount"], row["reference"]) == ("deduction", "Imaging", 120000, "3.2")
+    assert "Room category limit" in excerpt(doc, row)
+    assert "1,22,249.75" in excerpt(doc, row)
+    assert not doc["confirmed"]
+
+
+def test_indian_settlement_rejects_provisional_foreign_and_inconsistent_amounts():
+    header = "Particulars | Claimed Amount | Approved Amount | Deduction Amount"
+    interim = "Cashless Pre-Authorisation\nCurrency: INR\n" + header + "\nVisit | 500 | 400 | 100"
+    final = "Final Settlement Advice\nCurrency: INR\n" + header + "\nVisit | 500 | 450 | 10"
+    doc = make_document("settlement", "settlement", (interim + "\f" + final).encode(), versioned=True, pasted=True)
+    assert not doc["rows"]
+    assert "Page 2, line 4 needs manual review" in doc["notes"][0]
+    doc = make_document("settlement", "settlement", interim.encode(), versioned=True, pasted=True)
+    assert not doc["rows"] and "Provisional approvals" in doc["notes"][0]
+    mixed = final.replace("Currency: INR", "Currency: USD").replace("450 | 10", "450 | 50")
+    doc = make_document("settlement", "settlement", mixed.encode(), versioned=True, pasted=True)
+    assert not doc["rows"] and "ambiguous currency" in doc["notes"][0]
+
+
 @pytest.mark.skipif(not shutil.which("tesseract"), reason="Tesseract is needed for local OCR")
 def test_ordinary_itemised_invoice_from_real_ocr():
     with pymupdf.open() as pdf:
