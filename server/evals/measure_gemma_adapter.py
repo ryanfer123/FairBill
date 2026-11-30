@@ -1,6 +1,7 @@
 """Compare a local E2B base and its LoRA adapter on the untouched fictional evaluation."""
 
 from argparse import ArgumentParser
+from collections import Counter
 from contextlib import redirect_stdout
 import json
 from pathlib import Path
@@ -36,6 +37,30 @@ def worker(model_path, adapter_path):
                           "peak_allocated_mib": round(mx.get_peak_memory() / 1024**2, 1)}), flush=True)
 
 
+def model_decision_metrics(result, fixtures):
+    """Count first choices attributable to Gemma separately from workflow success."""
+    first_actions = Counter(eligible=0, accepted=0, acceptable=0, unacceptable=0, fell_back=0)
+    fallback_reasons = Counter()
+    for ident, _, acceptable_first, *_ in fixtures:
+        steps = result["case_results"][ident]["steps"]
+        for step in steps:
+            if step["source"] == "rules" and step["decision"] != "routine":
+                fallback_reasons[step["decision"]] += 1
+        if not steps or steps[0]["decision"] == "routine":
+            continue
+        first_actions["eligible"] += 1
+        first = steps[0]
+        if first["source"] != "gemma":
+            first_actions["fell_back"] += 1
+            continue
+        first_actions["accepted"] += 1
+        first_actions["acceptable" if first["action"] in acceptable_first else "unacceptable"] += 1
+    return {
+        "model_first_actions": dict(first_actions),
+        "model_fallback_reasons": dict(fallback_reasons),
+    }
+
+
 def compare(python, model, adapter, fixtures):
     from .gemma_training_data import training_prompt
     from .investigation_policy import Decision
@@ -69,6 +94,7 @@ def compare(python, model, adapter, fixtures):
     try:
         result = measure("gemma", fixtures, primary=selector, ambiguous_only=True, gemma=selector)
         result.update(mlx_peak_allocated_mib=selector.allocated, generated_tokens=selector.tokens)
+        result.update(model_decision_metrics(result, fixtures))
         return result
     finally:
         selector.worker.close()

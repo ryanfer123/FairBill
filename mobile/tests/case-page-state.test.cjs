@@ -8,11 +8,15 @@ test('retrying a failed refresh starts at the beginning and replaces stale statu
   const failed = requests.start(null);
   const retry = requests.start(failed.cursor);
   const updated = { id: '1', reviewed: true };
+  const previousArchive = new Set(['1', '2']);
+  const refreshedArchive = syncArchivePage(previousArchive, [updated, { id: '3' }], [null, '3'], retry.cursor);
 
   assert.equal(retry.cursor, null);
   assert.equal(requests.isCurrent(failed), false);
   assert.equal(requests.isCurrent(retry), true);
   assert.deepEqual(mergeCasePage(before, [updated], retry.cursor), [updated]);
+  assert.deepEqual(refreshedArchive, new Set(['3']));
+  assert.deepEqual(previousArchive, new Set(['1', '2']));
 });
 
 test('retrying a failed page keeps its cursor and updates overlapping IDs once', () => {

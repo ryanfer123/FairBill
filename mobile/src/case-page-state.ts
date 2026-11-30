@@ -21,7 +21,9 @@ export function mergeCasePage<T extends { id: string }>(current: T[], incoming: 
 export function syncArchivePage<T extends { id: string }>(current: Set<string>, incoming: T[],
   archived: (string | null)[], cursor: CaseCursor) {
   const next = cursor === null ? new Set<string>() : new Set(current);
-  for (const item of incoming) next.delete(item.id);
+  if (next.size > 0) {
+    for (const item of incoming) next.delete(item.id);
+  }
   for (const id of archived) if (id !== null) next.add(id);
   return next;
 }
