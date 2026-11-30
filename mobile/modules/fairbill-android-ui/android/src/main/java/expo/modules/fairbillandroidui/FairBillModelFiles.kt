@@ -124,6 +124,7 @@ internal object FairBillModelFiles {
     val deadline = SystemClock.elapsedRealtime() + attemptTimeout
     val connection = open(offset, deadline)
     try {
+      remaining(deadline)
       val response = connection.responseCode
       val start = when (response) {
         HttpsURLConnection.HTTP_PARTIAL -> {
@@ -140,6 +141,7 @@ internal object FairBillModelFiles {
       if (encoding != null && !encoding.equals("identity", ignoreCase = true)) throw IOException("Unexpected content encoding")
 
       connection.inputStream.use { input ->
+        remaining(deadline)
         FileOutputStream(partial, start > 0).use { output ->
           val buffer = ByteArray(512 * 1024)
           var received = start
@@ -148,6 +150,7 @@ internal object FairBillModelFiles {
             currentCoroutineContext().ensureActive()
             remaining(deadline)
             val count = input.read(buffer)
+            remaining(deadline)
             if (count < 0) break
             if (received + count > bytes) throw IOException("Unexpected model size")
             output.write(buffer, 0, count)

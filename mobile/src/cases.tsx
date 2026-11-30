@@ -15,7 +15,7 @@ import { accountUser, cloudBuild } from './cloud-auth';
 import { deleteCase, request, type CasePage } from './api';
 import { font } from './typography';
 import { surfaceReveal } from './motion';
-import { Button, Input, LoadingState, Message, SectionHeader, Sheet } from './ui';
+import { Button, IconButton, Input, LoadingState, Message, SectionHeader, Sheet } from './ui';
 
 const enterShelf = FadeInDown.withInitialValues({ opacity: 0, transform: [{ translateY: 8 }] }).duration(210).reduceMotion(ReduceMotion.System);
 
@@ -26,6 +26,7 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
   const [cases, setCases] = useState<CasePage['cases']>([]);
   const [after, setAfter] = useState<string | null>();
   const [busy, setBusy] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [failedCursor, setFailedCursor] = useState<CaseCursor>();
   const requests = useMemo(createCasePageRequests, []);
@@ -40,6 +41,7 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
   const [labels, setLabels] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState('');
   const acting = useRef(false);
+  const loadingPage = useRef(false);
   const owner = cloudBuild ? accountUser()?.id : 'installation';
   const archiveKey = useCallback((id: string) => {
     if (!owner) throw new Error('Sign in to view archived cases.');
@@ -48,9 +50,12 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
 
   const labelKey = useCallback((id: string) => `${archiveKey(id)}.label`, [archiveKey]);
 
-  const load = useCallback(async (cursor: CaseCursor) => {
+  const load = useCallback(async (cursor: CaseCursor, refresh = false) => {
+    if (acting.current || loadingPage.current) return;
+    loadingPage.current = true;
     const attempt = requests.start(cursor);
     setBusy(true);
+    setRefreshing(refresh);
     setError('');
     setFailedCursor(undefined);
     try {
@@ -72,13 +77,20 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
       setFailedCursor(attempt.cursor);
       setError((cause as Error).message);
     } finally {
-      if (requests.isCurrent(attempt)) setBusy(false);
+      if (requests.isCurrent(attempt)) {
+        loadingPage.current = false;
+        setRefreshing(false);
+        setBusy(false);
+      }
     }
   }, [archiveKey, labelKey, requests]);
 
   useFocusEffect(useCallback(() => {
     void load(null);
-    return () => requests.invalidate();
+    return () => {
+      requests.invalidate();
+      loadingPage.current = false;
+    };
   }, [load, requests]));
 
   useEffect(() => {
@@ -92,7 +104,7 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
 
   async function toggleArchive(id: string) {
     setOptions(undefined);
-    if (acting.current) return;
+    if (acting.current || loadingPage.current) return;
     acting.current = true;
     setBusy(true);
     setError('');
@@ -112,7 +124,7 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
   }
 
   async function saveLabel() {
-    if (!labelDraft || acting.current) return;
+    if (!labelDraft || acting.current || loadingPage.current) return;
     acting.current = true;
     setBusy(true);
     setError('');
@@ -133,7 +145,7 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
   }
 
   async function removeCase(id: string) {
-    if (acting.current) return;
+    if (acting.current || loadingPage.current) return;
     acting.current = true;
     setBusy(true);
     setError('');
@@ -174,10 +186,13 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
             : !busy && !error && inReview != null && inReview > 0
             ? <Text style={ui.small}>{inReview} {inReview === 1 ? 'case needs' : 'cases need'} review</Text> : null}
         </View>
-        {onBack && <Pressable accessibilityRole="button" accessibilityLabel="Back to settings" onPress={onBack}
-          style={({ pressed }) => [styles.archiveBack, pressed && { opacity: 0.72 }]}>
-          <AppIcon name="arrow-left" size={23} color={color.primary} />
-        </Pressable>}
+        <View style={ui.row}>
+          <IconButton label="Refresh cases" icon="refresh-cw" disabled={busy} onPress={() => void load(null, true)} />
+          {onBack && <Pressable accessibilityRole="button" accessibilityLabel="Back to settings" onPress={onBack}
+            style={({ pressed }) => [styles.archiveBack, pressed && { opacity: 0.72 }]}>
+            <AppIcon name="arrow-left" size={23} color={color.primary} />
+          </Pressable>}
+        </View>
       </View>
     </Animated.View>
     {!!notice && <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>}
@@ -190,6 +205,7 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
         </Pressable>;
       })}
     </View>
+    {refreshing && <LoadingState label="Refreshing cases" />}
     {error && !pendingDelete && !labelDraft ? <><Message text={error} />
       {failedCursor !== undefined && <Button label="Retry" icon="refresh-cw" onPress={() => void load(failedCursor)} />}
     </> : null}
@@ -216,7 +232,7 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
         {!archiveView && !visible.length && !after && <Button label="Start a bill review" onPress={onStart} />}
       </View>}
     </Animated.View>
-    {busy && <LoadingState label="Loading cases" />}
+    {busy && !refreshing && <LoadingState label="Loading cases" />}
     {!busy && !error && library.canLoadMore && after && <Button label="Load more cases" tone="ghost" onPress={() => void load(after)} />}
     {labelDraft && <Sheet title="Edit case label" bottom compact onClose={() => { if (!busy) { setLabelDraft(undefined); setError(''); } }}>
       <View style={ui.content}>

@@ -185,6 +185,25 @@ def test_gemma_selects_one_ambiguous_check_and_rules_finish_the_revision():
     assert result["scenario"]["conditional"] == 60_000
 
 
+def test_adapter_benchmark_separates_model_accuracy_from_rules_fallback():
+    from evals.measure_gemma_adapter import model_decision_metrics
+    from evals.run_investigation_policy import measure
+
+    fixtures = [row for row in heldout() if row[0] in ("first_lab_order", "clean_invoice")]
+    accepted = measure("gemma", fixtures, primary=rules, ambiguous_only=True)
+    abstained = measure("gemma", fixtures, primary=lambda _: None, ambiguous_only=True)
+
+    assert accepted["good_first"] == abstained["good_first"] == 2
+    assert model_decision_metrics(accepted, fixtures) == {
+        "model_first_actions": dict(eligible=1, accepted=1, acceptable=1, unacceptable=0, fell_back=0),
+        "model_fallback_reasons": {},
+    }
+    assert model_decision_metrics(abstained, fixtures) == {
+        "model_first_actions": dict(eligible=1, accepted=0, acceptable=0, unacceptable=0, fell_back=1),
+        "model_fallback_reasons": {"abstained": 1},
+    }
+
+
 def test_gemma_rejects_the_wrong_checkpoint_before_starting(tmp_path):
     from evals.local_policy_models import Gemma
 
