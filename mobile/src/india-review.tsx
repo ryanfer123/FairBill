@@ -212,7 +212,7 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
               onChangeText={value => { setQuotePage(value); setConfirmed(false); clear(); }} />
             <Input label="Quote line" value={quoteLine} keyboardType="number-pad" maxLength={5} editable={!busy}
               onChangeText={value => { setQuoteLine(value); setConfirmed(false); clear(); }} />
-            {!!quoteText && <Disclosure label="Quote excerpt" open={previewQuoteLine ?? advancedReview}
+            {advancedReview && !!quoteText && <Disclosure label="Quote excerpt" open={previewQuoteLine ?? advancedReview}
               onToggle={() => setPreviewQuoteLine(value => !(value ?? advancedReview))}>
               <CurrencyText style={ui.small}>{quoteText}</CurrencyText>
             </Disclosure>}
@@ -261,7 +261,7 @@ export function PriceCheckDetails({ result, mode }: { result: Result; mode?: Pri
         <PriceComparisonChart billed={finding.billed_paise} reference={finding.reference_paise}
           difference={finding.difference_paise}
           referenceLabel={referenceLabels[mode]} />}
-      {(mode || finding.record || finding.reference_record) && <Disclosure label="Advanced details"
+      {advancedReview && (mode || finding.record || finding.reference_record) && <Disclosure label="Advanced details"
         open={sourceVisibility[i] ?? advancedReview}
         onToggle={() => setSourceVisibility(current => ({ ...current, [i]: !(current[i] ?? advancedReview) }))}>
         {mode && <CurrencyText style={ui.small}>{finding.detail}</CurrencyText>}

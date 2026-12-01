@@ -501,7 +501,7 @@ export default function CaseScreen() {
           if (action.type === 'finding') takeAssistantAction(action);
           else setOverlay({ type: 'review', id: action.location.documentId, rowId: action.location.rowId });
         }} />}
-        {data.scenario && <Disclosure label={ready ? 'See bill calculation' : 'See previous calculation'}
+        {advancedReview && data.scenario && <Disclosure label={ready ? 'See bill calculation' : 'See previous calculation'}
           open={calculationOpen ?? advancedReview} onToggle={() => setCalculationOpen(value => !(value ?? advancedReview))}>
           <ScenarioCard data={data} stale={!ready} onEvidence={openEvidence} />
         </Disclosure>}
