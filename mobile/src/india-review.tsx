@@ -11,6 +11,7 @@ import { HospitalChoices } from './hospital-choices';
 import { hospitalDirectory } from './india-coverage';
 import { readCity, type City } from './india-cities';
 import { accountUser } from './cloud-auth';
+import { PriceComparisonChart } from './price-comparison-chart';
 
 type Review = 'tariff' | 'aid' | 'insurance' | 'medicine_mrp' | 'hospital_quote';
 type Category = 'NC' | 'C' | 'B' | 'A' | 'D' | 'FN' | 'F' | 'BP';
@@ -207,11 +208,10 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
         {result.findings.map((finding, i) => <Card key={`${finding.citation}-${i}`}>
           <SectionHeader>{finding.title}</SectionHeader>
           <Text style={ui.body}>{finding.detail}</Text>
-          {finding.difference_paise != null && finding.billed_paise != null && finding.reference_paise != null && <>
-            <CurrencyText style={ui.body}>{`Billed ${money(finding.billed_paise)} · ${quote ? 'Quoted' : medicine ? 'Printed price for billed units' : 'Published'} ${money(finding.reference_paise)}`}</CurrencyText>
-            <CurrencyText style={ui.label}>{finding.difference_paise === 0 ? 'The amounts match'
-              : `${money(Math.abs(finding.difference_paise))} ${finding.difference_paise > 0 ? 'above' : 'below'} the reference price`}</CurrencyText>
-          </>}
+          {finding.difference_paise != null && finding.billed_paise != null && finding.reference_paise != null &&
+            <PriceComparisonChart billed={finding.billed_paise} reference={finding.reference_paise}
+              difference={finding.difference_paise}
+              referenceLabel={quote ? 'Hospital quote' : medicine ? 'Printed price for billed units' : 'Published tariff'} />}
           {finding.record && <Text selectable style={ui.small}>{`Page ${finding.record.page}, line ${finding.record.line}\n${finding.record.quote}`}</Text>}
           {finding.reference_record && <Text selectable style={ui.small}>{`Quote page ${finding.reference_record.page}, line ${finding.reference_record.line}\n${finding.reference_record.quote}`}</Text>}
           <Text style={ui.small}>{finding.citation}</Text>

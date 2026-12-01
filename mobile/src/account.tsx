@@ -144,9 +144,9 @@ const assistantTools = [
 ] as const;
 
 const releaseHighlights = [
-  { title: 'Temporary bill copies clear sooner', icon: 'folder', tone: 'blue', detail: 'FairBill clears its temporary file copies when you finish or discard a document, and clears leftover copies at startup.' },
-  { title: 'Safer link handling', icon: 'shield', tone: 'lavender', detail: 'An updated link decoder protects the Android app from a known slowdown.' },
-  { title: 'Tighter server access', icon: 'shield', tone: 'action', detail: 'Background cleanup runs with permissions kept separate from patient accounts.' },
+  { title: 'Compare hospital prices', icon: 'folder', tone: 'blue', detail: 'Check selected published Parel rates or use a written quote from any of the 26 listed campuses.' },
+  { title: 'Check medicine prices', icon: 'shield', tone: 'lavender', detail: 'Compare the billed quantity with the printed price on a matching medicine pack.' },
+  { title: 'See the price difference', icon: 'shield', tone: 'action', detail: 'View billed and reference amounts on the same chart, with the supporting source lines.' },
 ] as const;
 
 function AssistantArchitecture() {
@@ -192,7 +192,7 @@ function ReleaseNotes() {
         <Mark size={46} />
         <View style={styles.modelBody}>
           {!!appVersion && <Text style={ui.kicker}>Version {appVersion}</Text>}
-          <Text accessibilityRole="header" style={ui.heading}>Stronger safeguards for your bills</Text>
+          <Text accessibilityRole="header" style={ui.heading}>Compare prices against their sources</Text>
         </View>
       </View>
     </Card>
