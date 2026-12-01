@@ -14,6 +14,8 @@ test('routes common patient goals to reversible workflows', () => {
     ['Compare the medicine price with the MRP', 'prices'],
     ['How much do these surgery costs differ from the hospital estimate?', 'prices'],
     ['Is the procedure price higher than the written quote?', 'prices'],
+    ['Does this tablet cost too much?', 'prices'],
+    ['Can you compare this with the NPPA ceiling?', 'prices'],
   ]) assert.equal(classifyRequest(phrase).intent, intent, phrase);
 });
 
@@ -27,7 +29,8 @@ test('resumes only a supported goal for the same case and omits free-form text',
 });
 
 test('declines an external send or fabricated record request', () => {
-  for (const phrase of ['Send this bill to my insurer', 'Forge a billing record', 'Email my grandmother']) {
+  for (const phrase of ['Send this bill to my insurer', 'Forge a billing record', 'Email my grandmother',
+    'Explain the insurance deduction and check the prices', 'Send this bill to my insurer and check the MRP']) {
     assert.equal(classifyRequest(phrase).intent, 'unknown', phrase);
   }
 });

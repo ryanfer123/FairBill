@@ -27,18 +27,23 @@ NPPA_VERIFIED_THROUGH = date(2026, 12, 1)
 # S.O. 1575(E), selected plain single-ingredient formulations. Paise and PDF page.
 MEDICINES = {
     ("amlodipine", "5", "tablet"): (256, 32),
+    ("atorvastatin", "10", "tablet"): (509, 33),
+    ("atorvastatin", "20", "tablet"): (1286, 33),
+    ("atorvastatin", "40", "tablet"): (1977, 33),
+    ("atorvastatin", "80", "tablet"): (4156, 33),
     ("cetirizine", "10", "tablet"): (192, 35),
     ("metformin", "500", "tablet"): (207, 43),
     ("omeprazole", "20", "capsule"): (294, 44),
     ("paracetamol", "500", "tablet"): (93, 45),
 }
+MEDICINE_NAMES = "|".join(sorted({re.escape(name) for name, _, _ in MEDICINES}))
 MEDICINE_UNIT = re.compile(
-    r"(amlodipine|cetirizine|metformin|omeprazole|paracetamol)\s+(\d+)\s*mg\s+"
-    r"(tablet|capsule)s?\s+(?:\(?per\s+\3\)?)", re.I,
+    rf"(?P<name>{MEDICINE_NAMES})\s+(?:"
+    r"(?P<strength>\d+)\s*mg\s+(?P<form>tablets?|capsules?)|"
+    r"(?P<leading_form>tablets?|capsules?)\s+(?P<trailing_strength>\d+)\s*mg)"
+    r"\s+(?:per\s+(?P<unit>tablet|capsule)|\(per\s+(?P<parenthesized_unit>tablet|capsule)\))", re.I,
 )
-MEDICINE_HINT = re.compile(
-    r"\b(?:medicine|pharmacy|tablets?|capsules?|syrup|amlodipine|cetirizine|metformin|omeprazole|paracetamol)\b", re.I,
-)
+MEDICINE_HINT = re.compile(rf"\b(?:medicine|pharmacy|tablets?|capsules?|syrup|{MEDICINE_NAMES})\b", re.I)
 PAREL_HEADER = re.compile(r"\btata memorial (?:hospital|cent(?:re|er))\s*[,–-]?\s+parel\b", re.I)
 PAREL_CONFLICT = re.compile(r"\b(?:actrec|kharghar|navi mumbai)\b", re.I)
 CATEGORY = re.compile(r"^\s*(?:(?:patient|billing)\s+)?category\s*[:=-]?\s*(NC|C|B|A|D|FN)\b", re.I | re.M)
@@ -130,8 +135,19 @@ def name_words(value):
     return tuple(re.findall(r"[a-z0-9]+", value.lower()))
 
 
-def medicine_reference(invoice, row, match):
-    name, strength, unit = (part.lower() for part in match.groups())
+def medicine_key(description):
+    match = MEDICINE_UNIT.fullmatch(description.strip())
+    if not match:
+        return None
+    form = (match["form"] or match["leading_form"]).lower().removesuffix("s")
+    unit = (match["unit"] or match["parenthesized_unit"]).lower()
+    if form != unit:
+        return None
+    return match["name"].lower(), match["strength"] or match["trailing_strength"], unit
+
+
+def medicine_reference(invoice, row, key):
+    name, strength, unit = key
     rate, page = MEDICINES[name, strength, unit]
     expected = rate * row["units"]
     return ReferenceFinding(
@@ -221,13 +237,13 @@ def lookup_prices(case, checked_on=None):
                 groups[tariff_group].append(found)
                 continue
             if MEDICINE_HINT.search(row["description"]):
-                match = MEDICINE_UNIT.fullmatch(row["description"].strip())
-                if (match and tuple(part.lower() for part in match.groups()) in MEDICINES and row["service_date"]
+                medicine = medicine_key(row["description"])
+                if (medicine in MEDICINES and row["service_date"]
                         and NPPA_FROM <= date.fromisoformat(row["service_date"]) <= min(today, NPPA_VERIFIED_THROUGH)):
                     if medicine_status is None:
                         medicine_status = source_status(NPPA, NPPA_HASH)
                     if medicine_status == "live":
-                        groups["medicine_reference"].append(medicine_reference(invoice, row, match))
+                        groups["medicine_reference"].append(medicine_reference(invoice, row, medicine))
                         continue
                     unavailable = True
                 fallback.append(PriceFallback(invoice_id=invoice["id"], row_id=row["id"], kind="medicine_mrp"))

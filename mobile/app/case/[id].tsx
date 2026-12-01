@@ -25,6 +25,7 @@ import { Assistance, AssistanceSources } from '../../src/assistance';
 import { CoverageGuide } from '../../src/coverage-guide';
 import { IndiaReview, PriceCheckDetails, type PriceCheck } from '../../src/india-review';
 import { AutomaticPriceReview, usePriceLookup, type ManualFallback } from '../../src/auto-price-review';
+import { priceReviewStatus } from '../../src/price-review-status';
 import { ReviewTools, ReviewToolsButton } from '../../src/review-tools';
 import { useAdvancedReview } from '../../src/review-display';
 import { SourceSuggestionCard } from '../../src/source-suggestion-card';
@@ -368,13 +369,10 @@ export default function CaseScreen() {
 
   const live = cloudBuild && !data.sample;
   const canAddEvidence = !hostedBuild && !(cloudBuild && data.sample);
-  const currentPriceResults = [...priceLookup.matches, ...priceResults.filter(item => item.caseId === id && item.result.revision === revision)];
-  const priceFindings = currentPriceResults.flatMap(item => item.result.findings);
-  const pricesAbove = priceFindings.filter(finding => (finding.difference_paise ?? 0) > 0).length;
-  const priceSummary = autoPriceLookup ? `${priceFindings.length} matched ${priceFindings.length === 1 ? 'charge' : 'charges'}`
-    : pricesAbove ? `${pricesAbove} ${pricesAbove === 1 ? 'comparison' : 'comparisons'} above the reference price`
-    : priceFindings.length ? 'No compared amount is above its reference price'
-      : 'No matching reference price for these charges';
+  const savedPriceResults = priceResults.filter(item => item.caseId === id && item.result.revision === revision);
+  const currentPriceResults = [...priceLookup.matches, ...savedPriceResults];
+  const automaticPriceStatus = autoPriceLookup ? priceReviewStatus(priceLookup.result, priceLookup.failed,
+    savedPriceResults.reduce((total, item) => total + item.result.findings.length, 0)) : undefined;
   const openQuestions = billingFindings.filter(finding => finding.status !== 'withdrawn');
   const resolvedQuestions = billingFindings.filter(finding => finding.status === 'withdrawn');
   const showAssistance = (ready || (live && policyLookup)) && versioned && (!cloudBuild || !data.sample);
@@ -490,22 +488,19 @@ export default function CaseScreen() {
         {canAct && <Button label="See next steps" icon="arrow-right" tone="light" disabled={!!busy}
           onPress={() => { setRevealedRevision(undefined); setTab('Act'); }} />}
         {live && indiaPriceChecks && hasInvoice && !pending && <TouchableRipple
-          accessibilityRole="button" accessibilityLabel="Check prices"
+          accessibilityRole="button" accessibilityLabel="Price check"
           disabled={!!busy} onPress={openPrices} style={styles.reviewShortcut}>
           <View style={ui.row}>
             <ReviewArt name="price-check" size={52} />
             <View style={ui.grow}>
-              <Text style={ui.label}>Check prices</Text>
-              {autoPriceLookup && <Text style={ui.small}>{priceLookup.result
-                ? (priceLookup.matches.length ? priceSummary : 'No matching price found')
-                : priceLookup.failed ? 'Lookup unavailable' : 'Checking official prices…'}</Text>}
+              <Text style={ui.label}>Price check</Text>
+              {automaticPriceStatus && <Text style={ui.small}>{automaticPriceStatus}</Text>}
               {!autoPriceLookup && advancedReview && <Text style={ui.small}>Published rates, hospital quotes and medicine packs</Text>}
             </View>
             <AppIcon name="chevron-right" size={18} color={color.primary} />
           </View>
         </TouchableRipple>}
-        {live && indiaPriceChecks && currentPriceResults.length > 0 && <View style={ui.stack}>
-          {!autoPriceLookup && <Text accessibilityLiveRegion="polite" style={ui.label}>{priceSummary}</Text>}
+        {live && indiaPriceChecks && currentPriceResults.length > 0 && (advancedReview || !autoPriceLookup) && <View style={ui.stack}>
           <Disclosure label="See price comparisons" open={priceDetailsOpen ?? advancedReview}
             onToggle={() => setPriceDetailsOpen(value => !(value ?? advancedReview))}>
             {currentPriceResults.map(item => <PriceCheckDetails key={item.key} result={item.result} mode={item.mode} />)}
@@ -575,7 +570,7 @@ export default function CaseScreen() {
     {overlay?.type === 'assistant' && <CaseAssistant data={data} busy={!!busy} canAct={canAct}
       canAddEvidence={canAddEvidence} canReviewDocuments={!hostedBuild && !(cloudBuild && data.sample)}
       supportsAssistance={versioned && (!cloudBuild || !data.sample)} supportsPolicyLookup={live && policyLookup}
-      supportsPriceChecks={live && indiaPriceChecks}
+      supportsPriceChecks={live && indiaPriceChecks} priceStatus={automaticPriceStatus}
       live={live} savedPlan={assistantPlan} onPlan={rememberGoal} onAction={takeAssistantAction} onClose={close} />}
     {canAddEvidence && overlay?.type === 'intake' && <Intake busy={!!busy} startKind={overlay.kind ?? (hasInvoice ? 'service_record' : 'invoice')} onClose={close}
       discarding={discarding} onDiscard={() => { cancelRequested.current = true; uploadControl.current?.abort(); setDiscarding(true); }}
@@ -623,7 +618,7 @@ export default function CaseScreen() {
       ...(manageFollowUps ? [{ label: 'Manage follow-ups', icon: 'receipt' as const,
         action: () => setOverlay({ type: 'follow-ups' }) }] : []),
     ]}>{suggestedSources}</ReviewTools>}
-    {live && overlay?.type === 'price-lookup' && <AutomaticPriceReview lookup={priceLookup} onClose={close}
+    {live && overlay?.type === 'price-lookup' && <AutomaticPriceReview lookup={priceLookup} saved={savedPriceResults} onClose={close}
       onFallback={kind => setOverlay({ type: 'india-review', initial: kind, fallback: kind,
         quote: overlay.quote, quoteId: overlay.quoteId })} />}
     {live && overlay?.type === 'india-review' && <IndiaReview data={data}

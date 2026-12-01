@@ -38,8 +38,9 @@ export function usePriceLookup(caseId: string, revision?: number) {
   return { result, failed, matches, retry: () => setAttempt(value => value + 1) };
 }
 
-export function AutomaticPriceReview({ lookup, onFallback, onClose }: {
-  lookup: ReturnType<typeof usePriceLookup>; onFallback: (kind: ManualFallback) => void; onClose: () => void;
+export function AutomaticPriceReview({ lookup, saved, onFallback, onClose }: {
+  lookup: ReturnType<typeof usePriceLookup>; saved: PriceCheck[];
+  onFallback: (kind: ManualFallback) => void; onClose: () => void;
 }) {
   const { ui } = useFairBillTheme();
   const { result, failed, matches, retry } = lookup;
@@ -68,6 +69,10 @@ export function AutomaticPriceReview({ lookup, onFallback, onClose }: {
           {canUseQuote && <Button label="Use a hospital quote" icon="file-plus" tone="light" onPress={() => onFallback('hospital_quote')} />}
           {canUsePack && <Button label="Use a medicine pack label" icon="receipt" tone="light" onPress={() => onFallback('medicine_mrp')} />}
         </Card>}
+      </>}
+      {saved.length > 0 && <>
+        <SectionHeader>Added comparisons</SectionHeader>
+        {saved.map(check => <PriceCheckDetails key={check.key} result={check.result} mode={check.mode} />)}
       </>}
     </ScrollView>
   </Sheet>;

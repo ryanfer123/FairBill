@@ -25,6 +25,7 @@ type Props = {
   supportsAssistance: boolean;
   supportsPolicyLookup: boolean;
   supportsPriceChecks: boolean;
+  priceStatus?: string;
   live: boolean;
   savedPlan?: SavedPlan;
   onPlan: (plan: SavedPlan) => void;
@@ -83,8 +84,8 @@ function makePlan(goal: Goal, props: Props): { next?: Step; explanation?: string
   if (!invoice) return { next: addBill, explanation: addBill ? undefined : 'This case has no invoice.' };
   if (pending) return { next: pendingStep, explanation: pendingStep ? undefined : 'This case has unconfirmed evidence.' };
   if (goal === 'prices') return supportsPriceChecks
-    ? { next: { label: 'Open price checks', action: { type: 'prices' } },
-      explanation: 'Choose the matching published rate, written hospital quote or printed medicine pack price.' }
+    ? { next: { label: 'Open price check', action: { type: 'prices' } },
+      explanation: props.priceStatus ?? 'Check a published rate, hospital quote or printed medicine pack price.' }
     : { explanation: 'Price checks are unavailable for this case.' };
   if (goal === 'insurance' && !data.documents.some((doc) => doc.kind === 'settlement' && doc.confirmed)) {
     return { next: canAddEvidence ? { label: 'Add final settlement advice', action: { type: 'intake', kind: 'settlement' } } : undefined,

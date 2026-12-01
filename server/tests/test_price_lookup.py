@@ -101,3 +101,24 @@ def test_unreachable_tariff_can_use_snapshot_only_in_its_verified_dates(client, 
     assert snapshot.result.findings[0].reference_paise == 1_200_000
     assert len([row for row in result.fallback if row.kind == "hospital_quote"]) == 2
     assert result.source_unavailable
+
+
+def test_matches_gazette_word_order_and_preserves_exact_dose_and_unit(client, monkeypatch):
+    monkeypatch.setattr(price_lookup, "source_status", lambda *_: "live")
+    lines = [
+        "Atorvastatin tablet 20mg (per tablet)",
+        "Atorvastatin 40 mg tablets per tablet",
+        "Atorvastatin tablet 20 mg per capsule",
+        "Atorvastatin 20 mg tablet per pack",
+        "Atorvastatin 20 mg tablet (per tablet",
+        "Atorvastatin 30 mg tablet per tablet",
+        "Atorvastatin XR tablet 20 mg per tablet",
+    ]
+    bill = "\n".join(f"CHARGE|r{i}|{name}|RX{i}|2026-11-20|2|30|60" for i, name in enumerate(lines))
+    case, _ = attach(client, new_case(client, sample=False), "invoice", bill)
+    result = price_lookup.lookup_prices(case, checked_on=date(2026, 12, 1))
+    medicines, = result.matches
+    assert medicines.kind == "medicine_reference"
+    assert [item.reference_paise for item in medicines.result.findings] == [2572, 3954]
+    assert all(item.source_url.endswith("#page=33") for item in medicines.result.findings)
+    assert [row.kind for row in result.fallback] == ["medicine_mrp"] * 5
