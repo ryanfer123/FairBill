@@ -1,4 +1,4 @@
-import { radius, themedStyles, useFairBillTheme } from './theme';
+import { themedStyles, useFairBillTheme } from './theme';
 import { useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Checkbox, Chip } from 'react-native-paper';
@@ -13,6 +13,7 @@ import { readCity, type City } from './india-cities';
 import { accountUser } from './cloud-auth';
 import { PriceComparisonChart } from './price-comparison-chart';
 import { ReviewArt } from './review-art';
+import { Disclosure } from './disclosure';
 
 type Review = 'tariff' | 'aid' | 'insurance' | 'medicine_mrp' | 'hospital_quote';
 type Category = 'NC' | 'C' | 'B' | 'A' | 'D' | 'FN' | 'F' | 'BP';
@@ -60,6 +61,7 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
   const [quoteLine, setQuoteLine] = useState('');
   const [quoteRate, setQuoteRate] = useState('');
   const [result, setResult] = useState<Result>();
+  const [expandedSource, setExpandedSource] = useState<number>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const choices = (kind: Kind) => data.documents.filter((doc) => doc.confirmed && doc.kind === kind);
@@ -68,7 +70,7 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
   const policy = id('policy');
   const settlement = id('settlement');
   const quoteId = id('service_record');
-  const clear = () => { setResult(undefined); setError(''); };
+  const clear = () => { setResult(undefined); setExpandedSource(undefined); setError(''); };
   const medicine = mode === 'medicine_mrp';
   const quote = mode === 'hospital_quote';
   const campus = city && hospitalDirectory[city].find(item => item.id === hospital);
@@ -220,14 +222,11 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
             <PriceComparisonChart billed={finding.billed_paise} reference={finding.reference_paise}
               difference={finding.difference_paise}
               referenceLabel={quote ? 'Hospital quote' : medicine ? 'Printed price for billed units' : 'Published tariff'} />}
-          {finding.record && <View style={styles.evidence}>
-            <Text style={ui.label}>Document excerpt</Text>
-            <CurrencyText selectable style={ui.small}>{`Page ${finding.record.page}, line ${finding.record.line}\n${finding.record.quote}`}</CurrencyText>
-          </View>}
-          {finding.reference_record && <View style={styles.evidence}>
-            <Text style={ui.label}>Hospital quote excerpt</Text>
-            <CurrencyText selectable style={ui.small}>{`Quote page ${finding.reference_record.page}, line ${finding.reference_record.line}\n${finding.reference_record.quote}`}</CurrencyText>
-          </View>}
+          {(finding.record || finding.reference_record) && <Disclosure label="See document excerpts"
+            open={expandedSource === i} onToggle={() => setExpandedSource(current => current === i ? undefined : i)}>
+            {finding.record && <CurrencyText selectable style={ui.small}>{`Page ${finding.record.page}, line ${finding.record.line}\n${finding.record.quote}`}</CurrencyText>}
+            {finding.reference_record && <CurrencyText selectable style={ui.small}>{`Quote page ${finding.reference_record.page}, line ${finding.reference_record.line}\n${finding.reference_record.quote}`}</CurrencyText>}
+          </Disclosure>}
           <CurrencyText style={ui.small}>{finding.citation}</CurrencyText>
           {finding.source_url && <Button label="Open official source" icon="external-link" tone="ghost"
             onPress={() => {
@@ -242,5 +241,4 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
 const useStyles = themedStyles(({ color }) => StyleSheet.create({
   modePicker: { flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 },
   mode: { minHeight: 48, justifyContent: 'center', maxWidth: '100%' },
-  evidence: { padding: 10, gap: 4, backgroundColor: color.surfaceContainer, borderRadius: radius.control },
 }));

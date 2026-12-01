@@ -1,4 +1,4 @@
-import { useFairBillTheme, themedStyles } from '../../src/theme';
+import { radius, useFairBillTheme, themedStyles } from '../../src/theme';
 import { AppIcon } from '../../src/icons';
 import { PacketPreview } from '../../src/packet-preview';
 import { ModelActivity } from '../../src/model-activity';
@@ -17,6 +17,7 @@ import { importedDocument } from '../../src/import-result';
 import type { ScanStage } from '../../src/scan-preview';
 import { Illustration } from '../../src/illustrations';
 import { ReviewArt } from '../../src/review-art';
+import { Disclosure } from '../../src/disclosure';
 import { CaseActions } from '../../src/case-actions';
 import { CaseAssistant, resumeCaseGoal, type AssistantAction, type SavedPlan } from '../../src/case-assistant';
 import { clearCaseGoal, loadCaseGoal, saveCaseGoal } from '../../src/case-goal';
@@ -75,6 +76,9 @@ export default function CaseScreen() {
   const [discarding, setDiscarding] = useState(false);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('Review');
+  const [reviewToolsOpen, setReviewToolsOpen] = useState(false);
+  const [calculationOpen, setCalculationOpen] = useState(false);
+  const [resolvedOpen, setResolvedOpen] = useState(false);
   const suggestion = useBillSuggestion(data?.id === id ? data : undefined);
   const preferredEvidence = accountUser()?.user_metadata?.preferred_evidence;
   const nextDocument = useSupportingDocument(!hostedBuild && data?.id === id ? data : undefined,
@@ -348,6 +352,11 @@ export default function CaseScreen() {
 
   const live = cloudBuild && !data.sample;
   const canAddEvidence = !hostedBuild && !(cloudBuild && data.sample);
+  const openQuestions = billingFindings.filter(finding => finding.status !== 'withdrawn');
+  const resolvedQuestions = billingFindings.filter(finding => finding.status === 'withdrawn');
+  const showAssistance = (ready || (live && policyLookup)) && versioned && (!cloudBuild || !data.sample);
+  const canCheckPolicy = ready && live && indiaReview;
+  const canAddSettlement = ready && !hasSettlement && canAddEvidence;
   const sourceDocument = (source: Source) => data.documents.find((doc) => doc.id === source.document_id
     && doc.sha256 === source.sha256 && doc.rows.some((row) =>
       row.id === source.row_id && row.page === source.page && row.line === source.line));
@@ -385,6 +394,13 @@ export default function CaseScreen() {
     setOverlay({ type: 'india-review', initial: treatment?.hospital === 'tata-parel' ? undefined : 'hospital_quote' });
   }
 
+  const manageFollowUps = live && followUps && <Button label="Manage follow-ups" icon="receipt" tone="light" disabled={!!busy}
+    onPress={() => setOverlay({ type: 'follow-ups' })} />;
+  const suggestedSources = live && canAct && <SourceSuggestionCard data={data}
+    supportsReview={indiaReview} priceChecks={indiaPriceChecks} busy={!!busy} treatment={treatment}
+    onTreatmentChange={(choice) => setSelection({ caseId: id, revision, treatment: choice })}
+    onOpen={openSource} />;
+
   return <Screen>
     <View style={[ui.between, styles.toolbar]}>
       <IconButton label="Back to FairBill" icon="arrow-left" onPress={() => { if (!busy) router.back(); }} />
@@ -413,7 +429,6 @@ export default function CaseScreen() {
           <Card tone="tonal">
             <View style={ui.between}>
               <View style={ui.grow}>
-                <Text style={ui.small}>{pending ? 'Needs confirmation' : hasInvoice ? 'Ready to check' : 'Start a review'}</Text>
                 <Text accessibilityRole="header" style={ui.heading}>{pending ? `Confirm ${KINDS[pending.kind].toLowerCase()}`
                   : hasInvoice ? 'Charges confirmed' : 'Add your hospital invoice'}</Text>
               </View>
@@ -432,80 +447,74 @@ export default function CaseScreen() {
           </Card>}
         {ready && <ReviewChange data={data} onEvidence={openEvidence}
           onRevision={item => setOverlay({ type: 'revision', revision: item })} />}
+        {ready && openQuestions.length > 0 && <>
+          <SectionHeader>Questions to ask billing</SectionHeader>
+          {openQuestions.map(finding => <FindingCard key={finding.id} finding={finding} onPress={openEvidence} />)}
+        </>}
+        {ready && (hasSettlement || insuranceFindings.length > 0) && <>
+          <SectionHeader>Insurance review</SectionHeader>
+          {insuranceFindings.map(finding => <FindingCard key={finding.id} finding={finding} onPress={openEvidence} />)}
+          {hasSettlement && !insuranceFindings.length &&
+            <Text style={ui.body}>No deductions were flagged in the confirmed statement.</Text>}
+        </>}
+        {canAct && <Button label="See next steps" icon="arrow-right" tone="light" disabled={!!busy}
+          onPress={() => { setRevealedRevision(undefined); setTab('Act'); }} />}
+        {live && indiaPriceChecks && hasInvoice && !pending && <TouchableRipple
+          accessibilityRole="button" accessibilityLabel="Check prices"
+          disabled={!!busy} onPress={openPrices} style={styles.reviewShortcut}>
+          <View style={ui.row}>
+            <ReviewArt name="price-check" size={52} />
+            <View style={ui.grow}>
+              <Text style={ui.label}>Check prices</Text>
+              <Text style={ui.small}>Published rates, hospital quotes and medicine packs</Text>
+            </View>
+            <AppIcon name="chevron-right" size={18} color={color.primary} />
+          </View>
+        </TouchableRipple>}
         {suggestion && <BillSuggestionCard suggestion={suggestion.suggestion} coordinated={suggestion.coordinated} checking={suggestion.checking} busy={!!busy} onOpen={() => {
           if (working.current) return;
           const action = suggestion.suggestion.action;
           if (action.type === 'finding') takeAssistantAction(action);
           else setOverlay({ type: 'review', id: action.location.documentId, rowId: action.location.rowId });
         }} />}
-        <ScenarioCard data={data} stale={!ready} onEvidence={openEvidence} />
-        {live && indiaPriceChecks && hasInvoice && !pending && <Card>
+        {data.scenario && <Disclosure label={ready ? 'See bill calculation' : 'See previous calculation'}
+          open={calculationOpen} onToggle={() => setCalculationOpen(value => !value)}>
+          <ScenarioCard data={data} stale={!ready} onEvidence={openEvidence} />
+        </Disclosure>}
+        {ready && resolvedQuestions.length > 0 && <Disclosure label={`Resolved questions (${resolvedQuestions.length})`}
+          open={resolvedOpen} onToggle={() => setResolvedOpen(value => !value)}>
+          {resolvedQuestions.map(finding => <FindingCard key={finding.id} finding={finding} onPress={openEvidence} />)}
+        </Disclosure>}
+        {ready && canAddOrder && <Card tone="tonal">
           <View style={ui.row}>
-            <ReviewArt name="price-check" size={62} />
-            <View style={ui.grow}>
-              <Text accessibilityRole="header" style={ui.heading}>Compare bill prices</Text>
-              <Text style={ui.body}>Use a published rate, a hospital quote or a medicine pack price.</Text>
-            </View>
+            <AppIcon name="file-plus" color={color.primary} size={21} />
+            <Text style={[ui.label, ui.grow]}>A second lab order is available</Text>
           </View>
-          <Button label="Check prices" icon="search" tone="light" disabled={!!busy} onPress={openPrices} />
+          <Text style={ui.small}>Add it to see how new evidence changes the calculation.</Text>
+          <Button label="Add second lab order" icon="plus" tone="ghost" busy={busy === 'sample-order'} disabled={!!busy}
+            onPress={() => { void update('sample-order', '/documents/sample-order', { revision }).then(reviewNew).catch(report); }} />
         </Card>}
-        {canAct && <Card>
-          <Text style={ui.label}>Ready to follow up?</Text>
-          <Text style={ui.body}>Draft questions for billing or save a redacted PDF. Nothing is sent automatically.</Text>
-          <Button label="See next steps" icon="arrow-right" tone="light" disabled={!!busy}
-            onPress={() => { setRevealedRevision(undefined); setTab('Act'); }} />
-        </Card>}
-
-        {ready && billingFindings.length > 0 && <>
-          <SectionHeader>Questions to ask billing</SectionHeader>
-          {billingFindings.filter((finding) => finding.status !== 'withdrawn').map((finding) => <FindingCard key={finding.id} finding={finding} onPress={openEvidence} />)}
-          {billingFindings.filter((finding) => finding.status === 'withdrawn').map((finding) =>
-            <FindingCard key={finding.id} finding={finding} onPress={openEvidence} />)}
-        </>}
-        {ready && <>
-          {canAddOrder && <Card tone="tonal">
-            <View style={ui.row}>
-              <AppIcon name="file-plus" color={color.primary} size={21} />
-              <Text style={[ui.label, ui.grow]}>A second lab order is available</Text>
-            </View>
-            <Text style={ui.small}>Add it to see how new evidence changes the calculation.</Text>
-            <Button label="Add second lab order" icon="plus" tone="ghost" busy={busy === 'sample-order'} disabled={!!busy}
-              onPress={() => { void update('sample-order', '/documents/sample-order', { revision }).then(reviewNew).catch(report); }} />
-          </Card>}
-          <SectionHeader>Insurance review</SectionHeader>
-          {insuranceFindings.map((finding) => <FindingCard key={finding.id} finding={finding}
-            onPress={openEvidence} />)}
-          {hasSettlement && !insuranceFindings.length &&
-            <Text style={ui.body}>No deductions were flagged in the confirmed statement.</Text>}
-          {!hasSettlement && <Card>
-            <Text style={ui.label}>Check insurance deductions</Text>
-            <Text style={ui.body}>Use the final settlement advice from your insurer or claims administrator.</Text>
-            {canAddEvidence && <Button label="Add settlement advice" icon="file-plus" tone="light" disabled={!!busy}
+        {(showAssistance || canCheckPolicy || canAddSettlement || manageFollowUps || suggestedSources) &&
+          <Disclosure label="More review tools" open={reviewToolsOpen} onToggle={() => setReviewToolsOpen(value => !value)}>
+            {canAddSettlement && <Button label="Add settlement advice" icon="file-plus" tone="light" disabled={!!busy}
               onPress={() => setOverlay({ type: 'intake', kind: 'settlement' })} />}
-          </Card>}
-          {live && indiaReview && <Button label={indiaPriceChecks ? 'Check issued policy' : 'Check hospital prices and policy'} icon="search" tone="light" disabled={!!busy}
-            onPress={() => setOverlay({ type: 'india-review', initial: indiaPriceChecks ? 'insurance' : undefined })} />}
-        </>}
-        {(ready || (live && policyLookup)) && versioned && (!cloudBuild || !data.sample) && <Card tone="tonal">
-          <SectionHeader>Help with paying</SectionHeader>
-          <Text style={ui.body}>{live ? 'Find the published assistance process and prepare questions for your hospital.'
-            : 'Check the fictional assistance policy and see which clauses apply to the example.'}</Text>
-          <Button label={live ? 'View assistance resources' : 'Check assistance'} icon="heart" tone="light" disabled={!!busy}
-            onPress={() => setOverlay({ type: 'assistance' })} />
-        </Card>}
+            {canCheckPolicy && <Button label={indiaPriceChecks ? 'Check issued policy' : 'Check hospital prices and policy'}
+              icon="search" tone="light" disabled={!!busy}
+              onPress={() => setOverlay({ type: 'india-review', initial: indiaPriceChecks ? 'insurance' : undefined })} />}
+            {showAssistance && <Button label={live ? 'Help with paying' : 'Check assistance'} icon="heart" tone="light" disabled={!!busy}
+              onPress={() => setOverlay({ type: 'assistance' })} />}
+            {manageFollowUps}
+            {suggestedSources}
+          </Disclosure>}
       </>}
-      {live && followUps && (activeTab === 'Review' || activeTab === 'Act') && <Card tone="tonal">
+      {live && followUps && activeTab === 'Act' && <Card tone="tonal">
         <SectionHeader>Follow-ups</SectionHeader>
         <Text style={ui.body}>Set a date to check back and record what happened.</Text>
-        <Button label="Manage follow-ups" icon="receipt" tone="light" disabled={!!busy}
-          onPress={() => setOverlay({ type: 'follow-ups' })} />
+        {manageFollowUps}
       </Card>}
       {activeTab === 'Act' && canAct && <CaseActions data={data} busy={busy} live={live}
         prepare={(item) => void prepare(item)} preview={() => void previewPacket()} />}
-      {live && canAct && (activeTab === 'Review' || activeTab === 'Act') && <SourceSuggestionCard data={data}
-        supportsReview={indiaReview} priceChecks={indiaPriceChecks} busy={!!busy} treatment={treatment}
-        onTreatmentChange={(choice) => setSelection({ caseId: id, revision, treatment: choice })}
-        onOpen={openSource} />}
+      {activeTab === 'Act' && suggestedSources}
       {activeTab === 'Evidence' && <>
         <Text accessibilityRole="header" style={ui.title}>Evidence</Text>
         {nextDocument && <Card tone="tonal">
@@ -665,4 +674,6 @@ const useStyles = themedStyles(({ color }) => StyleSheet.create({
   tabActive: { borderBottomColor: color.primary },
   tabLabel: { color: color.muted, fontFamily: font.medium, fontSize: 14, lineHeight: 20, letterSpacing: 0.1, textAlign: 'center' },
   tabLabelActive: { color: color.ink },
+  reviewShortcut: { padding: 12, minHeight: 48, borderRadius: radius.card, borderWidth: 1,
+    borderColor: color.outline, backgroundColor: color.card },
 }));
