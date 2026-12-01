@@ -1,10 +1,5 @@
--- Run in the dedicated hosted project after deploying fairbill-retention.
-select cron.schedule('fairbill-case-retention', '7 * * * *', $$
-    select net.http_post(
-        url := 'https://ehqolzlwsjvnwiervyid.supabase.co/functions/v1/fairbill-retention',
-        headers := jsonb_build_object('Content-Type', 'application/json', 'x-fairbill-retention',
-            (select decrypted_secret from vault.decrypted_secrets where name = 'fairbill_retention_token')),
-        body := '{}'::jsonb,
-        timeout_milliseconds := 30000
-    );
-$$);
+-- Run in the dedicated hosted project after installing signed retention and
+-- deploying the Edge Function that accepts the new proof headers.
+select cron.schedule('fairbill-case-retention', '7 * * * *',
+  'select fairbill_private.enqueue_retention()');
+revoke execute on function public.fairbill_retention_batch(text) from service_role;

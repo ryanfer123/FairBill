@@ -144,9 +144,9 @@ const assistantTools = [
 ] as const;
 
 const releaseHighlights = [
-  { title: 'Easier case browsing', icon: 'folder', tone: 'blue', detail: 'Find View all cases below your recent cases, and Load more cases at the end of the full list when another page is available.' },
-  { title: 'Hospital-specific next steps', icon: 'search', tone: 'lavender', detail: 'Confirm the treatment campus to see relevant assistance, official sources, and local coverage checks.' },
-  { title: 'Clearer progress and drafts', icon: 'layers', tone: 'action', detail: 'See when FairBill is reading a bill or preparing a suggestion. Email and call drafts reveal the finished wording, with an option to show it all immediately.' },
+  { title: 'Temporary bill copies clear sooner', icon: 'folder', tone: 'blue', detail: 'FairBill clears its temporary file copies when you finish or discard a document, and clears leftover copies at startup.' },
+  { title: 'Safer link handling', icon: 'shield', tone: 'lavender', detail: 'An updated link decoder protects the Android app from a known slowdown.' },
+  { title: 'Tighter server access', icon: 'shield', tone: 'action', detail: 'Background cleanup runs with permissions kept separate from patient accounts.' },
 ] as const;
 
 function AssistantArchitecture() {
@@ -192,7 +192,7 @@ function ReleaseNotes() {
         <Mark size={46} />
         <View style={styles.modelBody}>
           {!!appVersion && <Text style={ui.kicker}>Version {appVersion}</Text>}
-          <Text accessibilityRole="header" style={ui.heading}>Clearer next steps for your bill</Text>
+          <Text accessibilityRole="header" style={ui.heading}>Stronger safeguards for your bills</Text>
         </View>
       </View>
     </Card>

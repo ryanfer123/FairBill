@@ -13,6 +13,7 @@ import { ActivityIndicator, TouchableRipple } from 'react-native-paper';
 import { documentForm, pickDocument, type PickedDocument, type CaptureMethod } from '../src/document-picker';
 import { ConnectionStatus } from '../src/connection';
 import { rememberDocumentPreview } from '../src/document-preview';
+import { releaseDocumentCopy } from '../src/document-cache';
 import { importedDocument } from '../src/import-result';
 import { dockTiming, surfaceReveal } from '../src/motion';
 import { AccountSettings } from '../src/account';
@@ -120,7 +121,14 @@ export default function Home() {
   const [discarding, setDiscarding] = useState(false);
   const [scanStage, setScanStage] = useState<ScanStage>('preparing');
   function discardImport() {
-    if (!importing.current || committedImport.current) return;
+    if (committedImport.current) return;
+    if (!importing.current) {
+      if (!failedFile) return;
+      clearFailedFile();
+      setCapture(null);
+      void discardBlankCase();
+      return;
+    }
     discarded.current = true;
     uploadControl.current?.abort();
     setDiscarding(true);
@@ -128,6 +136,22 @@ export default function Home() {
   const pasteAttempt = useRef<{ text: string; id: string } | undefined>(undefined);
   const blank = useRef<{ id: string; revision: number } | null>(null);
   const [error, setError] = useState('');
+
+  function clearFailedFile(keep?: PickedDocument) {
+    if (failedFile?.asset !== keep) releaseDocumentCopy(failedFile?.asset);
+    setFailedFile(undefined);
+  }
+
+  async function discardBlankCase() {
+    const current = blank.current;
+    blank.current = null;
+    if (!current) return;
+    try {
+      await deleteCase(current.id);
+    } catch {
+      setError('Could not finish discarding this case. Open Cases and delete case ' + current.id.slice(-6).toUpperCase() + ' to retry.');
+    }
+  }
   const [destination, setDestination] = useState<'cases' | 'check' | 'settings'>('check');
   const [archiveOpen, setArchiveOpen] = useState(false);
   const guide = useFirstBillGuide(cloudBuild && latestReady && latest === null && !busy);
@@ -197,6 +221,7 @@ export default function Home() {
       ? pasteAttempt.current.id : newImportId());
     let usesVersionedApi = false;
     let upload: Awaited<ReturnType<typeof documentForm>> | undefined;
+    let keepAsset = false;
     try {
       if (action === 'sample') {
         if (cloudBuild) return;
@@ -209,7 +234,7 @@ export default function Home() {
       if (action !== 'paste' && !asset) asset = await pickDocument(action);
       if (action !== 'paste' && !asset) return;
       if (action === 'paste' && !pasted) return;
-      if (asset) { setFailedFile(undefined); setScanStage('preparing'); setScanning(asset); }
+      if (asset) { clearFailedFile(asset); setScanStage('preparing'); setScanning(asset); }
       usesVersionedApi = (await getBackend()).prefix === '/v1';
       if (discarded.current) return;
       if (action === 'paste') pasteAttempt.current = { text: pasted, id: importId };
@@ -232,7 +257,10 @@ export default function Home() {
       setCapture(null);
       pasteAttempt.current = undefined;
       const imported = importedDocument(result.documents, 'invoice', importId, usesVersionedApi);
-      if (asset && imported) rememberDocumentPreview(result.id, imported.id, asset);
+      if (asset && imported && asset.type.startsWith('image/')) {
+        rememberDocumentPreview(result.id, imported.id, asset);
+        keepAsset = true;
+      }
       open(result.id, { document: imported?.id });
     } catch (cause) {
       if (discarded.current) return;
@@ -243,7 +271,10 @@ export default function Home() {
           if (discarded.current) return;
           if (uploaded) {
             pasteAttempt.current = undefined;
-            if (asset) rememberDocumentPreview(current.id, uploaded.id, asset);
+            if (asset?.type.startsWith('image/')) {
+              rememberDocumentPreview(current.id, uploaded.id, asset);
+              keepAsset = true;
+            }
             committedImport.current = true;
             blank.current = null;
             await rememberCase(current.id).catch(() => undefined);
@@ -255,21 +286,19 @@ export default function Home() {
         } catch { /* Show the original request error. */ }
       }
       const message = (cause as Error).message;
-      if (asset && action !== 'paste' && action !== 'sample') setFailedFile({ method: action, asset, message, importId });
+      if (asset && action !== 'paste' && action !== 'sample') {
+        setFailedFile({ method: action, asset, message, importId });
+        keepAsset = true;
+      }
       else setError(message);
     } finally {
       upload?.release();
+      if (!keepAsset || discarded.current) releaseDocumentCopy(asset);
       if (discarded.current) {
         pasteAttempt.current = undefined;
-        const current = blank.current;
-        blank.current = null;
         setCapture(null);
         setText('');
-        try {
-          if (current) await deleteCase(current.id);
-        } catch {
-          setError('Could not finish discarding this case. Open Cases and delete case ' + current?.id.slice(-6).toUpperCase() + ' to retry.');
-        }
+        await discardBlankCase();
       }
       uploadControl.current = null;
       setDiscarding(false);
@@ -281,7 +310,7 @@ export default function Home() {
 
   function chooseCapture(mode: 'upload' | 'paste') {
     setError('');
-    setFailedFile(undefined);
+    clearFailedFile();
     setCapture(mode);
   }
 
@@ -388,7 +417,7 @@ export default function Home() {
       {(capture || scanning || failedFile) && <Sheet title={scanning || failedFile ? 'Read document' : capture === 'upload' ? 'Upload a bill' : 'Paste an itemised bill'} onClose={() => {
         if (importing.current) return;
         setCapture(null);
-        setFailedFile(undefined);
+        clearFailedFile();
         setError('');
       }}>
         {scanning ? <ScanPreview asset={scanning} stage={scanStage} discarding={discarding} onDiscard={discardImport} />

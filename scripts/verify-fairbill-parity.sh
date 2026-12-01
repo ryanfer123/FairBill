@@ -23,4 +23,5 @@ trap 'rm -rf "$compiled"' EXIT
 )
 if [[ -n "${FAIRBILL_SQL_TEST_TOOLS:-}" ]]; then
   node "$root/supabase/tests/report_links.mjs"
+  node "$root/supabase/tests/retention_transport.mjs"
 fi

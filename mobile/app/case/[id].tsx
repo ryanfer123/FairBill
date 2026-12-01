@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { TouchableRipple } from 'react-native-paper';
 import { EvidenceDocuments } from '../../src/evidence-documents';
-import { documentPreview, rememberDocumentPreview } from '../../src/document-preview';
+import { documentPreview, forgetDocumentPreview, rememberDocumentPreview } from '../../src/document-preview';
 import { importedDocument } from '../../src/import-result';
 import type { ScanStage } from '../../src/scan-preview';
 import { Illustration } from '../../src/illustrations';
@@ -125,6 +125,10 @@ export default function CaseScreen() {
     } catch (cause) { setError((cause as Error).message); }
   }, [id]);
   useEffect(() => { void refresh(); }, [refresh]);
+  const reviewId = overlay?.type === 'review' ? overlay.id : undefined;
+  useEffect(() => {
+    if (reviewId) return () => forgetDocumentPreview(id, reviewId);
+  }, [id, reviewId]);
 
   async function update(label: string, suffix: string, body: object | FormData, method: 'POST' | 'PATCH' = 'POST') {
     if (working.current) throw new Error('An action is already in progress.');
@@ -205,7 +209,7 @@ export default function CaseScreen() {
   }
 
   async function importEvidence(kind: Kind, source: string | PickedDocument, onStage?: (stage: ScanStage) => void, importId = newImportId()) {
-    if (working.current) return;
+    if (working.current) return false;
     working.current = true;
     cancelRequested.current = false;
     setDiscarding(false);
@@ -219,7 +223,7 @@ export default function CaseScreen() {
     try {
       upload = typeof source === 'string' ? undefined : await documentForm(kind, importRevision, source,
         onStage);
-      if (cancelRequested.current) return;
+      if (cancelRequested.current) return false;
       if (upload) onStage?.('processing');
       submitted = true;
       uploadControl.current = new AbortController();
@@ -237,10 +241,12 @@ export default function CaseScreen() {
         if (!imported) {
           setOverlay(undefined);
           setError('The case changed during import. Check Evidence for the current documents.');
-          return;
+          return false;
         }
-        if (typeof source !== 'string') rememberDocumentPreview(result.id, imported.id, source);
+        const keepPreview = typeof source !== 'string' && source.type.startsWith('image/');
+        if (keepPreview) rememberDocumentPreview(result.id, imported.id, source);
         setOverlay({ type: 'review', id: imported.id });
+        return keepPreview;
       }
     } catch (cause) {
       if (!cancelRequested.current) {
@@ -268,6 +274,7 @@ export default function CaseScreen() {
         working.current = false;
       }
     }
+    return false;
   }
 
   async function confirm(rows: Row[]) {
@@ -503,7 +510,7 @@ export default function CaseScreen() {
       live={live} savedPlan={assistantPlan} onPlan={rememberGoal} onAction={takeAssistantAction} onClose={close} />}
     {canAddEvidence && overlay?.type === 'intake' && <Intake busy={!!busy} startKind={overlay.kind ?? (hasInvoice ? 'service_record' : 'invoice')} onClose={close}
       discarding={discarding} onDiscard={() => { cancelRequested.current = true; uploadControl.current?.abort(); setDiscarding(true); }}
-      onPaste={importEvidence} onFile={importEvidence} />}
+      onPaste={async (kind, text) => { await importEvidence(kind, text); }} onFile={importEvidence} />}
     {reviewing && overlay?.type === 'review' && <Review key={reviewing.id} doc={reviewing}
       initialRowId={overlay.rowId} original={documentPreview(data.id, reviewing.id)}
       readOnly={hostedBuild || !!overlay.rowId || !!overlay.returnTo || (cloudBuild && data.sample)} busy={!!busy}

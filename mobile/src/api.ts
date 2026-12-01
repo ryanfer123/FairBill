@@ -3,6 +3,7 @@ import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { accountUser, cloudAuthorization, cloudBuild, rejectAccount } from './cloud-auth';
 import { clearCaseGoal } from './case-goal';
+import { forgetDocumentPreview } from './document-preview';
 import type { components } from './generated/fairbill-v1';
 
 type V1 = components['schemas'];
@@ -305,6 +306,7 @@ export const getCase = (id: string) => request<Case>(`/cases/${id}`);
 export const createCase = (sample: boolean) => postCase('/cases', { sample });
 export const deleteCase = async (id: string) => {
   await request<void>(`/cases/${id}`, { method: 'DELETE' });
+  forgetDocumentPreview(id);
   await clearCaseGoal(id).catch(() => undefined);
 };
 export const newImportId = () => Crypto.randomUUID().replace(/-/g, '');

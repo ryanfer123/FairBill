@@ -15,6 +15,8 @@ import { accountState, cloudBuild, listenAccount } from '../src/cloud-auth';
 import { fairBillThemes, FairBillThemeProvider } from '../src/theme';
 import { ModelSetup } from '../src/model-setup';
 import { fonts } from '../src/typography';
+import { clearDocumentCache } from '../src/document-cache';
+import { forgetDocumentPreview } from '../src/document-preview';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -33,6 +35,13 @@ export default function Layout() {
   const theme = fairBillThemes[mode];
   const ready = appearance.ready && (fontReady || !!fontError);
   const backgroundColor = theme.color.paper;
+  useEffect(() => { clearDocumentCache(); }, []);
+  useEffect(() => {
+    if (cloudBuild && session === 'signed-out') {
+      forgetDocumentPreview();
+      clearDocumentCache();
+    }
+  }, [session]);
   useEffect(() => {
     if (ready) void SystemUI.setBackgroundColorAsync(backgroundColor).catch(() => undefined);
   }, [ready, backgroundColor]);

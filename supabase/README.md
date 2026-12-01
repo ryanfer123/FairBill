@@ -6,7 +6,7 @@ Authenticated users with an active session can read their own cases and original
 
 Run the scripts in `tests/` as the project's database administrator. They verify case isolation, bucket configuration, revision and replay behavior, account deletion, and 30-day expiry using synthetic rows in rollback transactions.
 
-Cases expire 30 days after creation. `ops/schedule_retention.sql` schedules the `fairbill-retention` Edge Function hourly. The scheduler authenticates using a purpose-limited token in Vault. The function removes aged database records and uses the Storage API to remove queued originals. Failed file removals remain queued for the next run.
+Cases expire 30 days after creation. `ops/schedule_retention.sql` schedules the `fairbill-retention-signed` Edge Function hourly. The database uses its Vault credential to sign a single-use proof valid for up to five minutes. The scheduler queues only the proof and its timestamp. Deploy the Edge Function before applying the cutover migration. The function removes aged records and uses the Storage API to remove queued originals. Failed file removals remain queued for the next run.
 
 Keep verified email sign-in enabled. Once custom SMTP is configured, set both **Confirm sign up** and **Magic link or OTP** to the subject `Your FairBill verification code` and use [the code-only template](templates/email-code.html) for both bodies. The user types the code in the app or on the web account-deletion page. Email scanners cannot use a code by following a link. For users outside the project team, Supabase requires a custom sender. See [Supabase's SMTP documentation](https://supabase.com/docs/guides/auth/auth-smtp).
 

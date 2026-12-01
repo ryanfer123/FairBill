@@ -2,6 +2,7 @@ import { useFairBillTheme, themedStyles } from './theme';
 import { Illustration } from './illustrations';
 import { AppIcon } from './icons';
 import { cloudBuild } from './cloud-auth';
+import { releaseDocumentCopy } from './document-cache';
 import { pickDocument, type CaptureMethod, type PickedDocument } from './document-picker';
 import { useRef, useState } from 'react';
 import { Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -17,7 +18,7 @@ import { NativePanel } from './native-panel';
 
 export function Intake({ busy, startKind, onClose, onPaste, onFile, discarding, onDiscard }:
   { busy: boolean; discarding: boolean; onDiscard: () => void; startKind: Kind; onClose: () => void; onPaste: (kind: Kind, text: string) => Promise<void>;
-    onFile: (kind: Kind, asset: PickedDocument, onStage: (stage: ScanStage) => void, importId: string) => Promise<void> }) {
+    onFile: (kind: Kind, asset: PickedDocument, onStage: (stage: ScanStage) => void, importId: string) => Promise<boolean> }) {
   const { ui, color } = useFairBillTheme();
   const styles = useStyles();
   const [kind, setKind] = useState<Kind>(startKind);
@@ -29,24 +30,36 @@ export function Intake({ busy, startKind, onClose, onPaste, onFile, discarding, 
   const [manualEntry, setManualEntry] = useState(false);
   const [stage, setStage] = useState<ScanStage>('preparing');
   const disabled = picking !== null || busy;
+  const discardRequested = useRef(false);
+
+  function clearFailedFile(keep?: PickedDocument) {
+    if (failedFile?.asset !== keep) releaseDocumentCopy(failedFile?.asset);
+    setFailedFile(undefined);
+  }
 
   async function pick(method: CaptureMethod, selected?: PickedDocument, importId = newImportId()) {
     setError('');
     setPicking(method);
+    discardRequested.current = false;
     let asset = selected;
+    let keepAsset = false;
     try {
       asset ??= await pickDocument(method);
       if (asset) {
-        setFailedFile(undefined);
+        clearFailedFile(asset);
         setStage('preparing');
         setScanning(asset);
-        await onFile(kind, asset, setStage, importId);
+        keepAsset = await onFile(kind, asset, setStage, importId);
       }
     } catch (cause) {
       const message = (cause as Error).message;
-      if (asset) setFailedFile({ method, asset, message, importId });
+      if (asset && !discardRequested.current) {
+        setFailedFile({ method, asset, message, importId });
+        keepAsset = true;
+      }
       else setError(message);
     } finally {
+      if (!keepAsset) releaseDocumentCopy(asset);
       setScanning(null);
       setPicking(null);
     }
@@ -61,13 +74,24 @@ export function Intake({ busy, startKind, onClose, onPaste, onFile, discarding, 
     }
   }
 
-  return <Sheet title="Add evidence" onClose={() => { if (!disabled) onClose(); }}>
-    {scanning ? <ScanPreview asset={scanning} stage={stage} onDiscard={onDiscard} discarding={discarding} />
-      : failedFile ? <ScanPreview asset={failedFile.asset} stage={stage} discarding={false} onDiscard={onDiscard}
+  function close() {
+    if (disabled) return;
+    clearFailedFile();
+    onClose();
+  }
+
+  function discardScan() {
+    discardRequested.current = true;
+    onDiscard();
+  }
+
+  return <Sheet title="Add evidence" onClose={close}>
+    {scanning ? <ScanPreview asset={scanning} stage={stage} onDiscard={discardScan} discarding={discarding} />
+      : failedFile ? <ScanPreview asset={failedFile.asset} stage={stage} discarding={false} onDiscard={close}
         recovery={{ message: failedFile.message, replaceLabel: failedFile.method === 'camera' ? 'Retake photo' : 'Choose another file',
           onRetry: () => void pick(failedFile.method, failedFile.asset, failedFile.importId),
           onReplace: () => void pick(failedFile.method),
-          onPaste: () => { setManualEntry(true); setFailedFile(undefined); } }} />
+          onPaste: () => { setManualEntry(true); clearFailedFile(); } }} />
       : <KeyboardAvoidingView style={ui.grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
         <View style={ui.stack}>

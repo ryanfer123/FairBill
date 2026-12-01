@@ -1,7 +1,10 @@
 Deno.serve(async (request) => {
   if (request.method !== 'POST') return new Response(null, { status: 405 });
-  const token = request.headers.get('x-fairbill-retention');
-  if (!token || !/^[a-f0-9]{64}$/.test(token)) return new Response(null, { status: 401 });
+  const slot = request.headers.get('x-fairbill-retention-slot');
+  const proof = request.headers.get('x-fairbill-retention-proof');
+  if (!slot || !/^\d{1,12}$/.test(slot) || !proof || !/^[a-f0-9]{64}$/.test(proof)) {
+    return new Response(null, { status: 401 });
+  }
 
   const origin = Deno.env.get('SUPABASE_URL');
   const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -9,8 +12,8 @@ Deno.serve(async (request) => {
   const headers = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
 
   try {
-    const batch = await fetch(`${origin}/rest/v1/rpc/fairbill_retention_batch`, {
-      method: 'POST', headers, body: JSON.stringify({ p_token: token }), signal: AbortSignal.timeout(12000),
+    const batch = await fetch(`${origin}/rest/v1/rpc/fairbill_retention_batch_signed`, {
+      method: 'POST', headers, body: JSON.stringify({ p_slot: Number(slot), p_proof: proof }), signal: AbortSignal.timeout(12000),
     });
     if (!batch.ok) return new Response(null, { status: 503 });
     const names: string[] | null = await batch.json();
@@ -21,7 +24,7 @@ Deno.serve(async (request) => {
       });
       if (!deletion.ok) return new Response(null, { status: 503 });
     }
-    return Response.json({ originalsRequestedForRemoval: names.length });
+    return new Response(null, { status: 204 });
   } catch {
     return new Response(null, { status: 503 });
   }
