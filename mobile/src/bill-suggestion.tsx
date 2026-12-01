@@ -1,5 +1,8 @@
 import * as Crypto from 'expo-crypto';
 import { useEffect, useMemo, useState } from 'react';
+import Animated from 'react-native-reanimated';
+import { quickReveal } from './motion';
+import { ModelActivity } from './model-activity';
 import { AppState, Text } from 'react-native';
 import type { Case } from './api';
 import { billCheckWeights, billSuggestions, rankBillSuggestions, supportingDocumentSuggestions, type BillSuggestion } from './bill-checks';
@@ -13,7 +16,7 @@ import { Button, Card } from './ui';
 export function useBillSuggestion(data: Case | undefined) {
   const owner = cloudBuild ? accountUser()?.id : 'device';
   const candidates = useMemo(() => data ? billSuggestions(data) : [], [data]);
-  const [result, setResult] = useState<{ data: Case; owner: string; suggestion: BillSuggestion; coordinated: boolean }>();
+  const [result, setResult] = useState<{ data: Case; owner: string; suggestion: BillSuggestion; coordinated: boolean; checking: boolean }>();
   useEffect(() => {
     if (!data || !owner || !candidates.length) return;
     let alive = true;
@@ -22,10 +25,10 @@ export function useBillSuggestion(data: Case | undefined) {
     let picked = false;
     const native = nativeBillChecks;
 
-    function show(index: number, coordinated = false) {
+    function show(index: number, coordinated = false, checking = false) {
       const suggestion = candidates[index];
       if (alive && data && owner && suggestion && (!cloudBuild || accountUser()?.id === owner)) {
-        setResult({ data, owner, suggestion, coordinated });
+        setResult({ data, owner, suggestion, coordinated, checking });
       }
     }
 
@@ -33,13 +36,14 @@ export function useBillSuggestion(data: Case | undefined) {
       const baseline = candidates[index];
       if (!alive || picked || !baseline || (cloudBuild && accountUser()?.id !== owner)) return;
       picked = true;
-      show(index);
       const tools = reviewMenu(candidates, index);
-      if (AppState.currentState !== 'active' || tools.length < 2) return;
+      const checking = AppState.currentState === 'active' && tools.length >= 2;
+      show(index, false, checking);
+      if (!checking) return;
       void chooseDeviceTool(tools).then(tool => {
-        if (tool && AppState.currentState === 'active') {
-          show(tool === baseline.tool ? index : candidates.findIndex(candidate => candidate.tool === tool), true);
-        }
+        const selected = tool && AppState.currentState === 'active'
+          ? candidates.findIndex(candidate => candidate.tool === tool) : -1;
+        show(selected >= 0 ? selected : index, selected >= 0);
       });
     }
 
@@ -93,30 +97,36 @@ export function useSupportingDocument(data: Case | undefined,
   preferred: 'service_record' | 'settlement' | 'policy' | undefined, active: boolean) {
   const owner = cloudBuild ? accountUser()?.id : 'device';
   const candidates = useMemo(() => data ? supportingDocumentSuggestions(data, preferred) : [], [data, preferred]);
-  const [selection, setSelection] = useState<{ candidates: typeof candidates; owner: string; index: number }>();
+  const [selection, setSelection] = useState<{ candidates: typeof candidates; owner: string; index: number; checking: boolean }>();
   useEffect(() => {
     if (!owner || !active || preferred || candidates.length < 2 || AppState.currentState !== 'active') return;
     let alive = true;
+    setSelection({ candidates, owner, index: -1, checking: true });
     void chooseDeviceTool(candidates.map(candidate => candidate.kind)).then(tool => {
       const index = candidates.findIndex(candidate => candidate.kind === tool);
-      if (alive && index >= 0 && (!cloudBuild || accountUser()?.id === owner)) {
-        setSelection({ candidates, owner, index });
+      if (alive && (!cloudBuild || accountUser()?.id === owner)) {
+        setSelection({ candidates, owner, index, checking: false });
       }
     });
     return () => { alive = false; };
   }, [active, candidates, owner, preferred]);
-  return candidates[selection?.candidates === candidates && selection.owner === owner ? selection.index : 0];
+  const latest = active && selection?.candidates === candidates && selection.owner === owner ? selection : undefined;
+  const choice = candidates[Math.max(0, latest?.index ?? 0)];
+  return choice ? { ...choice, checking: latest?.checking === true, coordinated: (latest?.index ?? -1) >= 0 } : undefined;
 }
 
-export function BillSuggestionCard({ suggestion, coordinated, busy, onOpen }: {
-  coordinated: boolean;
+export function BillSuggestionCard({ suggestion, coordinated, checking, busy, onOpen }: {
+  coordinated: boolean; checking: boolean;
   suggestion: BillSuggestion; busy: boolean; onOpen: () => void;
 }) {
   const { ui } = useFairBillTheme();
   return <Card>
-    <Text style={ui.small}>{coordinated ? 'Suggested by the on-device assistant' : 'On-device suggestion'}</Text>
-    <Text accessibilityRole="header" style={ui.heading}>{suggestion.title}</Text>
-    <Text style={ui.body}>{suggestion.detail}</Text>
+    <Text style={ui.small}>{coordinated ? 'Suggested by the on-device assistant' : 'Based on your confirmed charges'}</Text>
+    {checking && <ModelActivity label="Comparing billing questions on your phone" />}
+    <Animated.View key={suggestion.tool} entering={quickReveal} style={ui.stack}>
+      <Text accessibilityRole="header" style={ui.heading}>{suggestion.title}</Text>
+      <Text style={ui.body}>{suggestion.detail}</Text>
+    </Animated.View>
     <Button label={suggestion.label} icon="search" tone="light" disabled={busy} onPress={onOpen} />
   </Card>;
 }

@@ -216,7 +216,7 @@ export default function Home() {
       if (!blank.current) blank.current = await createCase(false);
       if (discarded.current) return;
       const { id, revision } = blank.current;
-      upload = asset ? await documentForm('invoice', revision, asset, detailed => setScanStage(detailed ? 'checking' : 'reading')) : undefined;
+      upload = asset ? await documentForm('invoice', revision, asset, setScanStage) : undefined;
       if (discarded.current) return;
       if (upload) setScanStage('processing');
       uploadControl.current = new AbortController();

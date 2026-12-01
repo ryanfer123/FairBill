@@ -1,3 +1,6 @@
+import Animated from 'react-native-reanimated';
+import { quickReveal } from './motion';
+import { ModelActivity } from './model-activity';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Checkbox } from 'react-native-paper';
@@ -27,7 +30,7 @@ export function GuestReview({ onClose, onAdopted }: {
 }) {
   const { ui } = useFairBillTheme();
   const [ledger, setLedger] = useState<Ledger>();
-  const [coordinated, setCoordinated] = useState<{ ledger: Ledger; tool: LedgerTool }>();
+  const [coordinated, setCoordinated] = useState<{ ledger: Ledger; tool?: LedgerTool; checking: boolean }>();
   const [ready, setReady] = useState(false);
   const [supportsAdoption, setSupportsAdoption] = useState(false);
   const [description, setDescription] = useState('');
@@ -46,13 +49,15 @@ export function GuestReview({ onClose, onAdopted }: {
   const signature = (row: Charge) => JSON.stringify([row.description.toLowerCase(), row.units, row.amount]);
   const repeated = new Set(rows.map(signature)).size < rows.length;
   const mismatch = ledger?.invoiceTotal != null && ledger.invoiceTotal !== total;
-  const recommended = coordinated?.ledger === ledger ? coordinated?.tool : mismatch ? 'ledger_total' : repeated ? 'ledger_repeat' : undefined;
+  const activeChoice = coordinated?.ledger === ledger ? coordinated : undefined;
+  const recommended = activeChoice?.tool ?? (mismatch ? 'ledger_total' : repeated ? 'ledger_repeat' : undefined);
 
   useEffect(() => {
     if (!ledger || locked || !mismatch || !repeated) return;
     let alive = true;
+    setCoordinated({ ledger, checking: true });
     void chooseDeviceTool(['ledger_total', 'ledger_repeat']).then(tool => {
-      if (alive && (tool === 'ledger_total' || tool === 'ledger_repeat')) setCoordinated({ ledger, tool });
+      if (alive) setCoordinated({ ledger, checking: false, tool: tool === 'ledger_total' || tool === 'ledger_repeat' ? tool : undefined });
     });
     return () => { alive = false; };
   }, [ledger, locked, mismatch, repeated]);
@@ -166,11 +171,14 @@ export function GuestReview({ onClose, onAdopted }: {
         </>}
       </Card>
       {!locked && recommended && <Card>
-        <Text style={ui.small}>{coordinated?.ledger === ledger ? 'Suggested by the on-device assistant' : 'On-device suggestion'}</Text>
+        <Text style={ui.small}>{activeChoice?.tool ? 'Suggested by the on-device assistant' : 'Based on the charges entered'}</Text>
+        {activeChoice?.checking && <ModelActivity label="Comparing the checks on your phone" />}
+        <Animated.View key={recommended} entering={quickReveal} style={ui.stack}>
         <SectionHeader>{recommended === 'ledger_total' ? 'Check the printed total' : 'Compare the matching entries'}</SectionHeader>
         <Text style={ui.body}>{recommended === 'ledger_total'
           ? 'The entered charges add up to a different amount. Look for discounts, deposits or charges you have yet to enter.'
           : 'Two entered lines have the same description, quantity and amount. Compare them with the original bill.'}</Text>
+        </Animated.View>
       </Card>}
       <Card>
         <SectionHeader>Compare totals</SectionHeader>

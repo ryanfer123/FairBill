@@ -147,8 +147,8 @@ for (const choice of [undefined, 'detailed_ocr']) {
       './invoice-ocr-choice': load('invoice-ocr-choice.ts', {}),
     }, { FormData });
 
-    const upload = await documentForm('invoice', 3, { uri, type: 'image/jpeg' }, detailed => phases.push(detailed));
-    assert.deepEqual(phases, [false, true]);
+    const upload = await documentForm('invoice', 3, { uri, type: 'image/jpeg' }, stage => phases.push(stage));
+    assert.deepEqual(phases, ['reading', 'choosing-reader', 'checking']);
     assert.deepEqual(menus, [['deskew', 'detailed_ocr']]);
     assert.deepEqual(alignments, choice ? [[uri, 0]] : [[uri, 0], [uri, 14]]);
     assert.match(upload.form.entries.get('device_ocr_text'), /Fictional Room \| 1 \| 200 \| 200/);

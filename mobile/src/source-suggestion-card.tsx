@@ -4,6 +4,7 @@ import Animated from 'react-native-reanimated';
 import { AppIcon } from './icons';
 import { Illustration } from './illustrations';
 import { quickReveal } from './motion';
+import { ModelActivity } from './model-activity';
 import type { Case } from './api';
 import { CityChoices } from './city-choices';
 import { HospitalChoices } from './hospital-choices';
@@ -38,19 +39,22 @@ export function SourceSuggestionCard({ data, supportsReview, busy, treatment, on
   const possibleCampus = guess && hospitalDirectory[guess.city].find(item => item.id === guess.hospital);
   const [answer, setAnswer] = useState<{ candidates: typeof candidates; owner: string; tool: SourceTool }>();
   const [error, setError] = useState('');
+  const [checking, setChecking] = useState(false);
   const baseline = candidates[0];
 
   useEffect(() => {
+    setChecking(false);
     if (!baseline || !owner || busy || editing || candidates.length < 2 || AppState.currentState !== 'active') return;
     const tools = candidates.map(option => option.tool).sort();
     let alive = true;
     const timer = setTimeout(() => {
       if (!alive || AppState.currentState !== 'active' || accountUser()?.id !== owner) return;
+      setChecking(true);
       void chooseDeviceSource(tools, baseline.tool).then(tool => {
         if (alive && tool && AppState.currentState === 'active' && accountUser()?.id === owner) {
           setAnswer({ candidates, owner, tool });
         }
-      });
+      }).finally(() => { if (alive) setChecking(false); });
     }, 750);
     return () => { alive = false; clearTimeout(timer); };
   }, [baseline, busy, candidates, editing, owner]);
@@ -71,6 +75,7 @@ export function SourceSuggestionCard({ data, supportsReview, busy, treatment, on
 
   return <Card>
     <SectionHeader>Suggested source checks</SectionHeader>
+    {checking && !editing && !busy && <ModelActivity label="Comparing source checks on your phone" />}
     <View style={styles.treatment}>
       <View style={styles.heading}>
         <Illustration name="location" size={47} />

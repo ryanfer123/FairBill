@@ -50,7 +50,9 @@ const deviceReader = Platform.OS === 'android'
     }>('FairBillOcr')
   : null;
 
-export async function documentForm(kind: Kind, revision: number, asset: PickedDocument, onRead?: (detailed: boolean) => void) {
+export type PhotoReadStage = 'reading' | 'choosing-reader' | 'checking';
+
+export async function documentForm(kind: Kind, revision: number, asset: PickedDocument, onRead?: (stage: PhotoReadStage) => void) {
   const form = new FormData();
   form.append('kind', kind);
   form.append('revision', String(revision));
@@ -65,7 +67,7 @@ export async function documentForm(kind: Kind, revision: number, asset: PickedDo
   try {
     form.append('file', file);
     if (kind === 'invoice' && deviceReader && photo && file.size <= 10 * 1024 * 1024) {
-      onRead?.(false);
+      onRead?.('reading');
       const scan = await deviceReader.readImage(file.uri, 0).catch(() => null);
       const standard = scan?.text ?? null;
       let text = standard;
@@ -73,8 +75,9 @@ export async function documentForm(kind: Kind, revision: number, asset: PickedDo
         const skew = scan?.skew ?? 0;
         const offAxis = Math.abs(skew) >= 5 && Math.abs(skew) <= 22;
         const deepRead = deviceReader.readDetailedImage && Number(Platform.Version) >= 26;
-        if (offAxis || deepRead) onRead?.(true);
+        if (offAxis && deepRead) onRead?.('choosing-reader');
         const first = offAxis && deepRead ? await chooseDeviceTool(['deskew', 'detailed_ocr'], 4000) : undefined;
+        if (offAxis || deepRead) onRead?.('checking');
         if (first === 'detailed_ocr') {
           const detailed = await deviceReader.readDetailedImage?.(file.uri, skew).catch(() => null);
           text = chooseInvoiceText(standard, detailed ?? null);

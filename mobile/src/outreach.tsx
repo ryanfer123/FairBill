@@ -5,6 +5,8 @@ import { AppIcon } from './icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Animated from 'react-native-reanimated';
 import { quickReveal } from './motion';
+import { useDraftReveal } from './draft-reveal';
+import { ModelActivity } from './model-activity';
 import { requireOptionalNativeModule } from 'expo';
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Action, Draft, Receipt } from './api';
@@ -92,8 +94,8 @@ function Transcript({ draft, receipt }: { draft: Draft; receipt: Receipt }) {
   </View>;
 }
 
-export function Outreach({ action, draft, receipt, approved, busy, error, live = false, onDismissError, onClose, onApprove, onAuthorize, onWithdrawApproval, onSimulate, onEdit, onPreview, onFollowUp, onLetter }:
-  { action: Action; draft?: Draft; receipt?: Receipt; approved: boolean; busy: string; error: string; live?: boolean;
+export function Outreach({ action, draft, receipt, approved, busy, error, live = false, animateDraft = false, onDismissError, onClose, onApprove, onAuthorize, onWithdrawApproval, onSimulate, onEdit, onPreview, onFollowUp, onLetter }:
+  { action: Action; draft?: Draft; receipt?: Receipt; approved: boolean; busy: string; error: string; live?: boolean; animateDraft?: boolean;
     onDismissError: () => void; onClose: () => void; onApprove: () => void;
     onAuthorize?: (draft: Draft) => Promise<void>; onWithdrawApproval?: () => void;
     onPreview?: () => void; onFollowUp?: () => void; onLetter?: () => void;
@@ -101,6 +103,8 @@ export function Outreach({ action, draft, receipt, approved, busy, error, live =
   const { ui } = useFairBillTheme();
   const styles = useStyles();
   const call = action === 'call';
+  const preparing = !draft && busy === `draft-${action}`;
+  const reveal = useDraftReveal(draft?.text, animateDraft && !approved && !receipt);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
   const [destination, setDestination] = useState('');
@@ -193,7 +197,10 @@ export function Outreach({ action, draft, receipt, approved, busy, error, live =
           <SectionHeader>Exact approved message</SectionHeader>
           <CurrencyText selectable style={ui.body}>{confirmation.draft.text}</CurrencyText>
         </Card>}
-      </> : !draft ? <EmptyState>The draft for this revision is unavailable. Close this view and prepare a new draft.</EmptyState>
+      </> : preparing ? <Card tone="tonal">
+        <SectionHeader>{call ? 'Preparing the call script' : 'Preparing the clarification letter'}</SectionHeader>
+        <ModelActivity label="Using your confirmed bill and findings" />
+      </Card> : !draft ? <EmptyState>The draft for this revision is unavailable. Close this view and prepare a new draft.</EmptyState>
         : activeCall && receipt ? <Transcript draft={draft} receipt={receipt} /> : <>
           <Card tone="tonal">
             <View style={ui.row}>
@@ -207,10 +214,14 @@ export function Outreach({ action, draft, receipt, approved, busy, error, live =
           <Card>
             {editing ? <Input value={text} onChangeText={setText} label="Exact letter text"
               accessibilityLabel="Exact letter text" multiline maxLength={18000} style={styles.editor} />
-              : <CurrencyText selectable style={[ui.body, styles.exact, !call && styles.letter]}>{draft.text}</CurrencyText>}
+              : <>
+                {reveal.revealing && <Button label="Show full draft" tone="ghost" onPress={reveal.showFull} />}
+                <CurrencyText selectable={!reveal.revealing} importantForAccessibility={reveal.revealing ? 'no' : 'auto'}
+                  style={[ui.body, styles.exact, !call && styles.letter]}>{reveal.text ?? draft.text}</CurrencyText>
+              </>}
             {onEdit && !receipt && !editing && <>
               <Divider />
-              <Button label="Edit letter" icon="edit-2" tone="ghost" disabled={!!busy}
+              <Button label="Edit letter" icon="edit-2" tone="ghost" disabled={!!busy || reveal.revealing}
                 onPress={() => { setText(draft.text); setEditing(true); }} />
             </>}
             {editing && <Text style={ui.small}>Saving new wording requires a new approval.</Text>}
@@ -218,7 +229,7 @@ export function Outreach({ action, draft, receipt, approved, busy, error, live =
           {!approved && !editing && <Text style={ui.body}>{live
             ? 'Read the draft before approving it. Approval alone doesn’t contact billing.'
             : 'Approval applies to this exact wording and case revision.'}</Text>}
-          {live && call && <CallGuide preview={onPreview} followUp={onFollowUp} letter={onLetter} />}
+          {live && call && !reveal.revealing && <CallGuide preview={onPreview} followUp={onFollowUp} letter={onLetter} />}
           {live && approved && !editing && <Card>
             <SectionHeader>{call ? 'Find a hospital number' : 'Find a hospital email'}</SectionHeader>
             {city && <Button label={choosingCity ? 'Keep this city' : `Treatment city · ${cityInfo(city).name}`}
@@ -270,7 +281,7 @@ export function Outreach({ action, draft, receipt, approved, busy, error, live =
           disabled={!text.trim() || text === draft.text || !!busy} onPress={() => void saveEdit()} />
         <Button label="Cancel edit" tone="ghost" disabled={!!busy} onPress={() => setEditing(false)} />
       </> : !approved ? <Button label="Approve exact wording" icon="check"
-        busy={busy === 'approve'} disabled={!!busy} onPress={onApprove} />
+        busy={busy === 'approve'} disabled={!!busy || reveal.revealing} onPress={onApprove} />
         : live ? <Button label={call ? 'Review phone number' : 'Review email and recipient'} icon={call ? 'phone' : 'mail'}
           disabled={!!busy || !destination.trim()} onPress={reviewHandoff} />
         : !receipt ? <Button label={call ? 'Start simulated call' : 'Simulate sending letter'}

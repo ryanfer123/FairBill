@@ -1,3 +1,5 @@
+import Animated from 'react-native-reanimated';
+import { quickReveal } from './motion';
 import { useFairBillTheme } from './theme';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -138,7 +140,7 @@ export function CaseAssistant(props: Props) {
       <Button label="Make a plan" icon="arrow-right" disabled={!request.trim() || props.busy}
         onPress={() => submit(request)} />
       {intent === 'unknown' && <Text style={ui.body}>Choose a task below or try a more specific request.</Text>}
-      {plan && intent && intent !== 'unknown' && <Card>
+      {plan && intent && intent !== 'unknown' && <Animated.View key={intent} entering={quickReveal}><Card>
         <Badge tone="neutral">Current goal</Badge>
         <Text accessibilityRole="header" style={ui.heading}>{goals[intent][0]}</Text>
         {matching && matching.revision !== props.data.revision &&
@@ -155,7 +157,7 @@ export function CaseAssistant(props: Props) {
         {!!plan.explanation && <Text style={ui.body}>{plan.explanation}</Text>}
         {plan.next && <Button label={plan.next.label} disabled={props.busy}
           onPress={() => { if (plan.next) props.onAction(plan.next.action); }} />}
-      </Card>}
+      </Card></Animated.View>}
       <View style={ui.stack}>
         <Text accessibilityRole="header" style={ui.label}>Case tasks</Text>
         {(Object.keys(goals) as Goal[]).filter(goal => goal !== intent).map((goal) => <Button key={goal} label={goals[goal][0]}

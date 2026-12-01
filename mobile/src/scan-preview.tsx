@@ -3,17 +3,18 @@ import { useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import type { PickedDocument } from './document-picker';
+import type { PhotoReadStage, PickedDocument } from './document-picker';
 import { AppIcon } from './icons';
 import { Illustration } from './illustrations';
 import { quickReveal, surfaceReveal } from './motion';
 import { ActionBar, Badge, Button, Card, LoadingState, Message, SectionHeader } from './ui';
 
-export type ScanStage = 'preparing' | 'reading' | 'checking' | 'processing';
+export type ScanStage = 'preparing' | PhotoReadStage | 'processing';
 
 const copy = {
   preparing: { title: 'Preparing the document', detail: 'Getting the selected file ready.' },
   reading: { title: 'Reading the photo on your phone', detail: 'Looking for item names, quantities and amounts.' },
+  'choosing-reader': { title: 'Choosing how to read the photo', detail: 'Comparing straightening and a closer table read on this phone.' },
   checking: { title: 'Taking a closer look', detail: 'FairBill is re-reading the table on your phone to check for missing charges.' },
   processing: { title: 'Finding document lines', detail: 'Organising the charges so you can compare them with the original.' },
   discarding: { title: 'Discarding the import', detail: 'Closing this import safely.' },

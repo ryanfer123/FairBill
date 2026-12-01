@@ -1,6 +1,7 @@
 import { useFairBillTheme, themedStyles } from '../../src/theme';
 import { AppIcon } from '../../src/icons';
 import { PacketPreview } from '../../src/packet-preview';
+import { ModelActivity } from '../../src/model-activity';
 import { BillSuggestionCard, useBillSuggestion, useSupportingDocument } from '../../src/bill-suggestion';
 import { checkConfirmedBill, dismissBillAlert } from '../../src/review-alerts';
 import { supportsLocalPacketActions, performPacketAction, type PacketAction } from '../../src/redacted-pdf';
@@ -41,7 +42,7 @@ type EvidenceOverlay = { type: 'evidence'; entry: EvidenceView; returnTo?: Histo
 type Overlay = { type: 'intake'; kind?: Kind } | { type: 'review'; id: string; rowId?: string; returnTo?: EvidenceOverlay } | EvidenceOverlay
   | { type: 'assistant' } | { type: 'assistance' } | { type: 'scheme-guide'; city?: TreatmentSelection['city']; hospital?: string }
   | { type: 'hospital-source'; treatment: TreatmentSelection } | { type: 'india-review'; uin?: PolicyVersion } | { type: 'india-aid' }
-  | { type: 'follow-ups'; initialTitle?: string } | { type: 'revision'; revision: History } | { type: 'action'; action: Action } | { type: 'packet'; lines: string[]; revision: number };
+  | { type: 'follow-ups'; initialTitle?: string } | { type: 'revision'; revision: History } | { type: 'action'; action: Action; animateDraft?: boolean } | { type: 'packet'; lines: string[]; revision: number };
 type Tab = 'Review' | 'Evidence' | 'Timeline' | 'Act';
 const tabLabel: Record<Tab, string> = { Review: 'Review', Evidence: 'Evidence', Timeline: 'Timeline', Act: 'Next steps' };
 const caseID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -73,7 +74,7 @@ export default function CaseScreen() {
   const suggestion = useBillSuggestion(data?.id === id ? data : undefined);
   const preferredEvidence = accountUser()?.user_metadata?.preferred_evidence;
   const nextDocument = useSupportingDocument(!hostedBuild && data?.id === id ? data : undefined,
-    preferredEvidence, tab === 'Act');
+    preferredEvidence, tab === 'Evidence');
   const [overlay, setOverlay] = useState<Overlay>();
   const [selection, setSelection] = useState<{ caseId: string; revision: number; treatment: TreatmentSelection }>();
   const treatment = selection?.caseId === id && selection.revision === data?.revision ? selection.treatment : undefined;
@@ -217,7 +218,7 @@ export default function CaseScreen() {
     let upload: Awaited<ReturnType<typeof documentForm>> | undefined;
     try {
       upload = typeof source === 'string' ? undefined : await documentForm(kind, importRevision, source,
-        detailed => onStage?.(detailed ? 'checking' : 'reading'));
+        onStage);
       if (cancelRequested.current) return;
       if (upload) onStage?.('processing');
       submitted = true;
@@ -279,14 +280,15 @@ export default function CaseScreen() {
   }
 
   async function prepare(nextAction: Action) {
+    if (working.current) return;
     if (data?.drafts[nextAction]?.revision === revision) {
       setError('');
       setOverlay({ type: 'action', action: nextAction });
       return;
     }
+    setOverlay({ type: 'action', action: nextAction, animateDraft: true });
     try {
       await update(`draft-${nextAction}`, '/drafts', { revision, action: nextAction });
-      setOverlay({ type: 'action', action: nextAction });
     } catch (cause) { report(cause); }
   }
 
@@ -405,7 +407,7 @@ export default function CaseScreen() {
           </Card>}
         {ready && <ReviewChange data={data} onEvidence={openEvidence}
           onRevision={item => setOverlay({ type: 'revision', revision: item })} />}
-        {suggestion && <BillSuggestionCard suggestion={suggestion.suggestion} coordinated={suggestion.coordinated} busy={!!busy} onOpen={() => {
+        {suggestion && <BillSuggestionCard suggestion={suggestion.suggestion} coordinated={suggestion.coordinated} checking={suggestion.checking} busy={!!busy} onOpen={() => {
           if (working.current) return;
           const action = suggestion.suggestion.action;
           if (action.type === 'finding') takeAssistantAction(action);
@@ -474,11 +476,12 @@ export default function CaseScreen() {
         {nextDocument && <Card tone="tonal">
           <View style={ui.between}>
             <View style={ui.grow}>
-              <Text style={ui.small}>Suggested supporting document</Text>
+              <Text style={ui.small}>{nextDocument.coordinated ? 'Suggested by the on-device assistant' : 'Suggested supporting document'}</Text>
               <SectionHeader>{nextDocument.title}</SectionHeader>
             </View>
             <Illustration name="evidence" size={50} />
           </View>
+          {nextDocument.checking && <ModelActivity label="Comparing supporting documents on your phone" />}
           <Text style={ui.body}>{nextDocument.detail}</Text>
           <Button label={nextDocument.kind === 'policy' ? 'Add insurance policy' : 'Add service record'}
             icon="file-plus" disabled={!!busy} onPress={() => setOverlay({ type: 'intake', kind: nextDocument.kind })} />
@@ -542,8 +545,12 @@ export default function CaseScreen() {
         onCategoryReview={indiaReview ? () => setOverlay({ type: 'india-aid' }) : undefined} />
       : indiaReview ? <IndiaReview data={data} initial="aid" onClose={close} /> : <AssistanceSources onClose={close} />)
       : <Assistance caseId={id} revision={revision} onClose={close} />)}
-    {action && <Outreach key={`${id}:${action}`} action={action} draft={draft} approved={approved} receipt={receipt} busy={busy} live={live}
-      error={error} onDismissError={() => setError('')} onClose={close}
+    {overlay?.type === 'action' && action && <Outreach key={`${id}:${action}`} action={action} draft={draft}
+      approved={approved} receipt={receipt} busy={busy} live={live} animateDraft={overlay.animateDraft}
+      error={error} onDismissError={() => setError('')} onClose={() => {
+        if (busy === `draft-${action}`) setOverlay(undefined);
+        else close();
+      }}
       onApprove={() => {
         if (draft) void update('approve', '/approvals', { action, revision, hash: draft.hash }).catch(report);
       }}
