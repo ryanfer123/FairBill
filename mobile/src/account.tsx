@@ -145,10 +145,10 @@ const assistantTools = [
 ] as const;
 
 const releaseHighlights = [
-  { title: 'Compare hospital prices', icon: 'folder', tone: 'blue', detail: 'Check selected published Parel rates or use a written quote from any of the 26 listed campuses.' },
-  { title: 'Check medicine prices', icon: 'shield', tone: 'lavender', detail: 'Compare the billed quantity with the printed price on a matching medicine pack.' },
+  { title: 'Automatic price lookup', icon: 'folder', tone: 'blue', detail: 'FairBill checks supported hospital and medicine prices as soon as you confirm a bill.' },
+  { title: 'Fallback for unmatched charges', icon: 'shield', tone: 'lavender', detail: 'Add a written quote or use a medicine pack label when FairBill cannot match a price.' },
   { title: 'See the price difference', icon: 'shield', tone: 'action', detail: 'View billed and reference amounts on the same chart, with the supporting source lines.' },
-  { title: 'Choose your Review view', icon: 'layers', tone: 'blue', detail: 'See the essentials in Simple or open calculations and extracted evidence by default in Advanced.' },
+  { title: 'Find more review tools', icon: 'layers', tone: 'blue', detail: 'Open insurance, assistance and follow-ups from one place.' },
 ] as const;
 
 function AssistantArchitecture() {
