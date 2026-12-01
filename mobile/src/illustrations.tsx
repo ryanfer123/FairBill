@@ -1,15 +1,17 @@
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import type { City } from './india-cities';
 import { useFairBillTheme } from './theme';
 
 export type IllustrationName = 'receipt' | 'balance' | 'corrected' | 'evidence' | 'letter' | 'history' | 'settings'
-  | 'cases' | 'confirm' | 'identity' | 'packet' | 'welcome' | 'signin' | 'scan' | 'alert' | 'account-delete' | 'status' | 'location';
+  | 'cases' | 'confirm' | 'identity' | 'packet' | 'welcome' | 'signin' | 'scan' | 'alert' | 'account-delete' | 'status' | 'location' | City;
 
 const accentByName: Record<IllustrationName, 'blue' | 'action' | 'mint' | 'lavender'> = {
   receipt: 'blue', balance: 'action', corrected: 'mint', evidence: 'blue', letter: 'action',
   history: 'lavender', settings: 'blue', cases: 'action', confirm: 'lavender',
   identity: 'blue', packet: 'blue', welcome: 'mint', signin: 'lavender', scan: 'blue', alert: 'action',
   'account-delete': 'lavender', status: 'blue', location: 'mint',
+  hyderabad: 'lavender', bengaluru: 'mint', mumbai: 'blue', chennai: 'action', 'new-delhi': 'mint',
 };
 
 type ArtworkProps = {
@@ -23,6 +25,41 @@ type ArtworkProps = {
 function Artwork({ name, paper, accent, detail, dark }: ArtworkProps) {
   const smallFill = dark ? paper : accent;
   switch (name) {
+    case 'hyderabad': // Charminar
+      return <>
+        <Path d="M21 44V27h22v17Z" fill={smallFill} />
+        <Path d="M14 44V22h8v22Zm28 0V22h8v22Z" fill={paper} />
+        <Path d="M13 22c0-3 2-5 5-7 3 2 5 4 5 7Zm28 0c0-3 2-5 5-7 3 2 5 4 5 7Z" fill={smallFill} />
+        <Path d="M27 44v-7c0-3 2-5 5-7 3 2 5 4 5 7v7Z" fill={paper} />
+        <Path d="M14 31h8m20 0h8M12 45h40" />
+      </>;
+    case 'bengaluru': // Vidhana Soudha
+      return <>
+        <Path d="M14 44V30h9v-6h18v6h9v14Z" fill={paper} />
+        <Path d="M24 24a8 8 0 0 1 16 0Z" fill={smallFill} />
+        <Path d="M32 16v-3M22 29h20M26 32v11m6-11v11m6-11v11m-20-9v5m28-5v5M12 45h40m-36 4h32" />
+      </>;
+    case 'mumbai': // Gateway of India
+      return <>
+        <Path d="M14 42V25h6v-6h24v6h6v17Z" fill={smallFill} />
+        <Path d="M12 25c0-3 2.5-5 5-6 2.5 1 5 3 5 6ZM42 25c0-3 2.5-5 5-6 2.5 1 5 3 5 6Z" fill={paper} />
+        <Path d="M25 42V32c0-3 3-6 7-8 4 2 7 5 7 8v10Z" fill={paper} />
+        <Path d="M12 46c4 0 4-2 8-2s4 2 8 2 4-2 8-2 4 2 8 2 4-2 8-2" stroke={detail} />
+      </>;
+    case 'chennai': // Chennai Central
+      return <>
+        <Path d="M14 44V32l5-6 5 6h16l5-6 5 6v12Z" fill={paper} />
+        <Path d="M26 44V24h12v20ZM24 24l8-10 8 10Z" fill={smallFill} />
+        <Circle cx={32} cy={29} r={3} fill={paper} />
+        <Path d="M32 36v7m-13-7v3m26-3v3m-32 6h38" />
+      </>;
+    case 'new-delhi': // India Gate
+      return <>
+        <Path d="M18 45V27h3v-8h22v8h3v18Z" fill={smallFill} />
+        <Path d="M24 19v-4h16v4Z" fill={paper} />
+        <Path d="M26 45V33a6 6 0 0 1 12 0v12Z" fill={paper} />
+        <Path d="M20 24h24m-30 21h36m-33 4h30" />
+      </>;
     case 'location':
       return <>
         <Path d="m15 28 11-5 12 4 11-4v21l-11 5-12-4-11 4Z" fill={paper} />

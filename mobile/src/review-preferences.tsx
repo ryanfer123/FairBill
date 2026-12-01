@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppState, Linking, PermissionsAndroid, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { accountUser, type PreferredEvidence } from './cloud-auth';
+import { CityChoice } from './city-choices';
 import { AppIcon } from './icons';
 import { Illustration, type IllustrationName } from './illustrations';
 import { cities, cityInfo, type City } from './india-cities';
@@ -31,8 +32,8 @@ export function PreferredCity({ value, onChange, disabled }: {
         accessibilityLabel={city ? `Preferred city, ${city.name}` : 'Choose preferred city'}
         accessibilityState={{ expanded, disabled }} disabled={disabled}
         onPress={() => setExpanded(open => !open)}
-        style={({ pressed }) => [styles.cityTrigger, pressed && styles.pressed]}>
-        <Illustration name="location" size={49} />
+        style={({ pressed }) => [styles.cityTrigger, expanded && styles.cityTriggerExpanded, pressed && styles.pressed]}>
+        <Illustration name={city?.id ?? 'location'} size={48} />
         <View style={styles.copy}>
           <Text style={ui.label}>{city?.name ?? 'Choose a city'}</Text>
           <Text style={ui.small}>{city?.state ?? 'Optional'}</Text>
@@ -42,20 +43,9 @@ export function PreferredCity({ value, onChange, disabled }: {
         </View>
       </Pressable>
       {expanded && <View accessibilityRole="radiogroup" accessibilityLabel="Preferred city options">
-        {options.map(item => {
-          const checked = value === item.id;
-          return <Pressable key={item.id ?? 'none'} accessibilityRole="radio"
-            accessibilityLabel={item.state && item.state !== item.name ? `${item.name}, ${item.state}` : item.name}
-            accessibilityState={{ checked, disabled }} disabled={disabled}
-            onPress={() => { onChange(item.id); setExpanded(false); }}
-            style={({ pressed }) => [styles.cityOption, checked && styles.selected, pressed && styles.pressed]}>
-            <View style={styles.copy}>
-              <Text style={ui.label}>{item.name}</Text>
-              {!!item.state && item.state !== item.name && <Text style={ui.small}>{item.state}</Text>}
-            </View>
-            {checked && <View style={styles.radioSelected}><AppIcon name="check" color={color.onPrimary} size={15} /></View>}
-          </Pressable>;
-        })}
+        {options.map(item => <CityChoice key={item.id ?? 'none'} city={item.id} name={item.name}
+          region={item.state} selected={value === item.id} disabled={disabled} inset
+          onPress={() => { onChange(item.id); setExpanded(false); }} />)}
       </View>}
     </View>
     <Text style={ui.small}>This is the starting city for hospital assistance. You can change it for a specific bill.</Text>
@@ -166,9 +156,8 @@ export function ReviewAlertPreference({ accountId }: { accountId: string }) {
 const useStyles = themedStyles(({ color }) => StyleSheet.create({
   options: { gap: 8 },
   cityGroup: { borderWidth: 1, borderColor: color.outline, borderRadius: radius.control, backgroundColor: color.card, overflow: 'hidden' },
-  cityTrigger: { minHeight: 65, padding: 8, paddingEnd: 13, gap: 10, flexDirection: 'row', alignItems: 'center' },
-  cityOption: { minHeight: 52, paddingHorizontal: 14, paddingVertical: 7, gap: 10,
-    borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.line, flexDirection: 'row', alignItems: 'center' },
+  cityTrigger: { minHeight: 60, paddingVertical: 6, paddingStart: 8, paddingEnd: 11, gap: 9, flexDirection: 'row', alignItems: 'center' },
+  cityTriggerExpanded: { backgroundColor: color.surfaceContainer },
   flipped: { transform: [{ rotate: '180deg' }] },
   row: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 64, padding: 9,
     borderWidth: 1, borderColor: color.line, borderRadius: radius.control, backgroundColor: color.card },

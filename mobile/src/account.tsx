@@ -132,9 +132,9 @@ export function SignIn({ restoring }: { restoring: boolean }) {
 const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', help: 'Help with a bill', contacts: 'Useful contacts', tutorial: 'Try a bill review', whatsNew: 'What’s new', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', signOut: 'Sign out', invite: 'Tester access' };
 
 const usefulContacts = [
-  { title: 'IRDAI Bima Bharosa', number: '155255', purpose: 'Insurance complaints after contacting your insurer', url: 'https://bimabharosa.irdai.gov.in/Home/CallCenter' },
-  { title: 'Ayushman Bharat PM-JAY', number: '14555', purpose: 'Government health cover and participating hospital questions', url: 'https://cgrms.pmjay.gov.in/' },
-  { title: 'National Consumer Helpline', number: '1915', purpose: 'Guidance on consumer complaints about a bill or service', url: 'https://consumerhelpline.gov.in/public/' },
+  { title: 'IRDAI Bima Bharosa', number: '155255', purpose: 'Insurance complaints after contacting your insurer', action: 'Official IRDAI contacts', url: 'https://bimabharosa.irdai.gov.in/Home/CallCenter' },
+  { title: 'Ayushman Bharat PM-JAY', number: '14555', purpose: 'Government health cover and participating hospital questions', action: 'PM-JAY grievance portal', url: 'https://cgrms.pmjay.gov.in/' },
+  { title: 'National Consumer Helpline', number: '1915', purpose: 'Guidance on consumer complaints about a bill or service', action: 'Consumer Helpline portal', url: 'https://consumerhelpline.gov.in/public/' },
 ] as const;
 
 const assistantTools = [
@@ -370,14 +370,20 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
       </Card>}
       {panel === 'contacts' && <>
         <Card tone="tonal">
-          <SectionHeader>Hospital billing desk</SectionHeader>
+          <View style={ui.between}>
+            <View style={ui.grow}><SectionHeader>Hospital billing desk</SectionHeader></View>
+            <Illustration name="receipt" size={48} />
+          </View>
           <Text style={ui.body}>Use the number on your bill or the hospital’s official website. Ask for an itemised copy or a reference for your question.</Text>
         </Card>
         {usefulContacts.map(contact => <Card key={contact.title}>
           <SectionHeader>{contact.title}</SectionHeader>
-          <Text style={ui.label} selectable>{contact.number}</Text>
           <Text style={ui.body}>{contact.purpose}</Text>
-          <Button label={`Open ${contact.title}`} icon="external-link" tone="light" disabled={busy}
+          <View style={settings.contactNumber}>
+            <AppIcon name="phone" size={16} color={color.primary} />
+            <Text style={ui.label} selectable accessibilityLabel={`Helpline ${contact.number}`}>{contact.number}</Text>
+          </View>
+          <Button label={contact.action} icon="external-link" tone="light" disabled={busy}
             onPress={() => void run(() => Linking.openURL(contact.url))} />
         </Card>)}
       </>}
@@ -420,6 +426,8 @@ const useSettings = themedStyles(({ color }) => StyleSheet.create({
   launchStatus: { alignSelf: 'center', width: '100%', maxWidth: 280 },
   title: { color: color.ink, fontFamily: font.display, fontSize: 31, lineHeight: 38 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  contactNumber: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7,
+    borderRadius: 8, backgroundColor: color.surfaceContainer, paddingHorizontal: 10, paddingVertical: 6 },
   group: { backgroundColor: color.card, borderWidth: 1, borderColor: color.outline, borderRadius: 12, overflow: 'hidden' },
   row: { minHeight: 54, paddingHorizontal: 16, paddingVertical: 12, gap: 14, alignItems: 'center', flexDirection: 'row' },
   modelHub: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 10, borderWidth: 1,
