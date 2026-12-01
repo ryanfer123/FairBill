@@ -145,10 +145,9 @@ const assistantTools = [
 ] as const;
 
 const releaseHighlights = [
-  { title: 'Automatic price lookup', icon: 'folder', tone: 'blue', detail: 'FairBill checks supported hospital and medicine prices as soon as you confirm a bill.' },
-  { title: 'Fallback for unmatched charges', icon: 'shield', tone: 'lavender', detail: 'Add a written quote or use a medicine pack label when FairBill cannot match a price.' },
-  { title: 'See the price difference', icon: 'shield', tone: 'action', detail: 'View billed and reference amounts on the same chart, with the supporting source lines.' },
-  { title: 'Find more review tools', icon: 'layers', tone: 'blue', detail: 'Open insurance, assistance and follow-ups from one place.' },
+  { title: 'One place for prices', icon: 'folder', tone: 'blue', detail: 'Open Price check in Simple Review to see automatic matches and comparisons you add.' },
+  { title: 'An assistant that uses your results', icon: 'shield', tone: 'lavender', detail: 'Ask about medicine prices or the NPPA ceiling. The assistant shows the current price check and how to open it.' },
+  { title: 'More medicine prices', icon: 'receipt', tone: 'action', detail: 'Price check now supports four strengths of atorvastatin tablets when the bill specifies the matching unit.' },
 ] as const;
 
 function AssistantArchitecture() {
