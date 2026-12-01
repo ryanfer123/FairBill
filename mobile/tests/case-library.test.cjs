@@ -38,6 +38,7 @@ test('View all reveals extra loaded cases and preserves the next-page action', (
   assert.equal(preview.featured, firstPage[0]);
   assert.deepEqual(preview.rows, firstPage.slice(1, 4));
   assert.equal(preview.canShowAll, true);
+  assert.equal(preview.canShowRecent, false);
   assert.equal(preview.canLoadMore, false);
   assert.equal(preview.completeInReview, undefined);
 
@@ -45,6 +46,7 @@ test('View all reveals extra loaded cases and preserves the next-page action', (
   assert.equal(full.featured, undefined);
   assert.equal(full.rows.length, 20);
   assert.equal(full.canLoadMore, true);
+  assert.equal(full.canShowRecent, true);
   const secondPage = [item('case-20', { reviewed: true }), item('case-21')];
   const next = caseLibrary(mergeCasePage(firstPage, secondPage, 'page-two'), 'all', true, false, null);
   assert.equal(new Set(next.rows.map(record => record.id)).size, 22);
@@ -58,4 +60,14 @@ test('filters can request another page when the preview has no hidden rows', () 
   assert.deepEqual(filtered.rows, []);
   assert.equal(filtered.canShowAll, false);
   assert.equal(filtered.canLoadMore, true);
+});
+
+
+test('a filtered full list always lets the user return to recent cases', () => {
+  const entries = [item('pending')];
+  const full = caseLibrary(entries, 'complete', true, false, 'page-two');
+  assert.equal(full.rows.length, 0);
+  assert.equal(full.canLoadMore, true);
+  assert.equal(full.canShowRecent, true);
+  assert.equal(caseLibrary(entries, 'complete', true, true, null).canShowRecent, false);
 });

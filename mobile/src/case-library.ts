@@ -21,6 +21,7 @@ export function caseLibrary(items: CaseSummary[], filter: CaseFilter, full: bool
     featured,
     rows: full || archived ? remaining : remaining.slice(0, previewLimit),
     canShowAll,
+    canShowRecent: full && !archived,
     canLoadMore: !!next && !canShowAll,
     completeInReview: next === null ? items.filter(item => !item.sample && !isReviewed(item)).length : undefined,
   };

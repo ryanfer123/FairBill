@@ -2,7 +2,7 @@ import { useFairBillTheme, themedStyles } from './theme';
 import { AppIcon } from './icons';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
+import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewProps } from 'react-native';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import * as SecureStore from 'expo-secure-store';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -15,13 +15,15 @@ import { accountUser, cloudBuild } from './cloud-auth';
 import { deleteCase, request, type CasePage } from './api';
 import { font } from './typography';
 import { surfaceReveal } from './motion';
-import { Button, IconButton, Input, LoadingState, Message, SectionHeader, Sheet } from './ui';
+import { ActionBar, Button, IconButton, Input, LoadingState, Message, SectionHeader, Sheet } from './ui';
 
 const enterShelf = FadeInDown.withInitialValues({ opacity: 0, transform: [{ translateY: 8 }] }).duration(210).reduceMotion(ReduceMotion.System);
 
 export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBack }: { onStart: () => void; onDeleted: (id: string) => void; onBack?: () => void; onScroll: ScrollViewProps['onScroll']; clearance: number; onOpen: (id: string) => void }) {
   const { ui, color } = useFairBillTheme();
   const styles = useStyles();
+  const { width, fontScale } = useWindowDimensions();
+  const scroll = useRef<ScrollView>(null);
   const scrollGesture = useMemo(() => Gesture.Native(), []);
   const [cases, setCases] = useState<CasePage['cases']>([]);
   const [after, setAfter] = useState<string | null>();
@@ -166,6 +168,17 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
   const library = caseLibrary(visible, filter, full, archiveView, after);
   const hasMatches = !!library.featured || !!library.rows.length;
   const inReview = library.completeInReview;
+  const pageCursor = library.canLoadMore && after ? after : undefined;
+  const retryMore = !!error && pageCursor !== undefined && failedCursor === pageCursor;
+  const showPageAction = pageCursor !== undefined && (!error || retryMore);
+  const showViewAction = library.canShowAll || library.canShowRecent;
+  const sideBySide = showViewAction && showPageAction && width / fontScale >= 405;
+
+  function toggleView() {
+    setFull(value => !value);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }
+
   const renderCase = (item: CasePage['cases'][number], featured = false) => <CaseListRow key={item.id} item={item}
     label={labels[item.id]} featured={featured} onRename={() => {
       setOptions(undefined);
@@ -176,7 +189,8 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
     optionsVisible={options === item.id} onDismissOptions={() => setOptions(undefined)} onArchive={() => void toggleArchive(item.id)}
     onDelete={() => confirmDelete(item.id)} />;
 
-  return <GestureDetector gesture={scrollGesture}><ScrollView style={ui.grow} onScroll={onScroll} scrollEventThrottle={16}
+  return <View style={ui.grow}>
+    <GestureDetector gesture={scrollGesture}><ScrollView ref={scroll} style={ui.grow} onScroll={onScroll} scrollEventThrottle={16}
     contentContainerStyle={[ui.content, { paddingBottom: clearance }]}>
     <Animated.View entering={enterShelf} style={styles.header}>
       <View style={ui.between}>
@@ -207,7 +221,7 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
     </View>
     {refreshing && <LoadingState label="Refreshing cases" />}
     {error && !pendingDelete && !labelDraft ? <><Message text={error} />
-      {failedCursor !== undefined && <Button label="Retry" icon="refresh-cw" onPress={() => void load(failedCursor)} />}
+      {failedCursor !== undefined && !retryMore && <Button label="Retry" icon="refresh-cw" onPress={() => void load(failedCursor)} />}
     </> : null}
     <Animated.View key={filter} entering={surfaceReveal} style={styles.shelf}>
       {library.featured && <>
@@ -218,10 +232,6 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
         {!archiveView && <SectionHeader>{full ? 'All cases' : 'Recent cases'}</SectionHeader>}
         {library.rows.map(item => renderCase(item))}
       </>}
-      {library.canShowAll && <Button label="View all cases" tone="light" icon="arrow-right" disabled={busy}
-        onPress={() => setFull(true)} />}
-      {full && !archiveView && hasMatches && <Button label="Show recent cases" tone="ghost" disabled={busy}
-        onPress={() => setFull(false)} />}
       {!busy && !error && !hasMatches && <View style={styles.empty}>
         {archiveView ? <CaseTray /> : <ReviewArt name="casebook" />}
         <Text accessibilityRole="header" style={ui.heading}>{archiveView && filter === 'all' ? 'No archived cases here'
@@ -232,8 +242,7 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
         {!archiveView && !visible.length && !after && <Button label="Start a bill review" onPress={onStart} />}
       </View>}
     </Animated.View>
-    {busy && !refreshing && <LoadingState label="Loading cases" />}
-    {!busy && !error && library.canLoadMore && after && <Button label="Load more cases" tone="ghost" onPress={() => void load(after)} />}
+    {busy && !refreshing && !showPageAction && <LoadingState label="Loading cases" />}
     {labelDraft && <Sheet title="Edit case label" bottom compact onClose={() => { if (!busy) { setLabelDraft(undefined); setError(''); } }}>
       <View style={ui.content}>
         <Input label="Case label" accessibilityLabel="Case label" value={labelDraft.value} maxLength={64} editable={!busy}
@@ -252,7 +261,21 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
         <Button label="Keep case" tone="ghost" disabled={busy} onPress={() => { setPendingDelete(undefined); setError(''); }} />
       </View>
     </Sheet>}
-  </ScrollView></GestureDetector>;
+    </ScrollView></GestureDetector>
+    {(showViewAction || showPageAction) && <ActionBar>
+      <View style={[ui.stack, sideBySide && styles.controlRow]}>
+        {showViewAction && <View style={sideBySide && ui.grow}>
+          <Button label={full ? 'Show recent cases' : 'View all cases'} tone="light"
+            icon={full ? 'chevron-up' : 'arrow-right'} disabled={busy} onPress={toggleView} />
+        </View>}
+        {showPageAction && pageCursor !== undefined && <View style={sideBySide && ui.grow}>
+          <Button label={retryMore ? 'Retry loading cases' : 'Load more cases'} tone="light"
+            icon={retryMore ? 'refresh-cw' : 'chevron-down'} disabled={busy} busy={busy && loadingPage.current && !refreshing}
+            onPress={() => void load(pageCursor)} />
+        </View>}
+      </View>
+    </ActionBar>}
+  </View>;
 }
 
 const useStyles = themedStyles(({ color }) => StyleSheet.create({
@@ -264,6 +287,7 @@ const useStyles = themedStyles(({ color }) => StyleSheet.create({
   filterLabel: { fontFamily: font.semibold, color: color.muted, fontSize: 15 },
   activeLabel: { color: color.accentInk },
   shelf: { gap: 12 },
+  controlRow: { flexDirection: 'row' },
   notice: { color: color.primary, fontFamily: font.medium },
   archiveBack: { minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center' },
   empty: { padding: 16, gap: 10, borderRadius: 12, borderColor: color.outline,
