@@ -6,7 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import type { PickedDocument } from './document-picker';
 import { AppIcon } from './icons';
 import { Illustration } from './illustrations';
-import { surfaceReveal } from './motion';
+import { quickReveal, surfaceReveal } from './motion';
 import { ActionBar, Badge, Button, Card, LoadingState, Message, SectionHeader } from './ui';
 
 export type ScanStage = 'preparing' | 'reading' | 'checking' | 'processing';
@@ -65,7 +65,7 @@ export function ScanPreview({ asset, stage, discarding, onDiscard, recovery }:
           </View>
           <Illustration name={recovery ? 'receipt' : 'scan'} size={58} />
         </View>
-        {!recovery && <LoadingState label={title} detail={detail}
+        {!recovery && <LoadingState label={title} detail={detail} animateLabel
           icon={status === 'discarding' ? 'trash-2' : status === 'processing' ? 'file-text' : 'search'} />}
         {showPhoto && <Animated.View key={asset.uri} entering={surfaceReveal} style={[styles.frame, { height: previewHeight }]}
           accessibilityLabel="Preview of the selected bill" accessible>
@@ -77,7 +77,7 @@ export function ScanPreview({ asset, stage, discarding, onDiscard, recovery }:
           <Text style={[ui.small, ui.grow]} numberOfLines={2} ellipsizeMode="middle">{asset.name}</Text>
         </View>
         {image && <Text style={ui.small}>FairBill may resize large photos for upload. The full page stays in view.</Text>}
-        {recovery && <Message text={recovery.message} />}
+        {recovery && <Animated.View entering={quickReveal}><Message text={recovery.message} /></Animated.View>}
       </Card>
       {recovery && !duplicate && <>
         <Button label={recovery.replaceLabel} tone="light" onPress={recovery.onReplace} />

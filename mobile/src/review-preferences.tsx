@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppState, Linking, PermissionsAndroid, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import { quickReveal } from './motion';
 import { accountUser, type PreferredEvidence } from './cloud-auth';
 import { CityChoice } from './city-choices';
 import { AppIcon } from './icons';
@@ -22,6 +24,9 @@ export function PreferredCity({ value, onChange, disabled }: {
   const { ui, color } = useFairBillTheme();
   const styles = useStyles();
   const [expanded, setExpanded] = useState(false);
+  const chevron = useAnimatedStyle(() => ({
+    transform: [{ rotate: withTiming(expanded ? '180deg' : '0deg', { duration: 140, reduceMotion: ReduceMotion.System }) }],
+  }));
   const city = value ? cityInfo(value) : undefined;
   const options = [...cities, { id: undefined, name: 'No preferred city', state: '' }];
 
@@ -38,15 +43,15 @@ export function PreferredCity({ value, onChange, disabled }: {
           <Text style={ui.label}>{city?.name ?? 'Choose a city'}</Text>
           <Text style={ui.small}>{city?.state ?? 'Optional'}</Text>
         </View>
-        <View importantForAccessibility="no" style={expanded && styles.flipped}>
+        <Animated.View importantForAccessibility="no" style={chevron}>
           <AppIcon name="chevron-down" color={color.primary} size={21} />
-        </View>
+        </Animated.View>
       </Pressable>
-      {expanded && <View accessibilityRole="radiogroup" accessibilityLabel="Preferred city options">
+      {expanded && <Animated.View entering={quickReveal} accessibilityRole="radiogroup" accessibilityLabel="Preferred city options">
         {options.map(item => <CityChoice key={item.id ?? 'none'} city={item.id} name={item.name}
           region={item.state} selected={value === item.id} disabled={disabled} inset
           onPress={() => { onChange(item.id); setExpanded(false); }} />)}
-      </View>}
+      </Animated.View>}
     </View>
     <Text style={ui.small}>This is the starting city for hospital assistance. You can change it for a specific bill.</Text>
   </View>;
@@ -158,7 +163,6 @@ const useStyles = themedStyles(({ color }) => StyleSheet.create({
   cityGroup: { borderWidth: 1, borderColor: color.outline, borderRadius: radius.control, backgroundColor: color.card, overflow: 'hidden' },
   cityTrigger: { minHeight: 60, paddingVertical: 6, paddingStart: 8, paddingEnd: 11, gap: 9, flexDirection: 'row', alignItems: 'center' },
   cityTriggerExpanded: { backgroundColor: color.surfaceContainer },
-  flipped: { transform: [{ rotate: '180deg' }] },
   row: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 64, padding: 9,
     borderWidth: 1, borderColor: color.line, borderRadius: radius.control, backgroundColor: color.card },
   selected: { borderColor: color.primary, backgroundColor: color.primaryContainer },

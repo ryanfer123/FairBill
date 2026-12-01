@@ -3,6 +3,8 @@ import { Illustration } from './illustrations';
 import { font } from './typography';
 import { AppIcon } from './icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import Animated from 'react-native-reanimated';
+import { quickReveal } from './motion';
 import { requireOptionalNativeModule } from 'expo';
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Action, Draft, Receipt } from './api';
@@ -31,7 +33,7 @@ function CallGuide({ preview, followUp, letter }: { preview?: () => void; follow
     <Text style={ui.body}>Use your case script, then tell FairBill what happened for a next step.</Text>
     <Button label={open ? 'Hide call guide' : 'Guide me through the call'} icon={open ? 'chevron-up' : 'chevron-down'}
       tone="light" onPress={() => setOpen(value => !value)} />
-    {open && <>
+    {open && <Animated.View entering={quickReveal} style={ui.stack}>
       <Text style={ui.label}>What happened?</Text>
       {Object.entries(callPaths).map(([key, route]) => <Button key={key} label={route.label}
         icon={outcome === key ? 'check' : undefined} tone={outcome === key ? 'light' : 'ghost'}
@@ -44,7 +46,7 @@ function CallGuide({ preview, followUp, letter }: { preview?: () => void; follow
         {outcome === 'reference' && followUp && <Button label="Plan a billing follow-up" icon="arrow-right" tone="light" onPress={followUp} />}
         {outcome === 'unavailable' && letter && <Button label="Prepare a clarification email" icon="mail" tone="light" onPress={letter} />}
       </View>}
-    </>}
+    </Animated.View>}
   </Card>;
 }
 

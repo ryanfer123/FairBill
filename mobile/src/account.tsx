@@ -15,7 +15,7 @@ import { clearCoverageProfile } from './coverage-profile';
 import { Illustration } from './illustrations';
 import { ProfileAvatar } from './profile-avatar-icons';
 import Animated from 'react-native-reanimated';
-import { surfaceReveal } from './motion';
+import { quickReveal, surfaceReveal } from './motion';
 import { accountUser, cloudBuild, confirmSignInLink, readProfileIcon, requestSignInCode, restoreAccount, signOutAccount, verifySignInCode } from './cloud-auth';
 import { Button, Card, Divider, IconButton, Input, LoadingState, Mark, Message, Screen, SectionHeader, Sheet } from './ui';
 
@@ -144,9 +144,9 @@ const assistantTools = [
 ] as const;
 
 const releaseHighlights = [
-  { title: 'Find your next source check', icon: 'search', tone: 'action', detail: 'A reviewed case can suggest a published rate, an insurance document, or an official health scheme to check next.' },
-  { title: 'Review before opening Mail', icon: 'mail', tone: 'blue', detail: 'Choose a published hospital contact or enter your own, then confirm the recipient and exact draft.' },
-  { title: 'Follow a billing call guide', icon: 'phone-call', tone: 'lavender', detail: 'Get a next step based on what billing tells you, from previewing evidence to planning a follow-up.' },
+  { title: 'Subtle transitions', icon: 'layers', tone: 'blue', detail: 'See what changed when you pick a city, open an explanation, or move through coverage and bill review. FairBill follows your device’s Reduce Motion setting.' },
+  { title: 'Illustrated city choices', icon: 'search', tone: 'lavender', detail: 'Recognise each supported city by its landmark in Profile and the treatment city picker.' },
+  { title: 'Clearer contacts and privacy', icon: 'shield', tone: 'action', detail: 'Find helpline numbers, official portals, and links to manage your data.' },
 ] as const;
 
 function AssistantArchitecture() {
@@ -192,7 +192,7 @@ function ReleaseNotes() {
         <Mark size={46} />
         <View style={styles.modelBody}>
           {!!appVersion && <Text style={ui.kicker}>Version {appVersion}</Text>}
-          <Text accessibilityRole="header" style={ui.heading}>Find your next step</Text>
+          <Text accessibilityRole="header" style={ui.heading}>A smoother bill review</Text>
         </View>
       </View>
     </Card>
@@ -218,7 +218,7 @@ function ReleaseNotes() {
       <Text style={[ui.label, ui.grow]}>How the on-device assistant works</Text>
       <AppIcon name={showAssistant ? 'chevron-down' : 'chevron-right'} size={18} color={color.primary} />
     </Pressable>
-    {showAssistant && <AssistantArchitecture />}
+    {showAssistant && <Animated.View entering={quickReveal}><AssistantArchitecture /></Animated.View>}
   </>;
 }
 
@@ -394,6 +394,7 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
         <SectionHeader>FairBill</SectionHeader>
         {!!appVersion && <Text style={ui.small}>Version {appVersion}</Text>}
         <Text style={ui.body}>Review hospital charges and collect the evidence you want to share with billing.</Text>
+        <Button label="See what’s new" icon="arrow-right" tone="light" onPress={() => show('whatsNew')} />
       </Card>}
       {panel === 'invite' && <Card>
         <Input label="Tester invite code" accessibilityLabel="Tester invite code" value={invite} onChangeText={setInvite}

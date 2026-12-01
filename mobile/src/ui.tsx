@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Illustration } from './illustrations';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
+import { quickReveal } from './motion';
 import { font } from './typography';
 import { PaperGrain } from './paper-grain';
 
@@ -63,7 +64,8 @@ export function EmptyState({ children }: { children: ReactNode }) {
   return <Card><Text style={ui.body}>{children}</Text></Card>;
 }
 
-export function LoadingState({ label, detail, icon }: { label: string; detail?: string; icon?: IconName }) {
+export function LoadingState({ label, detail, icon, animateLabel = false }:
+  { label: string; detail?: string; icon?: IconName; animateLabel?: boolean }) {
   const { ui, color } = useFairBillTheme();
   const styles = useStyles();
   const reduceMotion = useReducedMotion();
@@ -72,10 +74,11 @@ export function LoadingState({ label, detail, icon }: { label: string; detail?: 
       {icon && <View style={styles.loadingIcon} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <AppIcon name={icon} size={20} color={color.primary} />
       </View>}
-      <View style={[ui.grow, styles.loadingCopy]}>
+      <Animated.View key={animateLabel ? label : undefined} entering={animateLabel ? quickReveal : undefined}
+        style={[ui.grow, styles.loadingCopy]}>
         <Text style={ui.label}>{label}</Text>
         {detail && <Text style={ui.small}>{detail}</Text>}
-      </View>
+      </Animated.View>
     </View>
     <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.progressTrack}>
       {reduceMotion ? <View style={styles.progressFill} />
@@ -167,7 +170,7 @@ export function ConfirmationOverlay({ confirmation }: { confirmation: SheetConfi
   }, []);
   return <View style={styles.confirmationBackdrop} accessibilityViewIsModal onAccessibilityEscape={confirmation.onKeep}>
     <ScrollView style={styles.confirmationScroll} contentContainerStyle={styles.confirmationInset}>
-      <View style={styles.confirmationCard}>
+      <Animated.View entering={quickReveal} style={styles.confirmationCard}>
         <View style={styles.confirmationIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <AppIcon name="alert-circle" size={22} color={color.question} />
         </View>
@@ -175,7 +178,7 @@ export function ConfirmationOverlay({ confirmation }: { confirmation: SheetConfi
         <Text style={ui.body}>{confirmation.detail}</Text>
         <Button label={confirmation.keep} onPress={confirmation.onKeep} />
         <Button label={confirmation.discard} tone="destructive" onPress={confirmation.onDiscard} />
-      </View>
+      </Animated.View>
     </ScrollView>
   </View>;
 }

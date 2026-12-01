@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { evidenceReveal } from './motion';
 import { Chip } from 'react-native-paper';
 import { accountUser } from './cloud-auth';
 import { cities, cityInfo, readCity, type City } from './india-cities';
@@ -9,7 +11,7 @@ import { CoverageReminder } from './coverage-reminder';
 import { coverageProfileAnswers, loadCoverageProfile } from './coverage-profile';
 import { HospitalChoices } from './hospital-choices';
 import { Illustration } from './illustrations';
-import { useFairBillTheme } from './theme';
+import { space, useFairBillTheme } from './theme';
 import { ActionBar, Badge, Button, Card, CurrencyText, Divider, Message, SectionHeader, Sheet } from './ui';
 
 const options: { id: Answer; label: string }[] = [
@@ -86,7 +88,7 @@ export function CoverageGuide({ onClose, initialCity, initialHospital = '' }:
         </Card>}
         {hasProfile && <Text style={ui.small}>For your own bill, use the details saved on this phone. For someone else, check without applying your profile.</Text>}
       </>}
-      {city && stage === 'questions' && <>
+      {city && stage === 'questions' && <Animated.View entering={evidenceReveal} style={styles.stage}>
         <View style={ui.stack}>
           <Text style={ui.small}>{location?.name}{campus ? ` · ${campus.name}` : ''}</Text>
           <SectionHeader>Which routes should you check first?</SectionHeader>
@@ -107,8 +109,8 @@ export function CoverageGuide({ onClose, initialCity, initialHospital = '' }:
           </View>)}
         </Card>
         <Button label="Change city or hospital" tone="ghost" onPress={() => move('location')} />
-      </>}
-      {city && stage === 'routes' && <>
+      </Animated.View>}
+      {city && stage === 'routes' && <Animated.View entering={evidenceReveal} style={styles.stage}>
         <View style={ui.stack}>
           <Text style={ui.small}>{location?.name}</Text>
           <SectionHeader>Coverage routes to check</SectionHeader>
@@ -141,7 +143,7 @@ export function CoverageGuide({ onClose, initialCity, initialHospital = '' }:
         <CoverageReminder />
         {!!questions.length && <Button label="Refine coverage options" tone="ghost" onPress={() => move('questions')} />}
         <Button label="Change city or hospital" tone="ghost" onPress={() => move('location')} />
-      </>}
+      </Animated.View>}
     </ScrollView>
     {stage !== 'routes' && <ActionBar>
       <Button label={stage === 'location' ? hasProfile ? 'Use my profile and check coverage' : 'Check coverage options' : 'Show coverage routes'}
@@ -159,6 +161,7 @@ export function CoverageGuide({ onClose, initialCity, initialHospital = '' }:
 }
 
 const styles = StyleSheet.create({
+  stage: { gap: space.section },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   option: { minHeight: 48, justifyContent: 'center' },
 });

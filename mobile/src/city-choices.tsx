@@ -1,4 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { quickReveal } from './motion';
 import { AppIcon } from './icons';
 import { Illustration } from './illustrations';
 import { cities, type City } from './india-cities';
@@ -21,7 +23,9 @@ export function CityChoice({ city, name, region, selected, onPress, disabled = f
       {!!region && <Text style={ui.small}>{region}</Text>}
     </View>
     <View style={[styles.radio, selected && styles.checked]}>
-      {selected && <AppIcon name="check" color={color.onPrimary} size={15} />}
+      {selected && <Animated.View entering={quickReveal} importantForAccessibility="no">
+        <AppIcon name="check" color={color.onPrimary} size={15} />
+      </Animated.View>}
     </View>
   </Pressable>;
 }

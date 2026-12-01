@@ -193,7 +193,7 @@ export function ReviewChange({ data, onEvidence, onRevision }:
   const stillOpen = item.findings.filter(finding => finding.status === 'active' && finding.check !== 'settlement');
   const evidence = unique(withdrawn.flatMap((finding) => finding.evidence));
   if (!first) return null;
-  return <View style={styles.withdrawal}>
+  return <Animated.View entering={evidenceReveal} style={styles.withdrawal}>
     <View style={ui.between}>
       <Illustration name="corrected" size={36} />
       <Text style={[ui.label, ui.grow]}>{withdrawn.length} {withdrawn.length === 1 ? 'question' : 'questions'} withdrawn</Text>
@@ -209,7 +209,7 @@ export function ReviewChange({ data, onEvidence, onRevision }:
     })} />
     {previous && <Button label="See previous check" tone="ghost" onPress={() => onRevision(previous)} />}
     <Button label="See current check" tone="ghost" onPress={() => onRevision(item)} />
-  </View>;
+  </Animated.View>;
 }
 
 export function FindingCard({ finding, onPress }: { finding: Finding; onPress: (entry: EvidenceView) => void }) {
