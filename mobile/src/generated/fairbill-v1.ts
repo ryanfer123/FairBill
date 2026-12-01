@@ -486,6 +486,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cases/{case_id}/price-lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Case Price Lookup */
+        post: operations["case_price_lookup_cases__case_id__price_lookup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cases/{case_id}/report-links": {
         parameters: {
             query?: never;
@@ -1323,6 +1340,43 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+        };
+        /** PriceFallback */
+        PriceFallback: {
+            /** Invoice Id */
+            invoice_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "hospital_quote" | "medicine_mrp";
+            /** Row Id */
+            row_id: string;
+        };
+        /** PriceLookup */
+        PriceLookup: {
+            /** Fallback */
+            fallback: components["schemas"]["PriceFallback"][];
+            /** Matches */
+            matches: components["schemas"]["PriceMatch"][];
+            /** Revision */
+            revision: number;
+            /** Source Unavailable */
+            source_unavailable: boolean;
+        };
+        /** PriceLookupInput */
+        PriceLookupInput: {
+            /** Revision */
+            revision: number;
+        };
+        /** PriceMatch */
+        PriceMatch: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "tariff" | "medicine_reference" | "hospital_quote";
+            result: components["schemas"]["PilotReview"];
         };
         /** Receipt */
         Receipt: {
@@ -4865,6 +4919,115 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Packet"];
                     "application/pdf": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    case_price_lookup_cases__case_id__price_lookup_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-FairBill-Invite"?: string | null;
+            };
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceLookupInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceLookup"];
                 };
             };
             /** @description Bad Request */

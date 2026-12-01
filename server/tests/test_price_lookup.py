@@ -1,0 +1,90 @@
+from datetime import date
+
+import pytest
+
+from fairbill import price_lookup
+from test_india_pilot import attach
+from test_v1_workflow import OTHER, client, new_case, operation
+
+BILL = "\n".join((
+    "Tata Memorial Hospital, Parel",
+    "Billing category: B",
+    "CHARGE|surgery|Grade I surgery|O161|2026-11-20|1|15000|15000",
+    "CHARGE|medicine|Paracetamol 500 mg tablet per tablet|RX01|2026-11-20|3|20|60",
+    "CHARGE|different|Metformin XR 500 mg tablet per tablet|RX02|2026-11-20|2|40|80",
+    "CHARGE|unknown|Diagnostic service|X15|2026-11-20|1|150|150",
+))
+QUOTE = "\n".join((
+    "Written hospital quote", "Tata Memorial Hospital, Parel", "Service date: 2026-11-20",
+    "X15 Diagnostic service INR 120.00 per service",
+))
+
+
+def lookup(client, case, **kwargs):
+    return client.post(f"/v1/cases/{case['id']}/price-lookup",
+                       json={"revision": case["revision"]}, **kwargs)
+
+
+def with_quote(client, case, quote=QUOTE):
+    case, quote_id = attach(client, case, "service_record", quote, confirm=False)
+    return operation(client, case, f"documents/{quote_id}/confirm", confirm_quote_text=True)
+
+
+def test_automatic_checks_use_real_pinned_catalog_rows_and_quote_excerpts(client, monkeypatch):
+    fetched = []
+    monkeypatch.setattr(price_lookup, "verified", lambda url, digest: fetched.append((url, digest)) or True)
+    case, invoice_id = attach(client, new_case(client, sample=False), "invoice", BILL)
+    case = with_quote(client, case)
+    response = lookup(client, case)
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["revision"] == case["revision"]
+    found = {group["kind"]: group["result"]["findings"][0] for group in data["matches"]}
+    assert found["tariff"]["reference_paise"] == 1_200_000
+    assert found["tariff"]["source_url"].endswith("#page=39")
+    assert found["medicine_reference"]["reference_paise"] == 279
+    assert found["medicine_reference"]["source_url"].endswith("#page=45")
+    assert "excludes applicable GST" in found["medicine_reference"]["detail"]
+    assert found["hospital_quote"]["reference_paise"] == 12000
+    assert found["hospital_quote"]["reference_record"]["quote"] == QUOTE.splitlines()[-1]
+    assert [(item["invoice_id"], item["kind"]) for item in data["fallback"]] == [(invoice_id, "medicine_mrp")]
+    assert [url for url, _ in fetched] == [price_lookup.TARIFF, price_lookup.NPPA]
+
+
+@pytest.mark.parametrize("bad_quote", [
+    QUOTE.replace("2026-11-20", "2026-11-21"),
+    QUOTE.replace("Parel", "ACTREC"),
+    QUOTE.replace("Diagnostic service", "A different service"),
+    QUOTE + "\nX15 Diagnostic service INR 100.00 per service",
+])
+def test_uncertain_quote_is_routed_to_fallback(client, monkeypatch, bad_quote):
+    monkeypatch.setattr(price_lookup, "verified", lambda *_: True)
+    case, _ = attach(client, new_case(client, sample=False), "invoice", BILL)
+    case = with_quote(client, case, bad_quote)
+    data = lookup(client, case).json()
+    assert all(group["kind"] != "hospital_quote" for group in data["matches"])
+    assert {row["kind"] for row in data["fallback"]} == {"hospital_quote", "medicine_mrp"}
+
+
+def test_refuses_stale_revision_private_other_case_and_unconfirmed_source(client, monkeypatch):
+    monkeypatch.setattr(price_lookup, "verified", lambda *_: pytest.fail("Unconfirmed case reached lookup."))
+    case, invoice_id = attach(client, new_case(client, sample=False), "invoice", BILL, confirm=False)
+    assert lookup(client, case, headers=OTHER).status_code == 404
+    assert lookup(client, case).status_code == 422
+    operation(client, case, f"documents/{invoice_id}/confirm")
+    assert lookup(client, case).status_code == 409
+
+
+def test_source_failure_and_out_of_scope_items_offer_manual_fallback(client, monkeypatch):
+    checks = []
+    monkeypatch.setattr(price_lookup, "verified", lambda url, _: checks.append(url) or False)
+    case, _ = attach(client, new_case(client, sample=False), "invoice", BILL)
+    result = price_lookup.lookup_prices(case, checked_on=date(2026, 12, 1))
+    assert not result.matches and result.source_unavailable
+    assert len(result.fallback) == 4 and len(checks) == 2
+    checks.clear()
+    wrong = BILL.replace("Billing category: B", "Billing category: B\nBilling category: A").replace(
+        "Paracetamol 500 mg tablet per tablet", "Paracetamol 650 mg tablets per pack")
+    case, _ = attach(client, new_case(client, sample=False), "invoice", wrong)
+    result = price_lookup.lookup_prices(case, checked_on=date(2026, 12, 1))
+    assert not result.matches and not result.source_unavailable and not checks

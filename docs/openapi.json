@@ -1923,6 +1923,104 @@
         "title": "PolicySource",
         "type": "object"
       },
+      "PriceFallback": {
+        "properties": {
+          "invoice_id": {
+            "title": "Invoice Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "hospital_quote",
+              "medicine_mrp"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "row_id": {
+            "title": "Row Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoice_id",
+          "row_id",
+          "kind"
+        ],
+        "title": "PriceFallback",
+        "type": "object"
+      },
+      "PriceLookup": {
+        "properties": {
+          "fallback": {
+            "items": {
+              "$ref": "#/components/schemas/PriceFallback"
+            },
+            "title": "Fallback",
+            "type": "array"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/PriceMatch"
+            },
+            "title": "Matches",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source_unavailable": {
+            "title": "Source Unavailable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revision",
+          "matches",
+          "fallback",
+          "source_unavailable"
+        ],
+        "title": "PriceLookup",
+        "type": "object"
+      },
+      "PriceLookupInput": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "PriceLookupInput",
+        "type": "object"
+      },
+      "PriceMatch": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "tariff",
+              "medicine_reference",
+              "hospital_quote"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/PilotReview"
+          }
+        },
+        "required": [
+          "kind",
+          "result"
+        ],
+        "title": "PriceMatch",
+        "type": "object"
+      },
       "Receipt": {
         "properties": {
           "action": {
@@ -7648,6 +7746,157 @@
           }
         ],
         "summary": "Packet"
+      }
+    },
+    "/cases/{case_id}/price-lookup": {
+      "post": {
+        "operationId": "case_price_lookup_cases__case_id__price_lookup_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-FairBill-Invite",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Fairbill-Invite"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceLookupInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceLookup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Case Price Lookup"
       }
     },
     "/cases/{case_id}/report-links": {

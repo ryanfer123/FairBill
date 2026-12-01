@@ -24,6 +24,7 @@ from ..document_media import MAX_PAGE_CHARS
 from ..documents import MAX_BYTES, ROW_TYPES, Kind
 from ..investigation import event, now
 from ..india_pilot import PilotInput, PilotReview, review_case
+from ..price_lookup import PriceLookup, PriceLookupInput, lookup_prices
 from ..rules import run_rules
 from ..sample import fixtures
 from . import models as m
@@ -132,7 +133,7 @@ def health(response: Response):
     if health_result["status"] != "ok":
         return JSONResponse(health_result, status_code=503)
     if current == "hosted":
-        features = ["india-review", "india-price-checks", "policy-lookup", "follow-ups", "guest-adoption", "outreach-consent"]
+        features = ["india-review", "india-price-checks", "auto-price-lookup", "policy-lookup", "follow-ups", "guest-adoption", "outreach-consent"]
         if report_links.enabled():
             features.append("report-links")
         response.headers["X-FairBill-Features"] = ", ".join(features)
@@ -463,6 +464,19 @@ def india_review(case_id: str, data: PilotInput, owner: Owner):
         return review_case(case, data)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+@app.post("/cases/{case_id}/price-lookup", response_model=PriceLookup)
+def case_price_lookup(case_id: str, data: PriceLookupInput, owner: Owner):
+    for_local()
+    case = assistance_case(case_id, data, owner)
+    if case["sample"] or not any(doc["kind"] == "invoice" and doc["confirmed"] for doc in case["documents"]):
+        raise HTTPException(422, "Confirm a hospital invoice before looking up prices.")
+    if any(not doc["confirmed"] for doc in case["documents"]):
+        raise HTTPException(422, "Confirm the remaining documents before looking up prices.")
+    result = lookup_prices(case)
+    assistance_case(case_id, data, owner)
+    return result
 
 
 def assistance_case(case_id, data, owner):

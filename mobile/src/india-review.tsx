@@ -17,13 +17,15 @@ import { Disclosure } from './disclosure';
 import { AppIcon } from './icons';
 import { useAdvancedReview } from './review-display';
 
-type PriceMode = 'tariff' | 'medicine_mrp' | 'hospital_quote';
-type Review = PriceMode | 'aid' | 'insurance';
+type ManualPriceMode = 'tariff' | 'medicine_mrp' | 'hospital_quote';
+type PriceMode = ManualPriceMode | 'medicine_reference';
+type Review = ManualPriceMode | 'aid' | 'insurance';
 type Category = 'NC' | 'C' | 'B' | 'A' | 'D' | 'FN' | 'F' | 'BP';
 type Result = components['schemas']['PilotReview'];
 export type PriceCheck = { key: string; caseId: string; mode: PriceMode; result: Result };
 const referenceLabels: Record<PriceMode, string> = {
   tariff: 'Published tariff', medicine_mrp: 'Printed price for billed units', hospital_quote: 'Hospital quote',
+  medicine_reference: 'NPPA ceiling before GST',
 };
 const categories: Category[] = ['NC', 'C', 'B', 'A', 'D', 'FN'];
 const medicineLookup = 'https://nppa.gov.in/en/pharma_sahi_daam';
@@ -47,9 +49,9 @@ function DocumentChoice({ choices, kind, value, setValue, busy }:
   </View>;
 }
 
-export function IndiaReview({ data, initial, initialUin, priceChecks = false, initialTreatment, initialQuoteId, onAddQuote, onPriceCheck, onClose }:
+export function IndiaReview({ data, initial, initialUin, priceChecks = false, initialTreatment, initialQuoteId, fallback, onAddQuote, onPriceCheck, onClose }:
   { data: Case; initial: Review; initialUin?: PolicyVersion; priceChecks?: boolean; initialTreatment?: TreatmentSelection;
-    initialQuoteId?: string; onAddQuote?: (quoteTreatment?: TreatmentSelection) => void;
+    initialQuoteId?: string; fallback?: components['schemas']['PriceFallback'][]; onAddQuote?: (quoteTreatment?: TreatmentSelection) => void;
     onPriceCheck?: (check: PriceCheck) => void; onClose: () => void }) {
   const { ui, color } = useFairBillTheme();
   const styles = useStyles();
@@ -73,7 +75,8 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
   const [previewQuoteLine, setPreviewQuoteLine] = useState<boolean>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const choices = (kind: Kind) => data.documents.filter((doc) => doc.confirmed && doc.kind === kind);
+  const choices = (kind: Kind) => data.documents.filter(doc => doc.confirmed && doc.kind === kind &&
+    (kind !== 'invoice' || !fallback || fallback.some(row => row.invoice_id === doc.id)));
   const id = (kind: Kind) => selected[kind] ?? (choices(kind).length === 1 ? choices(kind)[0]?.id : undefined);
   const invoice = id('invoice');
   const policy = id('policy');
@@ -88,7 +91,8 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
   const publishedSource = campus ? hospitalTariffLinks[campus.id] : undefined;
   const priceRows = choices('invoice').find(document => document.id === invoice)?.rows.filter(row =>
     row.type === 'charge' && row.received !== false && row.units != null && row.unit_price != null &&
-    row.amount === row.units * row.unit_price) ?? [];
+    row.amount === row.units * row.unit_price && (!fallback || fallback.some(item =>
+      item.kind === mode && item.invoice_id === invoice && item.row_id === row.id))) ?? [];
   const matching = priceRows.filter(row => row.description.toLowerCase().includes(chargeSearch.trim().toLowerCase()));
   const chosenCharge = priceRows.find(row => row.id === rowId);
   let mrp: number | null = null;
@@ -132,7 +136,7 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
     finally { setBusy(false); }
   }
 
-  const modes = pricingOnly ? [
+  const modes = fallback ? [] : pricingOnly ? [
     { id: 'tariff', label: 'Published rates' }, { id: 'hospital_quote', label: 'Hospital quote' },
     { id: 'medicine_mrp', label: 'Medicine pack price' },
   ] as const : [
@@ -141,20 +145,20 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
   ] as const;
   return <Sheet title="India source review" onClose={() => { if (!busy) onClose(); }}>
     <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
-      {pricingOnly && <View style={ui.row}>
+      {pricingOnly && !fallback && <View style={ui.row}>
         <ReviewArt name="price-check" size={62} />
         <View style={ui.grow}>
           <Text accessibilityRole="header" style={ui.heading}>Choose a source</Text>
         </View>
       </View>}
-      <View style={styles.modePicker} accessibilityRole="radiogroup">{modes.map(item => <Pressable key={item.id} accessibilityRole="radio"
+      {modes.length > 0 && <View style={styles.modePicker} accessibilityRole="radiogroup">{modes.map(item => <Pressable key={item.id} accessibilityRole="radio"
         accessibilityLabel={item.label} disabled={busy} accessibilityState={{ checked: mode === item.id, disabled: busy }}
         style={[styles.mode, mode === item.id && styles.modeSelected]} onPress={() => {
           setMode(item.id); setCategory(undefined); setConfirmed(false); setPreviewQuoteLine(undefined); clear();
         }}>
         <Text style={[ui.label, ui.grow]}>{item.label}</Text>
         <AppIcon name={mode === item.id ? 'check-circle' : 'circle'} size={18} color={color.primary} />
-      </Pressable>)}</View>
+      </Pressable>)}</View>}
       <Card>
         <SectionHeader>{quote ? 'Compare a hospital quote' : medicine ? 'Compare a medicine charge'
           : mode === 'insurance' ? 'New India Mediclaim' : 'Tata Memorial Hospital, Parel'}</SectionHeader>
@@ -253,7 +257,8 @@ export function PriceCheckDetails({ result, mode }: { result: Result; mode?: Pri
   const [sourceVisibility, setSourceVisibility] = useState<Record<number, boolean>>({});
   const [error, setError] = useState('');
   return <>
-    {(advancedReview || !mode || !result.findings.length) && <CurrencyText style={ui.body}>{result.note}</CurrencyText>}
+    {(advancedReview || !mode || mode === 'medicine_reference' || !result.findings.length) &&
+      <CurrencyText style={ui.body}>{result.note}</CurrencyText>}
     {result.findings.map((finding, i) => <Card key={`${finding.citation}-${i}`}>
       <SectionHeader>{finding.title}</SectionHeader>
       {!mode && <CurrencyText style={ui.body}>{finding.detail}</CurrencyText>}

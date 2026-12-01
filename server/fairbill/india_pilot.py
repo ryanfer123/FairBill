@@ -150,7 +150,7 @@ def record(doc, row):
     return RecordLine(document_id=doc["id"], page=row["page"], line=row["line"], quote=excerpt(doc, row))
 
 
-def compare_parel_rates(invoice, category):
+def compare_parel_rates(invoice, category, verified_through=TARIFF_VERIFIED_THROUGH):
     findings = []
     for row in invoice["rows"]:
         code = row["code"].upper()
@@ -171,9 +171,9 @@ def compare_parel_rates(invoice, category):
             name = "Published daily rate" if unit == "day" else "Published charge"
             page = 1
         units = row["units"]
-        if not TARIFF_FROM <= start <= TARIFF_VERIFIED_THROUGH:
+        if not TARIFF_FROM <= start <= verified_through:
             continue
-        if unit == "day" and units > (TARIFF_VERIFIED_THROUGH - start + timedelta(days=1)).days:
+        if unit == "day" and units > (verified_through - start + timedelta(days=1)).days:
             continue
         if unit in ("registration", "card reissue", "service") and units != 1:
             continue

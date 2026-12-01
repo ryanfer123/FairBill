@@ -24,6 +24,8 @@ import { clearCaseGoal, loadCaseGoal, saveCaseGoal } from '../../src/case-goal';
 import { Assistance, AssistanceSources } from '../../src/assistance';
 import { CoverageGuide } from '../../src/coverage-guide';
 import { IndiaReview, PriceCheckDetails, type PriceCheck } from '../../src/india-review';
+import { AutomaticPriceReview, usePriceLookup, type ManualFallback } from '../../src/auto-price-review';
+import { ReviewTools, ReviewToolsButton } from '../../src/review-tools';
 import { useAdvancedReview } from '../../src/review-display';
 import { SourceSuggestionCard } from '../../src/source-suggestion-card';
 import type { PolicyVersion, SourceSuggestion, TreatmentSelection } from '../../src/source-suggestions';
@@ -45,8 +47,9 @@ type QuoteContinuation = { treatment?: TreatmentSelection };
 type Overlay = { type: 'intake'; kind?: Kind; quote?: QuoteContinuation }
   | { type: 'review'; id: string; rowId?: string; returnTo?: EvidenceOverlay; quote?: QuoteContinuation } | EvidenceOverlay
   | { type: 'assistant' } | { type: 'assistance' } | { type: 'scheme-guide'; city?: TreatmentSelection['city']; hospital?: string }
+  | { type: 'price-lookup'; quote?: QuoteContinuation; quoteId?: string } | { type: 'review-tools' }
   | { type: 'hospital-source'; treatment: TreatmentSelection }
-  | { type: 'india-review'; uin?: PolicyVersion; initial?: 'insurance' | 'hospital_quote'; quote?: QuoteContinuation; quoteId?: string } | { type: 'india-aid' }
+  | { type: 'india-review'; uin?: PolicyVersion; initial?: 'insurance' | ManualFallback; quote?: QuoteContinuation; quoteId?: string; fallback?: ManualFallback } | { type: 'india-aid' }
   | { type: 'follow-ups'; initialTitle?: string } | { type: 'revision'; revision: History } | { type: 'action'; action: Action; animateDraft?: boolean } | { type: 'packet'; lines: string[]; revision: number };
 type Tab = 'Review' | 'Evidence' | 'Timeline' | 'Act';
 const tabLabel: Record<Tab, string> = { Review: 'Review', Evidence: 'Evidence', Timeline: 'Timeline', Act: 'Next steps' };
@@ -64,6 +67,7 @@ export default function CaseScreen() {
   const [versioned, setVersioned] = useState(false);
   const [indiaReview, setIndiaReview] = useState(false);
   const [indiaPriceChecks, setIndiaPriceChecks] = useState(false);
+  const [autoPriceLookup, setAutoPriceLookup] = useState(false);
   const [policyLookup, setPolicyLookup] = useState(false);
   const [reportLinks, setReportLinks] = useState(false);
   const [followUps, setFollowUps] = useState(false);
@@ -78,7 +82,6 @@ export default function CaseScreen() {
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('Review');
   const advancedReview = useAdvancedReview();
-  const [reviewToolsOpen, setReviewToolsOpen] = useState(false);
   const [calculationOpen, setCalculationOpen] = useState<boolean>();
   const [resolvedOpen, setResolvedOpen] = useState<boolean>();
   const [priceDetailsOpen, setPriceDetailsOpen] = useState<boolean>();
@@ -130,6 +133,7 @@ export default function CaseScreen() {
       setVersioned(backend.prefix === '/v1');
       setIndiaReview(backend.indiaReview === true);
       setIndiaPriceChecks(backend.indiaPriceChecks === true);
+      setAutoPriceLookup(backend.autoPriceLookup === true);
       setPolicyLookup(backend.policyLookup === true);
       setReportLinks(backend.reportLinks === true);
       setFollowUps(backend.followUps === true);
@@ -142,6 +146,9 @@ export default function CaseScreen() {
   useEffect(() => {
     if (reviewId) return () => forgetDocumentPreview(id, reviewId);
   }, [id, reviewId]);
+  const lookupRevision = autoPriceLookup && cloudBuild && data?.id === id && !data.sample &&
+    data.documents.some(doc => doc.kind === 'invoice') && data.documents.every(doc => doc.confirmed) ? data.revision : undefined;
+  const priceLookup = usePriceLookup(id, lookupRevision);
 
   async function update(label: string, suffix: string, body: object | FormData, method: 'POST' | 'PATCH' = 'POST') {
     if (working.current) throw new Error('An action is already in progress.');
@@ -200,7 +207,10 @@ export default function CaseScreen() {
   function openSource(suggestion: SourceSuggestion) {
     if (!canAct || working.current) return;
     const { action } = suggestion;
-    if (action.type === 'tariff') setOverlay({ type: 'india-review' });
+    if (action.type === 'tariff') {
+      if (autoPriceLookup) openPrices();
+      else setOverlay({ type: 'india-review' });
+    }
     else if (action.type === 'insurance') setOverlay({ type: 'india-review', uin: action.uin });
     else if (action.type === 'schemes') setOverlay({ type: 'scheme-guide', city: action.city, hospital: action.hospital });
     else if (action.type === 'hospital') setOverlay({ type: 'hospital-source', treatment: action });
@@ -299,7 +309,9 @@ export default function CaseScreen() {
       { revision, rows, ...(quoteText ? { confirm_quote_text: true } : {}) });
     if (reviewing.kind === 'invoice') void checkConfirmedBill(confirmed, owner).catch(() => undefined);
     if (reviewing.kind === 'service_record' && overlay?.type === 'review' && overlay.quote) {
-      setOverlay({ type: 'india-review', initial: 'hospital_quote', quote: overlay.quote, quoteId: reviewing.id });
+      setOverlay(autoPriceLookup
+        ? { type: 'price-lookup', quote: overlay.quote, quoteId: reviewing.id }
+        : { type: 'india-review', initial: 'hospital_quote', quote: overlay.quote, quoteId: reviewing.id });
     } else setOverlay(undefined);
     setTab('Review');
   }
@@ -356,10 +368,11 @@ export default function CaseScreen() {
 
   const live = cloudBuild && !data.sample;
   const canAddEvidence = !hostedBuild && !(cloudBuild && data.sample);
-  const currentPriceResults = priceResults.filter(item => item.caseId === id && item.result.revision === revision);
+  const currentPriceResults = [...priceLookup.matches, ...priceResults.filter(item => item.caseId === id && item.result.revision === revision)];
   const priceFindings = currentPriceResults.flatMap(item => item.result.findings);
   const pricesAbove = priceFindings.filter(finding => (finding.difference_paise ?? 0) > 0).length;
-  const priceSummary = pricesAbove ? `${pricesAbove} ${pricesAbove === 1 ? 'comparison' : 'comparisons'} above the reference price`
+  const priceSummary = autoPriceLookup ? `${priceFindings.length} matched ${priceFindings.length === 1 ? 'charge' : 'charges'}`
+    : pricesAbove ? `${pricesAbove} ${pricesAbove === 1 ? 'comparison' : 'comparisons'} above the reference price`
     : priceFindings.length ? 'No compared amount is above its reference price'
       : 'No matching reference price for these charges';
   const openQuestions = billingFindings.filter(finding => finding.status !== 'withdrawn');
@@ -401,7 +414,8 @@ export default function CaseScreen() {
   };
 
   function openPrices() {
-    setOverlay({ type: 'india-review', initial: treatment?.hospital === 'tata-parel' ? undefined : 'hospital_quote' });
+    setOverlay(autoPriceLookup ? { type: 'price-lookup' }
+      : { type: 'india-review', initial: treatment?.hospital === 'tata-parel' ? undefined : 'hospital_quote' });
   }
 
   function rememberPriceCheck(check: PriceCheck) {
@@ -482,13 +496,16 @@ export default function CaseScreen() {
             <ReviewArt name="price-check" size={52} />
             <View style={ui.grow}>
               <Text style={ui.label}>Check prices</Text>
-              {advancedReview && <Text style={ui.small}>Published rates, hospital quotes and medicine packs</Text>}
+              {autoPriceLookup && <Text style={ui.small}>{priceLookup.result
+                ? (priceLookup.matches.length ? priceSummary : 'No matching price found')
+                : priceLookup.failed ? 'Lookup unavailable' : 'Checking official prices…'}</Text>}
+              {!autoPriceLookup && advancedReview && <Text style={ui.small}>Published rates, hospital quotes and medicine packs</Text>}
             </View>
             <AppIcon name="chevron-right" size={18} color={color.primary} />
           </View>
         </TouchableRipple>}
         {live && indiaPriceChecks && currentPriceResults.length > 0 && <View style={ui.stack}>
-          <Text accessibilityLiveRegion="polite" style={ui.label}>{priceSummary}</Text>
+          {!autoPriceLookup && <Text accessibilityLiveRegion="polite" style={ui.label}>{priceSummary}</Text>}
           <Disclosure label="See price comparisons" open={priceDetailsOpen ?? advancedReview}
             onToggle={() => setPriceDetailsOpen(value => !(value ?? advancedReview))}>
             {currentPriceResults.map(item => <PriceCheckDetails key={item.key} result={item.result} mode={item.mode} />)}
@@ -519,17 +536,7 @@ export default function CaseScreen() {
             onPress={() => { void update('sample-order', '/documents/sample-order', { revision }).then(reviewNew).catch(report); }} />
         </Card>}
         {(showAssistance || canCheckPolicy || canAddSettlement || manageFollowUps || suggestedSources) &&
-          <Disclosure label="More review tools" open={reviewToolsOpen} onToggle={() => setReviewToolsOpen(value => !value)}>
-            {canAddSettlement && <Button label="Add settlement advice" icon="file-plus" tone="light" disabled={!!busy}
-              onPress={() => setOverlay({ type: 'intake', kind: 'settlement' })} />}
-            {canCheckPolicy && <Button label={indiaPriceChecks ? 'Check issued policy' : 'Check hospital prices and policy'}
-              icon="search" tone="light" disabled={!!busy}
-              onPress={() => setOverlay({ type: 'india-review', initial: indiaPriceChecks ? 'insurance' : undefined })} />}
-            {showAssistance && <Button label={live ? 'Help with paying' : 'Check assistance'} icon="heart" tone="light" disabled={!!busy}
-              onPress={() => setOverlay({ type: 'assistance' })} />}
-            {manageFollowUps}
-            {suggestedSources}
-          </Disclosure>}
+          <ReviewToolsButton disabled={!!busy} onPress={() => setOverlay({ type: 'review-tools' })} />}
       </>}
       {live && followUps && activeTab === 'Act' && <Card tone="tonal">
         <SectionHeader>Follow-ups</SectionHeader>
@@ -606,13 +613,27 @@ export default function CaseScreen() {
     {live && overlay?.type === 'hospital-source' && <AssistanceSources onClose={close} treatment={overlay.treatment}
       lookup={policyLookup ? { caseId: id, revision, onRefreshCase: refresh } : undefined}
       onCategoryReview={indiaReview ? () => setOverlay({ type: 'india-aid' }) : undefined} />}
+    {overlay?.type === 'review-tools' && <ReviewTools onClose={close} tools={[
+      ...(showAssistance ? [{ label: live ? 'Help with paying' : 'Check assistance', icon: 'heart' as const,
+        action: () => setOverlay({ type: 'assistance' }) }] : []),
+      ...(canAddSettlement ? [{ label: 'Add settlement advice', icon: 'file-plus' as const,
+        action: () => setOverlay({ type: 'intake', kind: 'settlement' }) }] : []),
+      ...(canCheckPolicy ? [{ label: indiaPriceChecks ? 'Check issued policy' : 'Check hospital prices and policy',
+        icon: 'shield' as const, action: () => setOverlay({ type: 'india-review', initial: indiaPriceChecks ? 'insurance' : undefined }) }] : []),
+      ...(manageFollowUps ? [{ label: 'Manage follow-ups', icon: 'receipt' as const,
+        action: () => setOverlay({ type: 'follow-ups' }) }] : []),
+    ]}>{suggestedSources}</ReviewTools>}
+    {live && overlay?.type === 'price-lookup' && <AutomaticPriceReview lookup={priceLookup} onClose={close}
+      onFallback={kind => setOverlay({ type: 'india-review', initial: kind, fallback: kind,
+        quote: overlay.quote, quoteId: overlay.quoteId })} />}
     {live && overlay?.type === 'india-review' && <IndiaReview data={data}
       initial={overlay.initial ?? (overlay.uin ? 'insurance' : 'tariff')}
       priceChecks={indiaPriceChecks} initialUin={overlay.uin} initialTreatment={overlay.quote?.treatment ?? treatment}
       initialQuoteId={overlay.quoteId}
+      fallback={overlay.fallback ? (priceLookup.result?.fallback ?? []).filter(item => item.kind === overlay.fallback) : undefined}
       onAddQuote={(quoteTreatment) => setOverlay({ type: 'intake', kind: 'service_record', quote: { treatment: quoteTreatment } })}
       onPriceCheck={rememberPriceCheck}
-      onClose={close} />}
+      onClose={overlay.fallback ? () => setOverlay({ type: 'price-lookup', quote: overlay.quote, quoteId: overlay.quoteId }) : close} />}
     {live && overlay?.type === 'india-aid' && <IndiaReview data={data} initial="aid"
       onClose={() => setOverlay({ type: 'assistance' })} />}
     {overlay?.type === 'assistance' && (live ? (policyLookup

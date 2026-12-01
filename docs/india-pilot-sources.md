@@ -1,6 +1,12 @@
 # India pilot sources
 
-Parel tariff rechecked 1 December 2026. FairBill compares selected Tata Memorial Parel charges, including surgery, theatre, anesthesia and other procedure fees, and checks specific New India Mediclaim clauses. A comparison requires the patient to confirm the source applies to their documents.
+Parel tariff rechecked 1 December 2026. FairBill compares selected Tata Memorial Parel charges, including surgery, theatre, anesthesia and other procedure fees, and checks specific New India Mediclaim clauses. Automatic price lookup starts after the patient confirms the case documents.
+
+## Automatic price lookup
+
+The lookup checks the official public PDFs against verified file hashes before using their rates. It matches supported Parel codes when the campus, billing category, service date and quantity agree. It also checks five precisely identified single-ingredient formulations against [NPPA’s S.O. 1575(E)](https://nppa.gov.in/storage/uploads/tender/0fd8be342c35d5a46a13b281cadc5e4f.pdf#page=45) for service dates from 1 April through 1 December 2026. That reference is a ceiling before applicable GST. The comparison is separate from the printed pack MRP and the amount owed.
+
+If an official rate cannot be matched, FairBill checks confirmed Parel estimates for a matching campus, service date, charge code and description with one clearly stated unit price. For an unmatched charge, the app offers the applicable quote or pack-label form. The public requests contain only fixed source URLs. Matching and arithmetic happen in FairBill.
 
 | Review | Official source | Match before showing a finding |
 | --- | --- | --- |
