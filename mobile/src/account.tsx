@@ -144,9 +144,9 @@ const assistantTools = [
 ] as const;
 
 const releaseHighlights = [
-  { title: 'Subtle transitions', icon: 'layers', tone: 'blue', detail: 'See what changed when you pick a city, open an explanation, or move through coverage and bill review. FairBill follows your device’s Reduce Motion setting.' },
-  { title: 'Illustrated city choices', icon: 'search', tone: 'lavender', detail: 'Recognise each supported city by its landmark in Profile and the treatment city picker.' },
-  { title: 'Clearer contacts and privacy', icon: 'shield', tone: 'action', detail: 'Find helpline numbers, official portals, and links to manage your data.' },
+  { title: 'Easier case browsing', icon: 'folder', tone: 'blue', detail: 'Find View all cases below your recent cases, and Load more cases at the end of the full list when another page is available.' },
+  { title: 'Hospital-specific next steps', icon: 'search', tone: 'lavender', detail: 'Confirm the treatment campus to see relevant assistance, official sources, and local coverage checks.' },
+  { title: 'Clearer progress and drafts', icon: 'layers', tone: 'action', detail: 'See when FairBill is reading a bill or preparing a suggestion. Email and call drafts reveal the finished wording, with an option to show it all immediately.' },
 ] as const;
 
 function AssistantArchitecture() {
@@ -192,7 +192,7 @@ function ReleaseNotes() {
         <Mark size={46} />
         <View style={styles.modelBody}>
           {!!appVersion && <Text style={ui.kicker}>Version {appVersion}</Text>}
-          <Text accessibilityRole="header" style={ui.heading}>A smoother bill review</Text>
+          <Text accessibilityRole="header" style={ui.heading}>Clearer next steps for your bill</Text>
         </View>
       </View>
     </Card>

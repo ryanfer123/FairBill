@@ -170,6 +170,11 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
   const retryMore = !!error && pageCursor !== undefined && failedCursor === pageCursor;
   const showPageAction = pageCursor !== undefined && (!error || retryMore);
 
+  function toggleView() {
+    setOptions(undefined);
+    setFull(value => !value);
+  }
+
   const renderCase = (item: CasePage['cases'][number], featured = false) => <CaseListRow key={item.id} item={item}
     label={labels[item.id]} featured={featured} onRename={() => {
       setOptions(undefined);
@@ -209,12 +214,7 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
         </Pressable>;
       })}
     </View>
-    {(library.canShowAll || library.canShowRecent) && <Button
-      label={full ? 'Show recent cases' : 'View all cases'} tone="light"
-      icon={full ? 'chevron-up' : 'arrow-right'} onPress={() => {
-        setOptions(undefined);
-        setFull(value => !value);
-      }} />}
+    {library.canShowRecent && <Button label="Show recent cases" tone="light" icon="chevron-up" onPress={toggleView} />}
     {refreshing && <LoadingState label="Refreshing cases" />}
     {error && !pendingDelete && !labelDraft ? <><Message text={error} />
       {failedCursor !== undefined && !retryMore && <Button label="Retry" icon="refresh-cw" onPress={() => void load(failedCursor)} />}
@@ -228,6 +228,7 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
         {!archiveView && <SectionHeader>{full ? 'All cases' : 'Recent cases'}</SectionHeader>}
         {library.rows.map(item => renderCase(item))}
       </>}
+      {library.canShowAll && <Button label="View all cases" tone="light" icon="arrow-right" onPress={toggleView} />}
       {!busy && !error && !hasMatches && <View style={styles.empty}>
         {archiveView ? <CaseTray /> : <ReviewArt name="casebook" />}
         <Text accessibilityRole="header" style={ui.heading}>{archiveView && filter === 'all' ? 'No archived cases here'
