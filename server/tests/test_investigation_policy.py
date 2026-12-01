@@ -259,3 +259,17 @@ def test_teacher_data_uses_verified_labels_and_a_matched_control(tmp_path):
     audit = json.loads((directory / "teacher-audit.json").read_text())
     assert audit["rejected"] > 0
     assert sum(a[1] != b[1] for a, b in zip(control, distilled, strict=True)) == audit["differs_from_rules"] > 0
+
+
+def test_hospital_source_training_holds_out_complete_tool_combinations():
+    from evals.gemma_source_training import hospital_examples
+
+    splits = hospital_examples()
+    combinations = {
+        name: {frozenset(menu) for _, menu, _ in examples}
+        for name, examples in splits.items()
+    }
+    assert not combinations["test"] & (combinations["train"] | combinations["valid"])
+    assert not combinations["train"] & combinations["valid"]
+    assert len(splits["test"]) == 16
+    assert any(len(menu) == 4 and target == "source_hospital" for target, menu, _ in splits["test"])

@@ -23,7 +23,7 @@ import { Assistance, AssistanceSources } from '../../src/assistance';
 import { CoverageGuide } from '../../src/coverage-guide';
 import { IndiaReview } from '../../src/india-review';
 import { SourceSuggestionCard } from '../../src/source-suggestion-card';
-import type { PolicyVersion, SourceSuggestion } from '../../src/source-suggestions';
+import type { PolicyVersion, SourceSuggestion, TreatmentSelection } from '../../src/source-suggestions';
 import { ReportLinks } from '../../src/report-links';
 import { FollowUps } from '../../src/follow-ups';
 import { accountUser, cloudBuild } from '../../src/cloud-auth';
@@ -39,7 +39,8 @@ import { ActionBar, Badge, Button, Card, CurrencyText, Divider, EmptyState, Icon
 
 type EvidenceOverlay = { type: 'evidence'; entry: EvidenceView; returnTo?: History };
 type Overlay = { type: 'intake'; kind?: Kind } | { type: 'review'; id: string; rowId?: string; returnTo?: EvidenceOverlay } | EvidenceOverlay
-  | { type: 'assistant' } | { type: 'assistance' } | { type: 'scheme-guide' } | { type: 'india-review'; uin?: PolicyVersion } | { type: 'india-aid' }
+  | { type: 'assistant' } | { type: 'assistance' } | { type: 'scheme-guide'; city?: TreatmentSelection['city']; hospital?: string }
+  | { type: 'hospital-source'; treatment: TreatmentSelection } | { type: 'india-review'; uin?: PolicyVersion } | { type: 'india-aid' }
   | { type: 'follow-ups'; initialTitle?: string } | { type: 'revision'; revision: History } | { type: 'action'; action: Action } | { type: 'packet'; lines: string[]; revision: number };
 type Tab = 'Review' | 'Evidence' | 'Timeline' | 'Act';
 const tabLabel: Record<Tab, string> = { Review: 'Review', Evidence: 'Evidence', Timeline: 'Timeline', Act: 'Next steps' };
@@ -74,6 +75,8 @@ export default function CaseScreen() {
   const nextDocument = useSupportingDocument(!hostedBuild && data?.id === id ? data : undefined,
     preferredEvidence, tab === 'Act');
   const [overlay, setOverlay] = useState<Overlay>();
+  const [selection, setSelection] = useState<{ caseId: string; revision: number; treatment: TreatmentSelection }>();
+  const treatment = selection?.caseId === id && selection.revision === data?.revision ? selection.treatment : undefined;
   const [assistantPlan, setAssistantPlan] = useState<SavedPlan>();
   const [directed, setDirected] = useState(false);
   const [revealedRevision, setRevealedRevision] = useState<number>();
@@ -181,7 +184,8 @@ export default function CaseScreen() {
     const { action } = suggestion;
     if (action.type === 'tariff') setOverlay({ type: 'india-review' });
     else if (action.type === 'insurance') setOverlay({ type: 'india-review', uin: action.uin });
-    else if (action.type === 'schemes') setOverlay({ type: 'scheme-guide' });
+    else if (action.type === 'schemes') setOverlay({ type: 'scheme-guide', city: action.city, hospital: action.hospital });
+    else if (action.type === 'hospital') setOverlay({ type: 'hospital-source', treatment: action });
     else if (action.type === 'intake') setOverlay({ type: 'intake', kind: action.kind });
     else setTab('Evidence');
   }
@@ -462,7 +466,9 @@ export default function CaseScreen() {
       {activeTab === 'Act' && canAct && <CaseActions data={data} busy={busy} live={live}
         prepare={(item) => void prepare(item)} preview={() => void previewPacket()} />}
       {live && canAct && (activeTab === 'Review' || activeTab === 'Act') && <SourceSuggestionCard data={data}
-        supportsReview={indiaReview} busy={!!busy} onOpen={openSource} />}
+        supportsReview={indiaReview} busy={!!busy} treatment={treatment}
+        onTreatmentChange={(choice) => setSelection({ caseId: id, revision, treatment: choice })}
+        onOpen={openSource} />}
       {activeTab === 'Evidence' && <>
         <Text accessibilityRole="header" style={ui.title}>Evidence</Text>
         {nextDocument && <Card tone="tonal">
@@ -522,7 +528,11 @@ export default function CaseScreen() {
     </Sheet>}
     {live && followUps && overlay?.type === 'follow-ups' &&
       <FollowUps data={data} initialTitle={overlay.initialTitle} onUpdate={setData} onClose={close} />}
-    {live && overlay?.type === 'scheme-guide' && <CoverageGuide onClose={close} />}
+    {live && overlay?.type === 'scheme-guide' && <CoverageGuide onClose={close}
+      initialCity={overlay.city} initialHospital={overlay.hospital} />}
+    {live && overlay?.type === 'hospital-source' && <AssistanceSources onClose={close} treatment={overlay.treatment}
+      lookup={policyLookup ? { caseId: id, revision, onRefreshCase: refresh } : undefined}
+      onCategoryReview={indiaReview ? () => setOverlay({ type: 'india-aid' }) : undefined} />}
     {live && overlay?.type === 'india-review' && <IndiaReview data={data} initial={overlay.uin ? 'insurance' : 'tariff'}
       initialUin={overlay.uin} onClose={close} />}
     {live && overlay?.type === 'india-aid' && <IndiaReview data={data} initial="aid"

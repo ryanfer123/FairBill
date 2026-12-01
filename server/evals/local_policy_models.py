@@ -74,7 +74,7 @@ def action_prompt(menu):
               f"{facts}\nAvailable actions:\n{options}")
 
 class Gemma:
-    def __init__(self, binary, weights, sha256, *, request_timeout=8, backend="cpu", stderr=DEVNULL):
+    def __init__(self, binary, weights, sha256, *, adapter=None, request_timeout=8, backend="cpu", stderr=DEVNULL):
         cold_start = monotonic()
         check_file(weights, sha256)
         with socket.socket() as listener:
@@ -84,7 +84,8 @@ class Gemma:
         self.opener = build_opener(ProxyHandler({}))
         start = monotonic()
         device = ["--device", "MTL0", "-ngl", "999"] if backend == "metal" else ["-ngl", "0"]
-        self.proc = Popen([binary, "-m", weights, "--host", "127.0.0.1", "--port", str(port),
+        lora = ["--lora", adapter] if adapter is not None else []
+        self.proc = Popen([binary, "-m", weights, *lora, "--host", "127.0.0.1", "--port", str(port),
                            "-c", "1024", "-np", "1", "-t", "4", *device,
                            "--reasoning", "off", "--no-webui"], stdout=DEVNULL, stderr=stderr)
         self.rss = None
@@ -118,12 +119,10 @@ class Gemma:
                 self.rss = max(self.rss or 0.0, round(int(sample) / 1024, 1))
             self.stop_sampling.wait(0.1)
 
-    def __call__(self, menu):
-        from .investigation_policy import Decision
+    def select_action(self, prompt, actions):
 
-        schema = {"type": "object", "properties": {"action": {"type": "string", "enum": menu.actions}},
+        schema = {"type": "object", "properties": {"action": {"type": "string", "enum": actions}},
                   "required": ["action"], "additionalProperties": False}
-        prompt = action_prompt(menu)
         payload = {"messages": [{"role": "user", "content": prompt}], "max_tokens": 32,
                    "temperature": 0, "chat_template_kwargs": {"enable_thinking": False},
                    "response_format": {"type": "json_schema", "schema": schema}}
@@ -143,8 +142,14 @@ class Gemma:
         except (KeyError, IndexError, TypeError, ValueError):
             return None
         if not isinstance(result, dict) or set(result) != {"action"} or not isinstance(result["action"], str):
-            return Decision(menu.revision, "invalid")
-        return Decision(menu.revision, result["action"])
+            return "invalid"
+        return result["action"]
+
+    def __call__(self, menu):
+        from .investigation_policy import Decision
+
+        action = self.select_action(action_prompt(menu), menu.actions)
+        return Decision(menu.revision, action) if action is not None else None
 
     def close(self):
         self.stop_sampling.set()

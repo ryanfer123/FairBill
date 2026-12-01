@@ -1,6 +1,8 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { sourceSuggestions } = require(process.env.FAIRBILL_COMPILED_SOURCE_SUGGESTIONS);
+const { hospitalFromBillHeader, sourceSuggestions } = require(process.env.FAIRBILL_COMPILED_SOURCE_SUGGESTIONS);
+
+const { hospitalDirectory, stateSchemes } = require(process.env.FAIRBILL_COMPILED_COVERAGE);
 
 const invoice = {
   kind: 'invoice', confirmed: true, pages: ['Tata Memorial Hospital, Parel'],
@@ -50,5 +52,52 @@ test('sample, unconfirmed and stale revisions never enter source ranking', () =>
   const valid = sample([invoice, settlement], [deduction]);
   for (const change of [{ sample: true }, { investigated_revision: 1 }, { documents: [{ ...invoice, confirmed: false }] }]) {
     assert.deepEqual(sourceSuggestions({ ...valid, ...change }, 'mumbai', true), []);
+  }
+});
+
+test('every directory campus has its own sourced assistance and treatment-city scheme action', () => {
+  for (const [city, hospitals] of Object.entries(hospitalDirectory)) {
+    for (const hospital of hospitals) {
+      const treatment = { city, hospital: hospital.id };
+      const data = sample([{ ...invoice, pages: [hospital.name] }]);
+      assert.deepEqual(hospitalFromBillHeader(data), treatment);
+      const choices = sourceSuggestions(data, city === 'chennai' ? 'mumbai' : 'chennai', true, treatment);
+      const assistance = choices.find(choice => choice.tool === 'source_hospital');
+      assert.equal(assistance.source, hospital.source.url);
+      assert.equal(assistance.sourceLabel, hospital.source.title);
+      assert.equal(assistance.detail, hospital.next);
+      assert.deepEqual(assistance.action, { type: 'hospital', ...treatment });
+      const scheme = choices.find(choice => choice.tool === 'source_schemes');
+      assert.equal(scheme.source, stateSchemes[city].source.url);
+      assert.deepEqual(scheme.action, { type: 'schemes', ...treatment });
+    }
+  }
+});
+
+test('a campus mentioned on a bill remains a hint without patient confirmation', () => {
+  const actrec = { ...invoice, pages: ['ADVANCED CENTRE (ACTREC)\nCampus: Kharghar'] };
+  const data = sample([actrec]);
+  assert.deepEqual(hospitalFromBillHeader(data), { city: 'mumbai', hospital: 'actrec' });
+  assert(!sourceSuggestions(data, 'chennai', true).some(x => x.tool === 'source_hospital'));
+  assert.equal(sourceSuggestions(data, 'chennai', true)[0].action.city, 'chennai');
+
+  for (const pages of [
+    ['Tata Memorial Hospital, Parel\nACTREC, Navi Mumbai'],
+    ['Tata Memorial Centre'],
+    ['AIIMS New Delhi'],
+    ['ACTREC'],
+    ['General invoice\n'.repeat(8) + 'Tata Memorial Hospital, Parel'],
+  ]) {
+    assert.equal(hospitalFromBillHeader(sample([{ ...invoice, pages }])), undefined);
+  }
+  assert.equal(hospitalFromBillHeader(sample([invoice, actrec])), undefined);
+  assert.equal(hospitalFromBillHeader({ ...data, investigated_revision: 1 }), undefined);
+});
+
+test('a different or unlisted treatment hospital cannot inherit the Parel tariff', () => {
+  for (const hospital of ['actrec', 'other']) {
+    const choices = sourceSuggestions(sample([invoice]), 'mumbai', true, { city: 'mumbai', hospital });
+    assert(!choices.some(x => x.tool === 'source_tariff'));
+    assert.equal(choices.some(x => x.tool === 'source_hospital'), hospital === 'actrec');
   }
 });

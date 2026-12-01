@@ -35,7 +35,7 @@ export async function chooseDeviceTool(tools: WorkflowTool[], deadlineMs = 8000)
 }
 
 export async function chooseDeviceSource(tools: SourceTool[], priority: SourceTool) {
-  if (!engine?.chooseSource || tools.length < 2 || tools.length > 3 || !tools.includes(priority)) return undefined;
+  if (!engine?.chooseSource || tools.length < 2 || tools.length > 4 || !tools.includes(priority)) return undefined;
   return chooseWithinMenu(tools, () => engine.chooseSource(tools, priority), 8000);
 }
 

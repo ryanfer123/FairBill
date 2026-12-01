@@ -96,7 +96,8 @@ class FairBillOrchestratorModule : Module() {
     private val sourceFacts = mapOf(
       "source_tariff" to "A supported tariff code and date appear on a possible matching hospital invoice.",
       "source_insurance" to "The current reviewed case has an open insurance deduction question.",
-      "source_schemes" to "A city coverage guide is available and no urgent deduction or matched tariff takes priority."
+      "source_schemes" to "A city coverage guide is available and no urgent deduction or matched tariff takes priority.",
+      "source_hospital" to "The patient confirmed a treatment hospital with an official assistance source and no higher-priority billing question."
     )
     private val toolDescriptions = mapOf(
       "duplicates" to "Review repeated charges with matching order and date evidence",
@@ -112,7 +113,8 @@ class FairBillOrchestratorModule : Module() {
       "ledger_repeat" to "Compare manually entered lines with matching descriptions, quantities and amounts",
       "source_tariff" to "Review a supported hospital tariff, then ask the patient to confirm campus, category and date",
       "source_insurance" to "Check a settlement and obtain or verify the applicable insurance policy",
-      "source_schemes" to "Show official coverage routes for the selected city and ask the patient to verify eligibility"
+      "source_schemes" to "Show official coverage routes for the selected city and ask the patient to verify eligibility",
+      "source_hospital" to "Show the assistance desk and official source for the confirmed treatment hospital"
     )
   }
 }

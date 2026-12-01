@@ -4,7 +4,7 @@ Reviewed on 30 November 2026. FairBill shows official routes for the selected tr
 
 | Treatment city | Starter hospital | Official scheme reference |
 | --- | --- | --- |
-| Hyderabad | [Nizam’s Institute of Medical Sciences](https://rarediseases.mohfw.gov.in/Home/NIMS) | [Telangana Rajiv Aarogyasri FAQs](https://rajivaarogyasri.telangana.gov.in/ASRI2.0/portal/faq.html) |
+| Hyderabad | [Nizam’s Institute of Medical Sciences](https://rarediseases.mohfw.gov.in/Home/NIMS) | [Telangana Rajiv Aarogyasri scheme](https://rajivaarogyasri.telangana.gov.in/ASRI2.0/portal/aarogyasri-scheme.html) |
 | Bengaluru | [Kidwai Memorial Institute of Oncology](https://bengaluruurban.nic.in/en/public-utility-category/hospitals/) | [Bengaluru Urban scheme guide](https://bengaluruurban.nic.in/en/healthdept/ayushman-bharth-arogya-karnataka/) and [Karnataka government order](https://kla.kar.nic.in/council/Replies/unstarred/15072024/usq192%2815072024%29.pdf) |
 | Mumbai | [Tata Memorial Hospital, Parel patient booklet](https://tmc.gov.in/event/upload/12112025_5/TMH_Brochure_%20patient%20booklet.pdf), financial support | [Maharashtra hospital manual, integrated scheme](https://healthmocp.maharashtra.gov.in/Hospital%20Manual%20Volume%20II%2009012025.pdf) |
 | Chennai | [Rajiv Gandhi Government General Hospital insurance page](https://mmc.tn.gov.in/en/teaching-hospitals/rgggh/insurance/) | [CMCHIS family eligibility page](https://cmchistn.com/enrollment/eligibility-check) and [2022 scheme guidelines](https://www.cmchistn.com/Tender%20document%202022.pdf). The published income thresholds differ. The app links both and directs patients to the eligibility check or desk for the current requirement. |
@@ -21,6 +21,8 @@ The hospital dropdown lists 26 source-backed entries. Standard directory entries
 | Mumbai | KEM, Sir J.J., Gokuldas Tejpal and St George. [Mumbai City district directory](https://mumbaicity.gov.in/en/public-utility-category/hospitals/). The Mumbai picker also includes [ACTREC, Navi Mumbai](https://actrec.gov.in/out-patient-procedure). |
 | Chennai | Stanley, Kilpauk, Tamil Nadu Government Multi Super Speciality Hospital and Kasturba Gandhi. [Tamil Nadu teaching hospitals](https://www.tnhealth.org/tngovin/dme/dme.php), [Madras Medical College listing](https://www.tnhealth.org/directorate/memmc.htm) |
 | New Delhi | Safdarjung, Lady Hardinge and Smt. Sucheta Kriplani, Lok Nayak, and Deen Dayal Upadhyay. [Delhi Health Department hospital list](https://health.delhi.gov.in/sites/default/files/inline-files/pmp.pdf), [Lok Nayak help desk](https://lnjp.delhi.gov.in/lnjp/contact-us-13) |
+
+After a bill review, Suggested source checks can point to the selected campus's assistance desk and the treatment state's scheme. A recognised name in the bill header is a hint. The patient confirms or corrects the campus before FairBill shows hospital-specific suggestions. The selection stays in the current case view and revision.
 
 Ask for confirmation of the specific campus, procedure package, cashless approval and written balance. Financial assistance, insurer deductions and hospital tariffs are separate checks. Existing tariff comparisons remain limited to the known Tata Memorial Parel sources in [India pilot sources](india-pilot-sources.md).
 

@@ -80,12 +80,12 @@ export const officialEligibility = 'https://beneficiary.nha.gov.in/';
 export const officialBeneficiaryRights = 'https://nha.gov.in/img/resources/Adhikar-Patra.pdf';
 export const officialHospitalSearch = 'https://hem.nha.gov.in/search';
 
-const stateSchemes: Record<City, Omit<Scheme, 'priority'>> = {
+export const stateSchemes: Record<City, Omit<Scheme, 'priority'>> = {
   hyderabad: {
     title: 'Rajiv Aarogyasri',
     detail: 'Telangana verifies the household’s beneficiary record. Coverage depends on a listed procedure and a participating hospital.',
     next: 'Bring the household’s scheme or food security documents to the Aarogyamithra desk and ask them to check the live record.',
-    source: { title: 'Telangana Aarogyasri FAQs', url: 'https://rajivaarogyasri.telangana.gov.in/ASRI2.0/portal/faq.html' },
+    source: { title: 'Telangana Aarogyasri scheme', url: 'https://rajivaarogyasri.telangana.gov.in/ASRI2.0/portal/aarogyasri-scheme.html' },
   },
   bengaluru: {
     title: 'Ayushman Bharat–Arogya Karnataka',
