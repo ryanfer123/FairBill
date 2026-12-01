@@ -115,17 +115,17 @@ export function useSupportingDocument(data: Case | undefined,
   return choice ? { ...choice, checking: latest?.checking === true, coordinated: (latest?.index ?? -1) >= 0 } : undefined;
 }
 
-export function BillSuggestionCard({ suggestion, coordinated, checking, busy, onOpen }: {
-  coordinated: boolean; checking: boolean;
+export function BillSuggestionCard({ suggestion, coordinated, checking, busy, onOpen, detailed = true }: {
+  coordinated: boolean; checking: boolean; detailed?: boolean;
   suggestion: BillSuggestion; busy: boolean; onOpen: () => void;
 }) {
   const { ui } = useFairBillTheme();
   return <Card>
-    <Text style={ui.small}>{coordinated ? 'Suggested by the on-device assistant' : 'Based on your confirmed charges'}</Text>
+    {detailed && <Text style={ui.small}>{coordinated ? 'Suggested by the on-device assistant' : 'Based on your confirmed charges'}</Text>}
     {checking && <ModelActivity label="Comparing billing questions on your phone" />}
     <Animated.View key={suggestion.tool} entering={quickReveal} style={ui.stack}>
       <Text accessibilityRole="header" style={ui.heading}>{suggestion.title}</Text>
-      <Text style={ui.body}>{suggestion.detail}</Text>
+      {detailed && <Text style={ui.body}>{suggestion.detail}</Text>}
     </Animated.View>
     <Button label={suggestion.label} icon="search" tone="light" disabled={busy} onPress={onOpen} />
   </Card>;

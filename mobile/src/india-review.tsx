@@ -145,7 +145,6 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
         <ReviewArt name="price-check" size={62} />
         <View style={ui.grow}>
           <Text accessibilityRole="header" style={ui.heading}>Choose a source</Text>
-          <Text style={ui.body}>Match the reference to the charge on your bill.</Text>
         </View>
       </View>}
       <View style={styles.modePicker} accessibilityRole="radiogroup">{modes.map(item => <Pressable key={item.id} accessibilityRole="radio"
@@ -163,7 +162,7 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
           setSelected({ ...selected, invoice: value }); setRowId(''); setConfirmed(false); clear();
         }} />
         {quote && <>
-          <Text style={ui.body}>Compare a confirmed charge with a written estimate for the same service at your treatment campus.</Text>
+          {advancedReview && <Text style={ui.body}>Compare a confirmed charge with a written estimate for the same service at your treatment campus.</Text>}
           {!!campus && <Text style={ui.label}>{campus.name}</Text>}
           <Button label={editingCampus ? 'Hide campus choices' : campus ? 'Change treatment campus' : 'Choose treatment campus'}
             tone="light" icon="chevron-down" disabled={busy} onPress={() => setEditingCampus(value => !value)} />
@@ -184,8 +183,8 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
           }} />
         </>}
         {medicine || quote ? <>
-          <Text style={ui.body}>{medicine ? 'Choose one medicine line and use the price printed on the matching pack or strip.'
-            : 'Select one billed charge for the comparison.'}</Text>
+          {advancedReview && <Text style={ui.body}>{medicine ? 'Choose one medicine line and use the price printed on the matching pack or strip.'
+            : 'Select one billed charge for the comparison.'}</Text>}
           {medicine && <Button label="Open NPPA medicine price lookup" icon="external-link" tone="ghost" disabled={busy}
             onPress={() => void Linking.openURL(medicineLookup).catch(() => setError('Could not open the official lookup.'))} />
           }
@@ -208,7 +207,7 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
               onChangeText={value => { setPackUnits(value); setConfirmed(false); clear(); }} />
             <Text style={ui.small}>For a strip with 10 tablets billed per tablet, enter 10. If the bill is per full pack, enter 1.</Text>
           </> : chosenQuote && <>
-            <Text style={ui.small}>Use the page and line shown in the quote’s extracted text in Evidence.</Text>
+            <Text style={ui.small}>Find the page and line in Evidence.</Text>
             <Input label="Quote page" value={quotePage} keyboardType="number-pad" maxLength={2} editable={!busy}
               onChangeText={value => { setQuotePage(value); setConfirmed(false); clear(); }} />
             <Input label="Quote line" value={quoteLine} keyboardType="number-pad" maxLength={5} editable={!busy}
@@ -221,7 +220,7 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
               onChangeText={value => { setQuoteRate(value); setConfirmed(false); clear(); }} />
           </>}
         </> : mode !== 'insurance' ? <>
-          <Text style={ui.body}>{mode === 'tariff' ? 'Select the category printed on the bill. FairBill compares the confirmed lines that match a supported Parel tariff code and service date.'
+          <Text style={ui.body}>{mode === 'tariff' ? 'Choose the category on your Parel bill.'
             : 'Select the category shown on your Tata Memorial Hospital bill for guidance from the patient booklet.'}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(mode === 'aid' ? [...categories, 'BP', 'F'] as Category[] : categories).map((item) => <Chip key={item}
             selected={category === item} disabled={busy} accessibilityState={{ selected: category === item }}
@@ -254,21 +253,23 @@ export function PriceCheckDetails({ result, mode }: { result: Result; mode?: Pri
   const [sourceVisibility, setSourceVisibility] = useState<Record<number, boolean>>({});
   const [error, setError] = useState('');
   return <>
-    <CurrencyText style={ui.body}>{result.note}</CurrencyText>
+    {(advancedReview || !mode || !result.findings.length) && <CurrencyText style={ui.body}>{result.note}</CurrencyText>}
     {result.findings.map((finding, i) => <Card key={`${finding.citation}-${i}`}>
       <SectionHeader>{finding.title}</SectionHeader>
-      <CurrencyText style={ui.body}>{finding.detail}</CurrencyText>
+      {!mode && <CurrencyText style={ui.body}>{finding.detail}</CurrencyText>}
       {mode && finding.difference_paise != null && finding.billed_paise != null && finding.reference_paise != null &&
         <PriceComparisonChart billed={finding.billed_paise} reference={finding.reference_paise}
           difference={finding.difference_paise}
           referenceLabel={referenceLabels[mode]} />}
-      {(finding.record || finding.reference_record) && <Disclosure label="Advanced details"
+      {(mode || finding.record || finding.reference_record) && <Disclosure label="Advanced details"
         open={sourceVisibility[i] ?? advancedReview}
         onToggle={() => setSourceVisibility(current => ({ ...current, [i]: !(current[i] ?? advancedReview) }))}>
+        {mode && <CurrencyText style={ui.small}>{finding.detail}</CurrencyText>}
         {finding.record && <CurrencyText selectable style={ui.small}>{`Page ${finding.record.page}, line ${finding.record.line}\n${finding.record.quote}`}</CurrencyText>}
         {finding.reference_record && <CurrencyText selectable style={ui.small}>{`Quote page ${finding.reference_record.page}, line ${finding.reference_record.line}\n${finding.reference_record.quote}`}</CurrencyText>}
+        {mode && <CurrencyText style={ui.small}>{finding.citation}</CurrencyText>}
       </Disclosure>}
-      <CurrencyText style={ui.small}>{finding.citation}</CurrencyText>
+      {!mode && <CurrencyText style={ui.small}>{finding.citation}</CurrencyText>}
       {finding.source_url && <Button label="Open official source" icon="external-link" tone="ghost"
         onPress={() => {
           if (finding.source_url) void Linking.openURL(finding.source_url).catch(() => setError('Could not open the source.'));

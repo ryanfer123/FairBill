@@ -441,7 +441,7 @@ export default function CaseScreen() {
       {activeTab === 'Review' && <>
         {busy === 'investigate' ? <Card tone="tonal">
           <LoadingState label="Checking the confirmed evidence" detail="This check uses the lines you reviewed." icon="search" />
-        </Card> : ready ? <ReviewHeadline data={data} animate={revealedRevision === revision} /> :
+        </Card> : ready ? <ReviewHeadline data={data} animate={revealedRevision === revision} detailed={advancedReview} /> :
           <Card tone="tonal">
             <View style={ui.between}>
               <View style={ui.grow}>
@@ -452,9 +452,9 @@ export default function CaseScreen() {
                 <ReviewArt name={hasInvoice && !pending ? 'reviewed-bill' : 'bill'} size={48} />
               </View>
             </View>
-            <Text style={ui.body}>{pending ? 'Compare the extracted lines with the original and correct any misreads.' : hasInvoice
+            {advancedReview && <Text style={ui.body}>{pending ? 'Compare the extracted lines with the original and correct any misreads.' : hasInvoice
               ? data.history.length ? 'Run the check again to include the new evidence.' : 'Check the confirmed charges for billing questions.'
-              : 'Scan a printed invoice, import a file, or paste the text to start.'}</Text>
+              : 'Scan a printed invoice, import a file, or paste the text to start.'}</Text>}
             {pending ? <Button label={pending.kind === 'invoice' ? 'Check extracted charges' : 'Check this document'} icon="arrow-right" disabled={!!busy}
                 onPress={() => setOverlay({ type: 'review', id: pending.id })} />
               : hasInvoice ? <Button label={data.history.length ? 'Check again with new evidence' : 'Check for billing issues'} icon="search"
@@ -465,11 +465,11 @@ export default function CaseScreen() {
           onRevision={item => setOverlay({ type: 'revision', revision: item })} />}
         {ready && openQuestions.length > 0 && <>
           <SectionHeader>Questions to ask billing</SectionHeader>
-          {openQuestions.map(finding => <FindingCard key={finding.id} finding={finding} onPress={openEvidence} />)}
+          {openQuestions.map(finding => <FindingCard key={finding.id} finding={finding} detailed={advancedReview} onPress={openEvidence} />)}
         </>}
         {ready && (hasSettlement || insuranceFindings.length > 0) && <>
           <SectionHeader>Insurance review</SectionHeader>
-          {insuranceFindings.map(finding => <FindingCard key={finding.id} finding={finding} onPress={openEvidence} />)}
+          {insuranceFindings.map(finding => <FindingCard key={finding.id} finding={finding} detailed={advancedReview} onPress={openEvidence} />)}
           {hasSettlement && !insuranceFindings.length &&
             <Text style={ui.body}>No deductions were flagged in the confirmed statement.</Text>}
         </>}
@@ -482,7 +482,7 @@ export default function CaseScreen() {
             <ReviewArt name="price-check" size={52} />
             <View style={ui.grow}>
               <Text style={ui.label}>Check prices</Text>
-              <Text style={ui.small}>Published rates, hospital quotes and medicine packs</Text>
+              {advancedReview && <Text style={ui.small}>Published rates, hospital quotes and medicine packs</Text>}
             </View>
             <AppIcon name="chevron-right" size={18} color={color.primary} />
           </View>
@@ -494,7 +494,8 @@ export default function CaseScreen() {
             {currentPriceResults.map(item => <PriceCheckDetails key={item.key} result={item.result} mode={item.mode} />)}
           </Disclosure>
         </View>}
-        {suggestion && <BillSuggestionCard suggestion={suggestion.suggestion} coordinated={suggestion.coordinated} checking={suggestion.checking} busy={!!busy} onOpen={() => {
+        {suggestion && <BillSuggestionCard suggestion={suggestion.suggestion} coordinated={suggestion.coordinated} checking={suggestion.checking}
+          busy={!!busy} detailed={advancedReview} onOpen={() => {
           if (working.current) return;
           const action = suggestion.suggestion.action;
           if (action.type === 'finding') takeAssistantAction(action);
@@ -506,7 +507,7 @@ export default function CaseScreen() {
         </Disclosure>}
         {ready && resolvedQuestions.length > 0 && <Disclosure label={`Resolved questions (${resolvedQuestions.length})`}
           open={resolvedOpen ?? advancedReview} onToggle={() => setResolvedOpen(value => !(value ?? advancedReview))}>
-          {resolvedQuestions.map(finding => <FindingCard key={finding.id} finding={finding} onPress={openEvidence} />)}
+          {resolvedQuestions.map(finding => <FindingCard key={finding.id} finding={finding} detailed={advancedReview} onPress={openEvidence} />)}
         </Disclosure>}
         {ready && canAddOrder && <Card tone="tonal">
           <View style={ui.row}>

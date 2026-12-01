@@ -34,8 +34,8 @@ export function useAdvancedReview() {
 }
 
 const choices = [
-  { value: 'simple', label: 'Simple', detail: 'See the result, amounts and next step first.', art: 'price-check' },
-  { value: 'advanced', label: 'Advanced', detail: 'Open calculations and extracted evidence by default.', art: 'evidence' },
+  { value: 'simple', label: 'Simple', detail: 'Results and next steps', art: 'price-check' },
+  { value: 'advanced', label: 'Advanced', detail: 'Calculations and source text', art: 'evidence' },
 ] as const;
 
 export function ReviewDisplayChoices() {

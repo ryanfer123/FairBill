@@ -100,7 +100,7 @@ function invoiceSources(data: Case): Source[] {
 
 const conditionalTitle = 'Total if the questions are resolved';
 
-export function ReviewHeadline({ data, animate }: { data: Case; animate: boolean }) {
+export function ReviewHeadline({ data, animate, detailed = true }: { data: Case; animate: boolean; detailed?: boolean }) {
   const { ui } = useFairBillTheme();
   const styles = useStyles();
   const active = data.findings.filter((finding) => finding.check !== 'settlement' && finding.status === 'active');
@@ -112,9 +112,9 @@ export function ReviewHeadline({ data, animate }: { data: Case; animate: boolean
   return <Animated.View entering={animate ? surfaceReveal : undefined} style={styles.reviewHeadline}>
     <View style={ui.between}>
       <View style={[ui.grow, styles.headlineCopy]}>
-        <Text style={ui.label}>Review complete</Text>
+        {detailed && <Text style={ui.label}>Review complete</Text>}
         <Text accessibilityRole="header" style={ui.heading}>{title}</Text>
-        <Text style={ui.body}>{detail}</Text>
+        {detailed && <Text style={ui.body}>{detail}</Text>}
       </View>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Illustration name={!active.length && insurance ? 'evidence' : 'balance'} size={52} />
@@ -212,18 +212,19 @@ export function ReviewChange({ data, onEvidence, onRevision }:
   </Animated.View>;
 }
 
-export function FindingCard({ finding, onPress }: { finding: Finding; onPress: (entry: EvidenceView) => void }) {
+export function FindingCard({ finding, onPress, detailed = true }:
+  { finding: Finding; onPress: (entry: EvidenceView) => void; detailed?: boolean }) {
   const { ui, color } = useFairBillTheme();
   const styles = useStyles();
   const withdrawn = finding.status === 'withdrawn';
   const entry: EvidenceView = { ...finding, rule: RULES[finding.check], evidence: unique(finding.evidence) };
   return <View style={[styles.finding, withdrawn && styles.withdrawnFinding]}>
-    <View style={ui.row}>
+    {(detailed || withdrawn || finding.status === 'linked') && <View style={ui.row}>
       <AppIcon name={withdrawn ? 'check-circle' : finding.status === 'linked' ? 'link' : 'help-circle'} size={16} color={color.primary} />
       <Badge tone={withdrawn ? 'neutral' : finding.status === 'linked' ? 'green' : 'amber'}>
       {withdrawn ? 'Withdrawn' : finding.status === 'linked' ? 'Clause linked' : 'Ask billing'}
       </Badge>
-    </View>
+    </View>}
     <Pressable onPress={() => onPress(entry)} accessibilityRole="button"
       accessibilityLabel={`${finding.title}, ${withdrawn ? 'withdrawn' : finding.amount === null ? finding.status : money(finding.amount)}. View evidence`}
       style={[ui.between, styles.findingHeading]}>
@@ -231,9 +232,11 @@ export function FindingCard({ finding, onPress }: { finding: Finding; onPress: (
       {finding.amount !== null && <Text style={[ui.money, styles.value]}>{money(finding.amount)}</Text>}
       <AppIcon name="arrow-up-right" size={17} color={color.primary} />
     </Pressable>
-    {entry.rule && <Text style={ui.small}>{entry.rule}</Text>}
-    <CurrencyText style={ui.body}>{finding.explanation}</CurrencyText>
-    <SourceChips evidence={entry.evidence} onPress={(selected) => onPress({ ...entry, selected })} />
+    {detailed && <>
+      {entry.rule && <Text style={ui.small}>{entry.rule}</Text>}
+      <CurrencyText style={ui.body}>{finding.explanation}</CurrencyText>
+      <SourceChips evidence={entry.evidence} onPress={(selected) => onPress({ ...entry, selected })} />
+    </>}
   </View>;
 }
 
