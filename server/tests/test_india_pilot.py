@@ -189,3 +189,35 @@ def test_missing_itemisation_requests_charge_breakdown_without_a_savings_claim(c
     assert item["check"] == "missing_itemisation"
     assert item["amount"] is None and not item["adjustment"]
     assert item["evidence"][0]["quote"] == "TOTAL|total|Total billed|15000"
+
+
+def test_written_quotes_work_at_all_directory_campuses_without_reusing_a_tariff(client):
+    from fairbill.india_pilot import QUOTE_CAMPUSES
+
+    billed = "CHARGE|procedure|Fictional procedure|PROC1|2026-12-01|2|1500|3000"
+    case, invoice = attach(client, new_case(client, sample=False), "invoice", billed)
+    charge, = case["documents"][-1]["rows"]
+    quote_line = "PROC1 Fictional procedure — Rs.1,100.50 per service"
+    case, quote = attach(client, case, "service_record", "Fictional hospital estimate\n" + quote_line, confirm=False)
+    assert case["documents"][-1]["rows"] == []
+    payload = dict(review="hospital_quote", campus="actrec", invoice_id=invoice, row_id=charge["id"], quote_id=quote,
+                   quote_page=1, quote_line=2, quote_unit_paise=110050, confirmed_applicability=True)
+    assert pilot(client, case, **payload).status_code == 422
+    assert client.post(f"/v1/cases/{case['id']}/documents/{quote}/confirm",
+        json={"revision": case["revision"], "rows": []}).status_code == 422
+    assert client.post(f"/v1/cases/{case['id']}/documents/{invoice}/confirm",
+        json={"revision": case["revision"], "rows": [], "confirm_quote_text": True}).status_code == 422
+    case = operation(client, case, f"documents/{quote}/confirm", rows=[], confirm_quote_text=True)
+    assert len(QUOTE_CAMPUSES) == 26
+    for campus in sorted(QUOTE_CAMPUSES):
+        response = pilot(client, case, **{**payload, "campus": campus})
+        assert response.status_code == 200, (campus, response.text)
+        result, = response.json()["findings"]
+        assert (result["billed_paise"], result["reference_paise"], result["difference_paise"]) == (300000, 220100, 79900)
+        assert result["source_url"] is None
+        assert result["record"]["quote"] == billed
+        assert result["reference_record"] == {"document_id": quote, "page": 1, "line": 2, "quote": quote_line}
+    for changes in [{"campus": "unlisted"}, {"quote_line": 1}, {"quote_page": 2},
+                    {"quote_unit_paise": 77000}, {"confirmed_applicability": False}, {"quote_id": invoice}]:
+        assert pilot(client, case, **{**payload, **changes}).status_code == 422
+    assert not operation(client, case, "investigate")["findings"]

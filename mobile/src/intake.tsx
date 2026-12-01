@@ -158,9 +158,10 @@ function editable(row: Row): EditFields {
   };
 }
 
-export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, original, initialRowId, readOnly = false }:
+export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, original, initialRowId, readOnly = false, allowQuoteSourceText = false }:
   { doc: Document; busy: boolean; onClose: () => void; onConfirm: (rows: Row[]) => Promise<void>;
-    onDiscard: () => Promise<void>; onReplace: () => Promise<void>; original?: PickedDocument; initialRowId?: string; readOnly?: boolean }) {
+    onDiscard: () => Promise<void>; onReplace: () => Promise<void>; original?: PickedDocument; initialRowId?: string;
+    readOnly?: boolean; allowQuoteSourceText?: boolean }) {
   const { ui, color } = useFairBillTheme();
   const styles = useStyles();
   const { width, fontScale } = useWindowDimensions();
@@ -177,6 +178,7 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
   const [fieldError, setFieldError] = useState<keyof EditFields>();
   const [showOriginal, setShowOriginal] = useState(false);
   const [previewUnavailable, setPreviewUnavailable] = useState(false);
+  const [confirmedQuoteText, setConfirmedQuoteText] = useState(false);
   const scroll = useRef<ScrollView>(null);
   const ledgerTop = useRef<number | null>(null);
   const sourceTop = useRef(0);
@@ -185,6 +187,7 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
   const mediaType = original?.type ?? doc.media_type;
   const photo = original?.type.startsWith('image/') && !previewUnavailable ? original : undefined;
   const hasSourceText = doc.pages.some(page => page.trim());
+  const quoteTextOnly = allowQuoteSourceText && doc.kind === 'service_record' && !rows.length && hasSourceText;
   const chargeCount = rows.filter(row => row.type === 'charge').length;
   const title = doc.kind === 'invoice' ? (doc.confirmed ? 'Confirmed charges' : 'Check your charges')
     : doc.kind === 'settlement' ? (doc.confirmed ? 'Confirmed deductions' : 'Check the deductions')
@@ -411,7 +414,8 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
           <Illustration name="confirm" size={46} />
           <Text style={ui.heading}>{doc.pages.some((page) => page.trim()) ? 'Review the extracted text' : 'No readable text found'}</Text>
           <Text style={ui.body}>{doc.pages.some((page) => page.trim())
-            ? (readOnly ? 'The extracted text could not be grouped into bill lines.' : 'Use the extracted text to add each line you recognise.')
+            ? (quoteTextOnly ? 'If this is a written hospital quote, check the text below against the original before confirming it.'
+              : readOnly ? 'The extracted text could not be grouped into bill lines.' : 'Use the extracted text to add each line you recognise.')
             : (readOnly ? 'This document contains no readable lines.' : 'Try a sharper photo or paste the itemised text.')}</Text>
           {!readOnly && !doc.confirmed && <Button label="Replace unreadable document" tone="light"
             disabled={busy || !!editing} onPress={() => {
@@ -447,14 +451,20 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
           open={readingNotes} onToggle={() => setReadingNotes(!readingNotes)}>
           {doc.notes.map((note, index) => <Text key={index} style={ui.small}>{note}</Text>)}
         </Disclosure>}
+          {!readOnly && !doc.confirmed && quoteTextOnly && <Pressable accessibilityRole="checkbox"
+            accessibilityState={{ checked: confirmedQuoteText, disabled: busy }} disabled={busy}
+            onPress={() => setConfirmedQuoteText(value => !value)} style={styles.received}>
+            <AppIcon name={confirmedQuoteText ? 'check-square' : 'square'} size={19} color={color.primary} />
+            <Text style={[ui.small, ui.grow]}>I checked the extracted quote text against the original. I want to use it for a price comparison.</Text>
+          </Pressable>}
           {error && !editing ? <Message text={error} /> : null}
           {!readOnly && !doc.confirmed && <Button label="Discard unconfirmed import" icon="trash-2" tone="destructive"
             disabled={busy || !!editing} onPress={() => void discard()} />}
       </ScrollView>
       {!editing && !readOnly && (!doc.confirmed || changed) && <ActionBar>
-          <Button label={doc.confirmed ? 'Save corrections' : doc.kind === 'invoice' ? 'Confirm charges'
+          <Button label={doc.confirmed ? 'Save corrections' : quoteTextOnly ? 'Confirm quote text' : doc.kind === 'invoice' ? 'Confirm charges'
             : doc.kind === 'settlement' ? 'Confirm deductions' : 'Confirm document lines'} icon="check"
-            disabled={!rows.length || !!editing} busy={busy} onPress={() => void confirm()} />
+            disabled={(!rows.length && (!quoteTextOnly || !confirmedQuoteText)) || !!editing} busy={busy} onPress={() => void confirm()} />
       </ActionBar>}
     </KeyboardAvoidingView>
   </Sheet>;

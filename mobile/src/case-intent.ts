@@ -7,7 +7,7 @@ const model: {
   centroids: Record<string, Record<string, number>>;
 } = weights;
 
-export type Intent = keyof typeof weights.centroids | 'insurance' | 'unknown';
+export type Intent = keyof typeof weights.centroids | 'insurance' | 'prices' | 'unknown';
 export type CaseGoal = Exclude<Intent, 'unknown'>;
 export type StoredCaseGoal = { caseId: string; revision: number; intent: CaseGoal };
 
@@ -16,7 +16,7 @@ export function readStoredCaseGoal(raw: string | null, caseId: string): StoredCa
   try {
     const value = JSON.parse(raw);
     if (value?.caseId === caseId && typeof value.intent === 'string' && Number.isSafeInteger(value.revision) && value.revision > 0
-        && (value.intent === 'insurance' || Object.hasOwn(weights.centroids, value.intent))) {
+        && (value.intent === 'insurance' || value.intent === 'prices' || Object.hasOwn(weights.centroids, value.intent))) {
       return { caseId, revision: value.revision, intent: value.intent };
     }
   } catch { /* A corrupt local preference can be replaced with the next selected goal. */ }
@@ -26,6 +26,7 @@ export function readStoredCaseGoal(raw: string | null, caseId: string): StoredCa
 const commonRequests: [RegExp, Intent][] = [
   [/\b(?:charg(?:ed|ing)|bill(?:ed|ing)|count(?:ed|ing))\b.{0,28}\btwice\b/i, 'investigate'],
   [/\b(?:insurance|insurer|tpa)\b.{0,36}\b(?:pay|paid|cover)\s+less\b|\b(?:insurance|insurer|tpa)\s+deductions?\b|\b(?:review|check|explain)\b.{0,36}\bsettlement advice\b/i, 'insurance'],
+  [/\b(?:check|compare|review)\s+(?:the\s+)?(?:prices|tariff)\b|\b(?:printed\s+)?mrp\b|\bhospital (?:quote|estimate|tariff)\b|\b(?:surgery|procedure|medicine|medication)\b.{0,28}\b(?:costs?|prices?|rates?)\b|\b(?:costs?|prices?|rates?)\b.{0,28}\b(?:surgery|procedure|medicine|medication)\b/i, 'prices'],
   [/\b(?:what|how much)\s+(?:do i|should i|must i)\s+(?:owe|pay)\b/i, 'investigate'],
   [/\b(?:ask|request)\b.{0,55}\bitemi[sz]ed\s+(?:bill|invoice)\b/i, 'letter'],
   [/\b(?:help me )?question (?:this|a|that) charge\b/i, 'investigate'],

@@ -5,12 +5,13 @@ import { hospitalDirectory } from './india-coverage';
 import type { City } from './india-cities';
 import { radius, themedStyles, useFairBillTheme } from './theme';
 
-export function HospitalChoices({ city, value, onChange }: { city: City; value: string; onChange: (id: string) => void }) {
+export function HospitalChoices({ city, value, onChange, includeOther = true }:
+  { city: City; value: string; onChange: (id: string) => void; includeOther?: boolean }) {
   const { ui, color } = useFairBillTheme();
   const styles = useStyles();
   const [expanded, setExpanded] = useState(false);
   const entries = hospitalDirectory[city];
-  const options = [...entries, { id: 'other', name: 'Other hospital or not decided' }];
+  const options = includeOther ? [...entries, { id: 'other', name: 'Other hospital or not decided' }] : entries;
   const current = options.find(item => item.id === value);
   return <View style={styles.control}>
     <Pressable accessibilityRole="button" accessibilityLabel={current ? `Hospital: ${current.name}` : 'Choose a hospital'}

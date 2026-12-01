@@ -557,6 +557,18 @@
       "Confirm": {
         "additionalProperties": false,
         "properties": {
+          "confirm_quote_text": {
+            "anyOf": [
+              {
+                "const": true,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirm Quote Text"
+          },
           "revision": {
             "minimum": 1.0,
             "title": "Revision",
@@ -569,7 +581,6 @@
                   "$ref": "#/components/schemas/ObservedRow"
                 },
                 "maxItems": 150,
-                "minItems": 1,
                 "type": "array"
               },
               {
@@ -1389,6 +1400,82 @@
         "title": "Health",
         "type": "object"
       },
+      "HospitalQuoteInput": {
+        "additionalProperties": false,
+        "properties": {
+          "campus": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Campus",
+            "type": "string"
+          },
+          "confirmed_applicability": {
+            "const": true,
+            "title": "Confirmed Applicability",
+            "type": "boolean"
+          },
+          "invoice_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Invoice Id",
+            "type": "string"
+          },
+          "quote_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Quote Id",
+            "type": "string"
+          },
+          "quote_line": {
+            "maximum": 20000.0,
+            "minimum": 1.0,
+            "title": "Quote Line",
+            "type": "integer"
+          },
+          "quote_page": {
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Quote Page",
+            "type": "integer"
+          },
+          "quote_unit_paise": {
+            "maximum": 100000000.0,
+            "minimum": 1.0,
+            "title": "Quote Unit Paise",
+            "type": "integer"
+          },
+          "review": {
+            "const": "hospital_quote",
+            "title": "Review",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "row_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Row Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "review",
+          "campus",
+          "invoice_id",
+          "row_id",
+          "quote_id",
+          "quote_page",
+          "quote_line",
+          "quote_unit_paise",
+          "confirmed_applicability"
+        ],
+        "title": "HospitalQuoteInput",
+        "type": "object"
+      },
       "InsuranceInput": {
         "additionalProperties": false,
         "properties": {
@@ -2058,9 +2145,26 @@
             ],
             "title": "Reference Paise"
           },
+          "reference_record": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordLine"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "source_url": {
-            "title": "Source Url",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
           },
           "title": {
             "title": "Title",
@@ -2070,7 +2174,6 @@
         "required": [
           "title",
           "detail",
-          "source_url",
           "citation"
         ],
         "title": "ReferenceFinding",
@@ -7073,6 +7176,7 @@
                 "discriminator": {
                   "mapping": {
                     "aid": "#/components/schemas/AidInput",
+                    "hospital_quote": "#/components/schemas/HospitalQuoteInput",
                     "insurance": "#/components/schemas/InsuranceInput",
                     "medicine_mrp": "#/components/schemas/MedicineInput",
                     "tariff": "#/components/schemas/TariffInput"
@@ -7091,6 +7195,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/MedicineInput"
+                  },
+                  {
+                    "$ref": "#/components/schemas/HospitalQuoteInput"
                   }
                 ],
                 "title": "Data"

@@ -97,7 +97,8 @@ class Paste(Version):
 
 
 class Confirm(Version):
-    rows: list[ObservedRow] | None = Field(default=None, min_length=1, max_length=150)
+    rows: list[ObservedRow] | None = Field(default=None, max_length=150)
+    confirm_quote_text: Literal[True] | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class UploadVersion(Version):

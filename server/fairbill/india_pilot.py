@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .documents import excerpt
+from .documents import excerpt, paise
 
 TARIFF_FROM = date(2026, 11, 1)
 TARIFF_VERIFIED_THROUGH = date(2026, 12, 1)
@@ -19,6 +19,14 @@ POLICIES = {
     "NIAHLIP25040V102425": POLICY_BASE + "PolicyClause_%20NewIndiaMediclaimPolicy.pdf",
 }
 CATEGORIES = ("NC", "C", "B", "A", "D", "FN")
+QUOTE_CAMPUSES = frozenset({
+    "nims", "osmania", "gandhi", "mnj", "niloufer",
+    "kidwai", "bowring", "jayadeva", "kc-general", "esi-rajajinagar",
+    "tata-parel", "kem", "jj", "gt", "st-george", "actrec",
+    "rgggh", "stanley", "kilpauk", "omandurar", "kasturba",
+    "aiims-rpc", "safdarjung", "ssk", "lok-nayak", "ddu",
+})
+QUOTE_AMOUNTS = re.compile(r"(?<![\w.,/+:\-])(?:\d{1,3}(?:,\d{2,3})+|\d{1,11})(?:\.\d{1,2})?(?![\w.,/+:\-])")
 PAREL_RATES = {
     "A001": ("registration", (10, 100, 500, 500, 500, 750)),
     "A002": ("card reissue", (180, 180, 180, 180, 180, 180)),
@@ -91,7 +99,19 @@ class MedicineInput(ReviewInput):
     confirmed_applicability: Literal[True]
 
 
-PilotInput = Annotated[TariffInput | AidInput | InsuranceInput | MedicineInput, Field(discriminator="review")]
+class HospitalQuoteInput(ReviewInput):
+    review: Literal["hospital_quote"]
+    campus: Annotated[str, Field(min_length=1, max_length=40)]
+    invoice_id: DocumentID
+    row_id: DocumentID
+    quote_id: DocumentID
+    quote_page: int = Field(strict=True, ge=1, le=20)
+    quote_line: int = Field(strict=True, ge=1, le=20_000)
+    quote_unit_paise: int = Field(strict=True, ge=1, le=100_000_000)
+    confirmed_applicability: Literal[True]
+
+
+PilotInput = Annotated[TariffInput | AidInput | InsuranceInput | MedicineInput | HospitalQuoteInput, Field(discriminator="review")]
 
 
 class RecordLine(BaseModel):
@@ -104,9 +124,10 @@ class RecordLine(BaseModel):
 class ReferenceFinding(BaseModel):
     title: str
     detail: str
-    source_url: str
+    source_url: str | None = None
     citation: str
     record: RecordLine | None = None
+    reference_record: RecordLine | None = None
     billed_paise: int | None = None
     reference_paise: int | None = None
     difference_paise: int | None = None
@@ -172,11 +193,16 @@ def compare_parel_rates(invoice, category):
     return findings
 
 
-def compare_medicine_mrp(invoice, data: MedicineInput):
-    row = next((item for item in invoice["rows"] if item["id"] == data.row_id and item["type"] == "charge"), None)
+def priced_charge(invoice, row_id):
+    row = next((item for item in invoice["rows"] if item["id"] == row_id and item["type"] == "charge"), None)
     if (row is None or row["received"] is False or not row["units"] or row["unit_price"] is None
             or row["units"] * row["unit_price"] != row["amount"]):
-        raise ValueError("Choose one confirmed medicine charge with matching quantity, unit price, and line total.")
+        raise ValueError("Choose one confirmed charge with matching quantity, unit price, and line total.")
+    return row
+
+
+def compare_medicine_mrp(invoice, data: MedicineInput):
+    row = priced_charge(invoice, data.row_id)
     # Round the prorated reference up to avoid raising a difference due to
     # rounding a fractional paise. The input is the user's own printed pack.
     units = row["units"]
@@ -189,6 +215,31 @@ def compare_medicine_mrp(invoice, data: MedicineInput):
         citation="Patient-confirmed pack label · NPPA Pharma Sahi Daam for official price lookup",
         record=record(invoice, row), billed_paise=row["amount"],
         reference_paise=expected, difference_paise=row["amount"] - expected,
+    )]
+
+
+def compare_hospital_quote(case, invoice, data: HospitalQuoteInput):
+    if data.campus not in QUOTE_CAMPUSES:
+        raise ValueError("Choose a treatment campus from the hospital directory.")
+    row = priced_charge(invoice, data.row_id)
+    quote = confirmed_document(case, data.quote_id, "service_record")
+    pages = quote["pages"]
+    lines = pages[data.quote_page - 1].splitlines() if data.quote_page <= len(pages) else []
+    if data.quote_line > len(lines):
+        raise ValueError("Choose a page and line that are visible in the confirmed quote.")
+    point = {"page": data.quote_page, "line": data.quote_line}
+    source = excerpt(quote, point)
+    amounts = re.sub(r"(?i)\b(?:INR|Rs\.?)\s*(?=\d)|₹", " ", source)
+    if not any(paise(value) == data.quote_unit_paise for value in QUOTE_AMOUNTS.findall(amounts)):
+        raise ValueError("The entered price was not found on that quote line. Check the source before comparing.")
+    expected = row["units"] * data.quote_unit_paise
+    return [ReferenceFinding(
+        title="Hospital quote comparison",
+        detail=f"Compared {row['units']} billed units at the unit price selected on the written quote. "
+               "Ask the billing office to explain any difference for the same service and inclusions.",
+        citation="Hospital quote supplied and matched by you",
+        record=record(invoice, row), reference_record=record(quote, point),
+        billed_paise=row["amount"], reference_paise=expected, difference_paise=row["amount"] - expected,
     )]
 
 
@@ -220,6 +271,9 @@ def review_case(case, data: PilotInput):
         findings = compare_medicine_mrp(invoice, data)
         note = ("This compares the confirmed charge with the printed pack price you entered. "
                 "It does not determine reimbursement or the amount owed.")
+    elif isinstance(data, HospitalQuoteInput):
+        findings = compare_hospital_quote(case, invoice, data)
+        note = "The comparison is based on the quote you confirmed for this campus, service and billing category."
     elif isinstance(data, AidInput):
         guidance = {
             "NC": "Ask the hospital whether the NC category was applied to this bill.",

@@ -814,6 +814,8 @@ export interface components {
         };
         /** Confirm */
         Confirm: {
+            /** Confirm Quote Text */
+            confirm_quote_text?: true | null;
             /** Revision */
             revision: number;
             /** Rows */
@@ -1126,6 +1128,35 @@ export interface components {
              */
             status: "ok" | "degraded";
         };
+        /** HospitalQuoteInput */
+        HospitalQuoteInput: {
+            /** Campus */
+            campus: string;
+            /**
+             * Confirmed Applicability
+             * @constant
+             */
+            confirmed_applicability: true;
+            /** Invoice Id */
+            invoice_id: string;
+            /** Quote Id */
+            quote_id: string;
+            /** Quote Line */
+            quote_line: number;
+            /** Quote Page */
+            quote_page: number;
+            /** Quote Unit Paise */
+            quote_unit_paise: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            review: "hospital_quote";
+            /** Revision */
+            revision: number;
+            /** Row Id */
+            row_id: string;
+        };
         /** InsuranceInput */
         InsuranceInput: {
             /**
@@ -1364,8 +1395,9 @@ export interface components {
             record?: components["schemas"]["RecordLine"] | null;
             /** Reference Paise */
             reference_paise?: number | null;
+            reference_record?: components["schemas"]["RecordLine"] | null;
             /** Source Url */
-            source_url: string;
+            source_url?: string | null;
             /** Title */
             title: string;
         };
@@ -4603,7 +4635,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TariffInput"] | components["schemas"]["AidInput"] | components["schemas"]["InsuranceInput"] | components["schemas"]["MedicineInput"];
+                "application/json": components["schemas"]["TariffInput"] | components["schemas"]["AidInput"] | components["schemas"]["InsuranceInput"] | components["schemas"]["MedicineInput"] | components["schemas"]["HospitalQuoteInput"];
             };
         };
         responses: {

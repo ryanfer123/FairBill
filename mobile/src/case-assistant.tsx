@@ -12,7 +12,7 @@ export type AssistantAction =
   | { type: 'document'; id: string }
   | { type: 'prepare'; action: Action }
   | { type: 'finding'; id: string }
-  | { type: 'evidence' | 'result' | 'investigate' | 'packet' | 'assistance' };
+  | { type: 'evidence' | 'result' | 'investigate' | 'packet' | 'assistance' | 'prices' };
 
 export type SavedPlan = { request: string; revision: number; intent: Intent };
 
@@ -24,6 +24,7 @@ type Props = {
   canReviewDocuments: boolean;
   supportsAssistance: boolean;
   supportsPolicyLookup: boolean;
+  supportsPriceChecks: boolean;
   live: boolean;
   savedPlan?: SavedPlan;
   onPlan: (plan: SavedPlan) => void;
@@ -36,6 +37,7 @@ const goals = {
   review: ['Check the extracted lines', 'Review the scanned charges'],
   investigate: ['Check the bill for issues', 'Check this bill for duplicate charges'],
   insurance: ['Understand an insurance deduction', 'Check my insurer’s settlement advice'],
+  prices: ['Check hospital and medicine prices', 'Compare surgery and medicine prices'],
   letter: ['Draft a clarification letter', 'Draft a letter to billing'],
   packet: ['Prepare an evidence packet', 'Create a redacted PDF packet'],
   call: ['Prepare for a billing call', 'Prepare a billing call script'],
@@ -49,7 +51,7 @@ export function resumeCaseGoal(goal: StoredCaseGoal): SavedPlan {
 }
 
 function makePlan(goal: Goal, props: Props): { next?: Step; explanation?: string } {
-  const { data, canReviewDocuments, canAddEvidence, canAct, supportsAssistance, supportsPolicyLookup, live } = props;
+  const { data, canReviewDocuments, canAddEvidence, canAct, supportsAssistance, supportsPolicyLookup, supportsPriceChecks, live } = props;
   const invoice = data.documents.find((doc) => doc.kind === 'invoice');
   const pending = data.documents.find((doc) => !doc.confirmed);
   const reviewed = data.investigated_revision === data.revision;
@@ -80,6 +82,10 @@ function makePlan(goal: Goal, props: Props): { next?: Step; explanation?: string
     : { label: 'Open review results', action: { type: 'result' } };
   if (!invoice) return { next: addBill, explanation: addBill ? undefined : 'This case has no invoice.' };
   if (pending) return { next: pendingStep, explanation: pendingStep ? undefined : 'This case has unconfirmed evidence.' };
+  if (goal === 'prices') return supportsPriceChecks
+    ? { next: { label: 'Open price checks', action: { type: 'prices' } },
+      explanation: 'Choose the matching published rate, written hospital quote or printed medicine pack price.' }
+    : { explanation: 'Price checks are unavailable for this case.' };
   if (goal === 'insurance' && !data.documents.some((doc) => doc.kind === 'settlement' && doc.confirmed)) {
     return { next: canAddEvidence ? { label: 'Add final settlement advice', action: { type: 'intake', kind: 'settlement' } } : undefined,
       explanation: 'The final settlement advice shows what the insurer allowed and deducted.' };
@@ -160,7 +166,7 @@ export function CaseAssistant(props: Props) {
       </Card></Animated.View>}
       <View style={ui.stack}>
         <Text accessibilityRole="header" style={ui.label}>Case tasks</Text>
-        {(Object.keys(goals) as Goal[]).filter(goal => goal !== intent).map((goal) => <Button key={goal} label={goals[goal][0]}
+        {(Object.keys(goals) as Goal[]).filter(goal => goal !== intent && (goal !== 'prices' || props.supportsPriceChecks)).map((goal) => <Button key={goal} label={goals[goal][0]}
           tone="ghost" onPress={() => submit(goals[goal][1], goal)} />)}
       </View>
     </ScrollView>

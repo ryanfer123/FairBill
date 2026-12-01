@@ -281,7 +281,10 @@ def confirm_rows(case, doc, rows):
     doc["rows"] = rows
     doc["confirmed"] = True
     revise(case, doc["kind"])
-    event(case, "Rows confirmed", f"{len(rows)} rows confirmed by the patient.", "Patient")
+    if rows:
+        event(case, "Rows confirmed", f"{len(rows)} rows confirmed by the patient.", "Patient")
+    else:
+        event(case, "Quote source confirmed", "The patient matched the extracted quote text to the original.", "Patient")
 
 
 @app.post("/cases/{case_id}/documents/{doc_id}/confirm", response_model=m.Case)
@@ -291,7 +294,11 @@ def confirm(case_id: str, doc_id: str, data: m.Confirm, owner: Owner, key: Key =
         rows = [row.model_dump() for row in data.rows] if data.rows is not None else doc["rows"]
         if profile() == "fixtures" and rows != doc["rows"]:
             for_local()
-        if not rows:
+        if data.confirm_quote_text:
+            for_local()
+            if doc["kind"] != "service_record" or rows or doc["rows"] or not any(page.strip() for page in doc["pages"]):
+                raise HTTPException(422, "Quote text confirmation requires a service record with readable text and no extracted rows.")
+        elif not rows:
             raise HTTPException(422, "At least one document line is required.")
         confirm_rows(case, doc, rows)
 

@@ -2,41 +2,60 @@ import { useFairBillTheme } from './theme';
 import { useState } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
 import { Checkbox, Chip } from 'react-native-paper';
-import { money, parseRupees, request, type Case, type Document, type Kind } from './api';
+import { KINDS, money, parseRupees, request, type Case, type Document, type Kind } from './api';
 import type { components } from './generated/fairbill-v1';
-import { supportedPolicyVersions, type PolicyVersion } from './source-suggestions';
+import { supportedPolicyVersions, type PolicyVersion, type TreatmentSelection } from './source-suggestions';
 import { Button, Card, CurrencyText, Input, Message, SectionHeader, Sheet } from './ui';
+import { CityChoices } from './city-choices';
+import { HospitalChoices } from './hospital-choices';
+import { hospitalDirectory } from './india-coverage';
+import { readCity, type City } from './india-cities';
+import { accountUser } from './cloud-auth';
 
-type Review = 'tariff' | 'aid' | 'insurance' | 'medicine_mrp';
+type Review = 'tariff' | 'aid' | 'insurance' | 'medicine_mrp' | 'hospital_quote';
 type Category = 'NC' | 'C' | 'B' | 'A' | 'D' | 'FN' | 'F' | 'BP';
 type Result = components['schemas']['PilotReview'];
 const categories: Category[] = ['NC', 'C', 'B', 'A', 'D', 'FN'];
 const medicineLookup = 'https://nppa.gov.in/en/pharma_sahi_daam';
+const hospitalTariffLinks: Record<string, { label: string; url: string }> = {
+  'tata-parel': { label: 'Open Parel schedule of charges', url: 'https://tmc.gov.in/schedule-of-charges' },
+  actrec: { label: 'Open ACTREC schedule of charges', url: 'https://actrec.gov.in/schedule-charges' },
+  'aiims-rpc': { label: 'Open AIIMS charges index', url: 'https://aiims.edu/index.php/en/component/content/article?id=309' },
+  rgggh: { label: 'Open RGGGH pay ward information', url: 'https://mmc.tn.gov.in/en/teaching-hospitals/rgggh/pay-wards/' },
+};
 
 function DocumentChoice({ choices, kind, value, setValue, busy }:
   { choices: Document[]; kind: Kind; value: string; setValue: (value: string) => void; busy: boolean }) {
   const { ui } = useFairBillTheme();
-  if (!choices.length) return <Text style={ui.small}>Add and confirm a {kind} document first.</Text>;
+  const title = KINDS[kind].toLowerCase();
+  if (!choices.length) return <Text style={ui.small}>Add and confirm a {title} first.</Text>;
   if (choices.length === 1) return null;
   return <View style={ui.stack}>
-    <Text style={ui.label}>Choose the {kind} document</Text>
+    <Text style={ui.label}>Choose the {title}</Text>
     {choices.map((doc, index) => <Chip key={doc.id} disabled={busy} selected={value === doc.id} onPress={() => setValue(doc.id)}
-      accessibilityState={{ selected: value === doc.id }}>{`${kind} ${index + 1} · ${doc.pages.length} page(s)`}</Chip>)}
+      accessibilityState={{ selected: value === doc.id }}>{`${KINDS[kind]} ${index + 1} · ${doc.pages.length} page(s)`}</Chip>)}
   </View>;
 }
 
-export function IndiaReview({ data, initial, initialUin, priceChecks = false, onClose }:
-  { data: Case; initial: Review; initialUin?: PolicyVersion; priceChecks?: boolean; onClose: () => void }) {
+export function IndiaReview({ data, initial, initialUin, priceChecks = false, initialTreatment, initialQuoteId, onAddQuote, onClose }:
+  { data: Case; initial: Review; initialUin?: PolicyVersion; priceChecks?: boolean; initialTreatment?: TreatmentSelection;
+    initialQuoteId?: string; onAddQuote?: (quoteTreatment?: TreatmentSelection) => void; onClose: () => void }) {
   const { ui } = useFairBillTheme();
   const [mode, setMode] = useState<Review>(initial);
   const [category, setCategory] = useState<Category>();
   const [uin, setUin] = useState(initialUin);
-  const [selected, setSelected] = useState<Partial<Record<Kind, string>>>({});
+  const [selected, setSelected] = useState<Partial<Record<Kind, string>>>({ service_record: initialQuoteId });
   const [confirmed, setConfirmed] = useState(false);
   const [rowId, setRowId] = useState('');
   const [chargeSearch, setChargeSearch] = useState('');
   const [packPrice, setPackPrice] = useState('');
   const [packUnits, setPackUnits] = useState('');
+  const [city, setCity] = useState<City | undefined>(initialTreatment?.city ?? readCity(accountUser()?.user_metadata?.home_city));
+  const [hospital, setHospital] = useState(initialTreatment?.hospital ?? '');
+  const [editingCampus, setEditingCampus] = useState(!initialTreatment?.hospital || initialTreatment.hospital === 'other');
+  const [quotePage, setQuotePage] = useState('1');
+  const [quoteLine, setQuoteLine] = useState('');
+  const [quoteRate, setQuoteRate] = useState('');
   const [result, setResult] = useState<Result>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -45,18 +64,28 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, on
   const invoice = id('invoice');
   const policy = id('policy');
   const settlement = id('settlement');
+  const quoteId = id('service_record');
   const clear = () => { setResult(undefined); setError(''); };
   const medicine = mode === 'medicine_mrp';
-  const medicineRows = choices('invoice').find(document => document.id === invoice)?.rows.filter(row =>
+  const quote = mode === 'hospital_quote';
+  const campus = city && hospitalDirectory[city].find(item => item.id === hospital);
+  const publishedSource = campus ? hospitalTariffLinks[campus.id] : undefined;
+  const priceRows = choices('invoice').find(document => document.id === invoice)?.rows.filter(row =>
     row.type === 'charge' && row.received !== false && row.units != null && row.unit_price != null &&
     row.amount === row.units * row.unit_price) ?? [];
-  const matching = medicineRows.filter(row => row.description.toLowerCase().includes(chargeSearch.trim().toLowerCase()));
-  const medicineRow = medicineRows.find(row => row.id === rowId);
+  const matching = priceRows.filter(row => row.description.toLowerCase().includes(chargeSearch.trim().toLowerCase()));
+  const chosenCharge = priceRows.find(row => row.id === rowId);
   let mrp: number | null = null;
-  try { mrp = parseRupees(packPrice); } catch { /* Let the patient finish editing. */ }
+  try { mrp = parseRupees(quote ? quoteRate : packPrice); } catch { /* Let the patient finish editing. */ }
   const units = /^\d{1,5}$/.test(packUnits.trim()) ? Number(packUnits) : 0;
+  const pageNumber = /^\d{1,2}$/.test(quotePage) ? Number(quotePage) : 0;
+  const lineNumber = /^\d{1,5}$/.test(quoteLine) ? Number(quoteLine) : 0;
+  const chosenQuote = choices('service_record').find(document => document.id === quoteId);
+  const quoteText = chosenQuote?.pages[pageNumber - 1]?.split(/\r?\n/)[lineNumber - 1]?.trim();
+  const applicablePrice = priceChecks && chosenCharge && mrp && mrp <= 100_000_000 && confirmed;
   const allowed = !!invoice && (mode === 'insurance' ? !!(policy && settlement && uin && confirmed)
-    : medicine ? !!(priceChecks && medicineRow && mrp && mrp <= 100_000_000 && units > 0 && units <= 10_000 && confirmed)
+    : medicine ? !!(applicablePrice && units > 0 && units <= 10_000)
+    : quote ? !!(applicablePrice && campus && quoteId && quoteText && pageNumber <= 20 && lineNumber <= 20_000)
     : !!(category && (mode === 'aid' || confirmed)));
 
   async function run() {
@@ -70,6 +99,8 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, on
     } : mode === 'tariff' ? {
       ...common, category, edition: 'tmh-parel-2026-11-01-v6', confirmed_applicability: confirmed,
     } : medicine ? { ...common, row_id: rowId, pack_mrp_paise: mrp, pack_units: units, confirmed_applicability: confirmed }
+      : quote ? { ...common, campus: campus?.id, row_id: rowId, quote_id: quoteId,
+        quote_page: pageNumber, quote_line: lineNumber, quote_unit_paise: mrp, confirmed_applicability: confirmed }
       : { ...common, category, hospital: 'tmh-parel' };
     try {
       setResult(await request<Result>(`/cases/${data.id}/india-review`, {
@@ -80,37 +111,74 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, on
   }
 
   const modes = [{ id: 'tariff', label: 'Published rates' }, { id: 'aid', label: 'Financial assistance' },
-    { id: 'insurance', label: 'Insurance deductions' }, ...(priceChecks ? [{ id: 'medicine_mrp', label: 'Medicine pack price' } as const] : [])] as const;
+    { id: 'insurance', label: 'Insurance deductions' }, ...(priceChecks ? [
+      { id: 'medicine_mrp', label: 'Medicine pack price' }, { id: 'hospital_quote', label: 'Hospital quote' },
+    ] as const : [])] as const;
   return <Sheet title="India source review" onClose={() => { if (!busy) onClose(); }}>
     <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
       <View style={ui.stack}>{modes.map((item) => <Chip key={item.id} selected={mode === item.id} disabled={busy}
         accessibilityState={{ selected: mode === item.id }} onPress={() => { setMode(item.id); setCategory(undefined); setConfirmed(false); clear(); }}>{item.label}</Chip>)}</View>
       <Card>
-        <SectionHeader>{medicine ? 'Compare a medicine charge' : mode === 'insurance' ? 'New India Mediclaim' : 'Tata Memorial Hospital, Parel'}</SectionHeader>
+        <SectionHeader>{quote ? 'Compare a hospital quote' : medicine ? 'Compare a medicine charge'
+          : mode === 'insurance' ? 'New India Mediclaim' : 'Tata Memorial Hospital, Parel'}</SectionHeader>
         <DocumentChoice choices={choices('invoice')} kind="invoice" busy={busy} value={invoice ?? ''} setValue={(value) => {
           setSelected({ ...selected, invoice: value }); setRowId(''); setConfirmed(false); clear();
         }} />
-        {medicine ? <>
-          <Text style={ui.body}>Choose one medicine line and use the price printed on the matching pack or strip.</Text>
-          <Button label="Open NPPA medicine price lookup" icon="external-link" tone="ghost" disabled={busy}
+        {quote && <>
+          <Text style={ui.body}>Compare a confirmed charge with a written estimate for the same service at your treatment campus.</Text>
+          {!!campus && <Text style={ui.label}>{campus.name}</Text>}
+          <Button label={editingCampus ? 'Hide campus choices' : campus ? 'Change treatment campus' : 'Choose treatment campus'}
+            tone="light" icon="chevron-down" disabled={busy} onPress={() => setEditingCampus(value => !value)} />
+          {editingCampus && <>
+            <CityChoices value={city} disabled={busy} onChange={value => {
+              setCity(value); setHospital(''); setConfirmed(false); clear();
+            }} />
+            {city && !busy && <HospitalChoices city={city} key={city} value={hospital} includeOther={false} onChange={value => {
+              setHospital(value); setEditingCampus(false); setConfirmed(false); clear();
+            }} />}
+          </>}
+          {campus && <Button label={publishedSource?.label ?? 'Find the hospital’s official information'} icon="external-link" tone="ghost" disabled={busy}
+            onPress={() => void Linking.openURL(publishedSource?.url ?? campus.source.url).catch(() => setError('Could not open the hospital information.'))} />}
+          {onAddQuote && <Button label="Add the written quote" tone="light" icon="file-plus" disabled={busy}
+            onPress={() => onAddQuote(city && campus ? { city, hospital: campus.id } : undefined)} />}
+          <DocumentChoice choices={choices('service_record')} kind="service_record" busy={busy} value={quoteId ?? ''} setValue={value => {
+            setSelected({ ...selected, service_record: value }); setQuotePage('1'); setQuoteLine(''); setConfirmed(false); clear();
+          }} />
+        </>}
+        {medicine || quote ? <>
+          <Text style={ui.body}>{medicine ? 'Choose one medicine line and use the price printed on the matching pack or strip.'
+            : 'Select one billed charge for the comparison.'}</Text>
+          {medicine && <Button label="Open NPPA medicine price lookup" icon="external-link" tone="ghost" disabled={busy}
             onPress={() => void Linking.openURL(medicineLookup).catch(() => setError('Could not open the official lookup.'))} />
-          {medicineRow ? <>
-            <Text style={ui.label}>{medicineRow.description}</Text>
-            <CurrencyText style={ui.small}>{`${medicineRow.units} billed units · ${money(medicineRow.amount)}`}</CurrencyText>
+          }
+          {chosenCharge ? <>
+            <Text style={ui.label}>{chosenCharge.description}</Text>
+            <CurrencyText style={ui.small}>{`${chosenCharge.units} billed units · ${money(chosenCharge.amount)}`}</CurrencyText>
             <Button label="Choose a different charge" tone="ghost" disabled={busy}
               onPress={() => { setRowId(''); setConfirmed(false); clear(); }} />
           </> : <>
-            <Input label="Find the medicine line" value={chargeSearch} onChangeText={setChargeSearch} editable={!busy} />
+            <Input label={medicine ? 'Find the medicine line' : 'Find the billed service'} value={chargeSearch} onChangeText={setChargeSearch} editable={!busy} />
             {matching.slice(0, 10).map(row => <Button key={row.id} label={`${row.description} · line ${row.line}`} tone="light" disabled={busy}
               onPress={() => { setRowId(row.id); setConfirmed(false); clear(); }} />)}
-            {matching.length > 10 && <Text style={ui.small}>Use the medicine name to narrow the list.</Text>}
+            {matching.length > 10 && <Text style={ui.small}>Type a name to narrow the list.</Text>}
             {!matching.length && <Text style={ui.small}>A matching charge needs confirmed quantity, unit price, and line total.</Text>}
           </>}
-          <Input label="Printed pack price in ₹" value={packPrice} keyboardType="decimal-pad" maxLength={16} editable={!busy}
-            onChangeText={value => { setPackPrice(value); setConfirmed(false); clear(); }} />
-          <Input label="Units in that pack" value={packUnits} keyboardType="number-pad" maxLength={5} editable={!busy}
-            onChangeText={value => { setPackUnits(value); setConfirmed(false); clear(); }} />
-          <Text style={ui.small}>For a strip with 10 tablets billed per tablet, enter 10. If the bill is per full pack, enter 1.</Text>
+          {medicine ? <>
+            <Input label="Printed pack price in ₹" value={packPrice} keyboardType="decimal-pad" maxLength={16} editable={!busy}
+              onChangeText={value => { setPackPrice(value); setConfirmed(false); clear(); }} />
+            <Input label="Units in that pack" value={packUnits} keyboardType="number-pad" maxLength={5} editable={!busy}
+              onChangeText={value => { setPackUnits(value); setConfirmed(false); clear(); }} />
+            <Text style={ui.small}>For a strip with 10 tablets billed per tablet, enter 10. If the bill is per full pack, enter 1.</Text>
+          </> : chosenQuote && <>
+            <Text style={ui.small}>Use the page and line shown in the quote’s extracted text in Evidence.</Text>
+            <Input label="Quote page" value={quotePage} keyboardType="number-pad" maxLength={2} editable={!busy}
+              onChangeText={value => { setQuotePage(value); setConfirmed(false); clear(); }} />
+            <Input label="Quote line" value={quoteLine} keyboardType="number-pad" maxLength={5} editable={!busy}
+              onChangeText={value => { setQuoteLine(value); setConfirmed(false); clear(); }} />
+            {!!quoteText && <CurrencyText style={ui.small}>{quoteText}</CurrencyText>}
+            <Input label="Quoted unit price in ₹" value={quoteRate} keyboardType="decimal-pad" maxLength={16} editable={!busy}
+              onChangeText={value => { setQuoteRate(value); setConfirmed(false); clear(); }} />
+          </>}
         </> : mode !== 'insurance' ? <>
           <Text style={ui.body}>{mode === 'tariff' ? 'Select the category printed on the bill. FairBill compares the confirmed lines that match a supported Parel tariff code and service date.'
             : 'Select the category shown on your Tata Memorial Hospital bill for guidance from the patient booklet.'}</Text>
@@ -125,12 +193,13 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, on
             value={id(kind) ?? ''} setValue={(value) => { setSelected({ ...selected, [kind]: value }); setConfirmed(false); clear(); }} />)}
         </>}
         {mode !== 'aid' && <Checkbox.Item status={confirmed ? 'checked' : 'unchecked'} disabled={busy}
-          label={medicine ? 'The brand, strength, form and units match the original medicine packaging. This is a medicine-only charge.'
+          label={quote ? 'The campus, dates, service, billing unit and inclusions match. This is the unit price on the quote.'
+            : medicine ? 'The brand, strength, form and units match the original medicine packaging. This is a medicine-only charge.'
             : mode === 'tariff'
             ? 'I checked the Parel campus, category, dates, and billed units. This published tariff applies.'
             : 'The policy dates and UIN match this bill and settlement. I checked the schedule and endorsements for changes to this clause.'}
           onPress={() => { setConfirmed(!confirmed); clear(); }} />}
-        <Button label={medicine ? 'Compare prices' : 'Review sources'} icon="search" disabled={!allowed} busy={busy} onPress={() => void run()} />
+        <Button label={medicine || quote ? 'Compare prices' : 'Review sources'} icon="search" disabled={!allowed} busy={busy} onPress={() => void run()} />
       </Card>
       {error ? <Message text={error} /> : null}
       {result?.revision === data.revision && <>
@@ -139,14 +208,17 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, on
           <SectionHeader>{finding.title}</SectionHeader>
           <Text style={ui.body}>{finding.detail}</Text>
           {finding.difference_paise != null && finding.billed_paise != null && finding.reference_paise != null && <>
-            <CurrencyText style={ui.body}>{`Billed ${money(finding.billed_paise)} · ${medicine ? 'Printed price for billed units' : 'Published'} ${money(finding.reference_paise)}`}</CurrencyText>
+            <CurrencyText style={ui.body}>{`Billed ${money(finding.billed_paise)} · ${quote ? 'Quoted' : medicine ? 'Printed price for billed units' : 'Published'} ${money(finding.reference_paise)}`}</CurrencyText>
             <CurrencyText style={ui.label}>{finding.difference_paise === 0 ? 'The amounts match'
               : `${money(Math.abs(finding.difference_paise))} ${finding.difference_paise > 0 ? 'above' : 'below'} the reference price`}</CurrencyText>
           </>}
           {finding.record && <Text selectable style={ui.small}>{`Page ${finding.record.page}, line ${finding.record.line}\n${finding.record.quote}`}</Text>}
+          {finding.reference_record && <Text selectable style={ui.small}>{`Quote page ${finding.reference_record.page}, line ${finding.reference_record.line}\n${finding.reference_record.quote}`}</Text>}
           <Text style={ui.small}>{finding.citation}</Text>
-          <Button label="Open official source" icon="external-link" tone="ghost"
-            onPress={() => void Linking.openURL(finding.source_url).catch(() => setError('Could not open the source.'))} />
+          {finding.source_url && <Button label="Open official source" icon="external-link" tone="ghost"
+            onPress={() => {
+              if (finding.source_url) void Linking.openURL(finding.source_url).catch(() => setError('Could not open the source.'));
+            }} />}
         </Card>)}
       </>}
     </ScrollView>
