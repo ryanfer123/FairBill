@@ -204,17 +204,17 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
       </Card>
       {error ? <Message text={error} /> : null}
       {result?.revision === data.revision && <>
-        <Text style={ui.body}>{result.note}</Text>
+        <CurrencyText style={ui.body}>{result.note}</CurrencyText>
         {result.findings.map((finding, i) => <Card key={`${finding.citation}-${i}`}>
           <SectionHeader>{finding.title}</SectionHeader>
-          <Text style={ui.body}>{finding.detail}</Text>
+          <CurrencyText style={ui.body}>{finding.detail}</CurrencyText>
           {finding.difference_paise != null && finding.billed_paise != null && finding.reference_paise != null &&
             <PriceComparisonChart billed={finding.billed_paise} reference={finding.reference_paise}
               difference={finding.difference_paise}
               referenceLabel={quote ? 'Hospital quote' : medicine ? 'Printed price for billed units' : 'Published tariff'} />}
-          {finding.record && <Text selectable style={ui.small}>{`Page ${finding.record.page}, line ${finding.record.line}\n${finding.record.quote}`}</Text>}
-          {finding.reference_record && <Text selectable style={ui.small}>{`Quote page ${finding.reference_record.page}, line ${finding.reference_record.line}\n${finding.reference_record.quote}`}</Text>}
-          <Text style={ui.small}>{finding.citation}</Text>
+          {finding.record && <CurrencyText selectable style={ui.small}>{`Page ${finding.record.page}, line ${finding.record.line}\n${finding.record.quote}`}</CurrencyText>}
+          {finding.reference_record && <CurrencyText selectable style={ui.small}>{`Quote page ${finding.reference_record.page}, line ${finding.reference_record.line}\n${finding.reference_record.quote}`}</CurrencyText>}
+          <CurrencyText style={ui.small}>{finding.citation}</CurrencyText>
           {finding.source_url && <Button label="Open official source" icon="external-link" tone="ghost"
             onPress={() => {
               if (finding.source_url) void Linking.openURL(finding.source_url).catch(() => setError('Could not open the source.'));
