@@ -2004,6 +2004,7 @@
           "kind": {
             "enum": [
               "tariff",
+              "tariff_snapshot",
               "medicine_reference",
               "hospital_quote"
             ],

@@ -32,7 +32,7 @@ def with_quote(client, case, quote=QUOTE):
 
 def test_automatic_checks_use_real_pinned_catalog_rows_and_quote_excerpts(client, monkeypatch):
     fetched = []
-    monkeypatch.setattr(price_lookup, "verified", lambda url, digest: fetched.append((url, digest)) or True)
+    monkeypatch.setattr(price_lookup, "source_status", lambda url, digest: fetched.append((url, digest)) or "live")
     case, invoice_id = attach(client, new_case(client, sample=False), "invoice", BILL)
     case = with_quote(client, case)
     response = lookup(client, case)
@@ -58,7 +58,7 @@ def test_automatic_checks_use_real_pinned_catalog_rows_and_quote_excerpts(client
     QUOTE + "\nX15 Diagnostic service INR 100.00 per service",
 ])
 def test_uncertain_quote_is_routed_to_fallback(client, monkeypatch, bad_quote):
-    monkeypatch.setattr(price_lookup, "verified", lambda *_: True)
+    monkeypatch.setattr(price_lookup, "source_status", lambda *_: "live")
     case, _ = attach(client, new_case(client, sample=False), "invoice", BILL)
     case = with_quote(client, case, bad_quote)
     data = lookup(client, case).json()
@@ -67,7 +67,7 @@ def test_uncertain_quote_is_routed_to_fallback(client, monkeypatch, bad_quote):
 
 
 def test_refuses_stale_revision_private_other_case_and_unconfirmed_source(client, monkeypatch):
-    monkeypatch.setattr(price_lookup, "verified", lambda *_: pytest.fail("Unconfirmed case reached lookup."))
+    monkeypatch.setattr(price_lookup, "source_status", lambda *_: pytest.fail("Unconfirmed case reached lookup."))
     case, invoice_id = attach(client, new_case(client, sample=False), "invoice", BILL, confirm=False)
     assert lookup(client, case, headers=OTHER).status_code == 404
     assert lookup(client, case).status_code == 422
@@ -77,7 +77,7 @@ def test_refuses_stale_revision_private_other_case_and_unconfirmed_source(client
 
 def test_source_failure_and_out_of_scope_items_offer_manual_fallback(client, monkeypatch):
     checks = []
-    monkeypatch.setattr(price_lookup, "verified", lambda url, _: checks.append(url) or False)
+    monkeypatch.setattr(price_lookup, "source_status", lambda url, _: checks.append(url) or "changed")
     case, _ = attach(client, new_case(client, sample=False), "invoice", BILL)
     result = price_lookup.lookup_prices(case, checked_on=date(2026, 12, 1))
     assert not result.matches and result.source_unavailable
@@ -88,3 +88,16 @@ def test_source_failure_and_out_of_scope_items_offer_manual_fallback(client, mon
     case, _ = attach(client, new_case(client, sample=False), "invoice", wrong)
     result = price_lookup.lookup_prices(case, checked_on=date(2026, 12, 1))
     assert not result.matches and not result.source_unavailable and not checks
+
+
+def test_unreachable_tariff_can_use_snapshot_only_in_its_verified_dates(client, monkeypatch):
+    monkeypatch.setattr(price_lookup, "source_status", lambda url, _: "unreachable" if url == price_lookup.TARIFF else "live")
+    text = BILL + "\nCHARGE|later|Grade I surgery|O161|2026-12-02|1|15000|15000"
+    case, _ = attach(client, new_case(client, sample=False), "invoice", text)
+    result = price_lookup.lookup_prices(case, checked_on=date(2026, 12, 2))
+    snapshot = next(match for match in result.matches if match.kind == "tariff_snapshot")
+    assert "verified on 1 December 2026" in snapshot.result.note
+    assert len(snapshot.result.findings) == 1
+    assert snapshot.result.findings[0].reference_paise == 1_200_000
+    assert len([row for row in result.fallback if row.kind == "hospital_quote"]) == 2
+    assert result.source_unavailable

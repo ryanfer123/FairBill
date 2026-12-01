@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from .documents import paise
 from .india_pilot import (
-    TARIFF, HospitalQuoteInput,
+    TARIFF, TARIFF_VERIFIED_THROUGH, HospitalQuoteInput,
     PilotReview, ReferenceFinding, ReviewInput, compare_hospital_quote,
     compare_parel_rates, record,
 )
@@ -54,7 +54,7 @@ class PriceLookupInput(ReviewInput):
 
 
 class PriceMatch(BaseModel):
-    kind: Literal["tariff", "medicine_reference", "hospital_quote"]
+    kind: Literal["tariff", "tariff_snapshot", "medicine_reference", "hospital_quote"]
     result: PilotReview
 
 
@@ -71,6 +71,10 @@ class PriceLookup(BaseModel):
     source_unavailable: bool
 
 
+class SourceUnavailable(Exception):
+    pass
+
+
 @lru_cache(maxsize=12)
 def verify_source(url: str, expected: str, hour: int):
     # Fixed public PDF URLs, never derived from a patient's record.
@@ -81,20 +85,32 @@ def verify_source(url: str, expected: str, hour: int):
         with client.stream("GET", url, headers={"Accept-Encoding": "identity"}) as response:
             response.raise_for_status()
             for chunk in response.iter_raw(32768):
+                if size == 0 and not chunk.startswith(b"%PDF-"):
+                    raise SourceUnavailable("No PDF returned.")
                 size += len(chunk)
-                if size > 2_000_000 or monotonic() > deadline:
-                    raise ValueError("Source exceeded its download limits.")
+                if size > 2_000_000:
+                    raise ValueError("Source exceeded its size limit.")
+                if monotonic() > deadline:
+                    raise SourceUnavailable("The download timed out.")
                 digest.update(chunk)
+    if not size:
+        raise SourceUnavailable("No PDF returned.")
     if digest.hexdigest() != expected:
         raise ValueError("Source has changed.")
 
 
-def verified(url, expected):
+def source_status(url, expected):
     try:
         verify_source(url, expected, int(time()) // 3600)
-        return True
+        return "live"
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code in {403, 408, 429} or exc.response.status_code >= 500:
+            return "unreachable"
+        return "changed"
+    except (httpx.TransportError, SourceUnavailable):
+        return "unreachable"
     except (httpx.HTTPError, ValueError):
-        return False
+        return "changed"
 
 
 def header(document):
@@ -167,10 +183,10 @@ def from_confirmed_quote(case, invoice, row, quotes):
 
 def lookup_prices(case, checked_on=None):
     today = checked_on or datetime.now(INDIA).date()
-    groups = {"tariff": [], "medicine_reference": [], "hospital_quote": []}
+    groups = {"tariff": [], "tariff_snapshot": [], "medicine_reference": [], "hospital_quote": []}
     fallback = []
     unavailable = False
-    tariff_available = medicine_available = None
+    tariff_status = medicine_status = None
     quotes = confirmed_quotes(case)
     for invoice in case["documents"]:
         if invoice["kind"] != "invoice" or not invoice["confirmed"]:
@@ -179,13 +195,20 @@ def lookup_prices(case, checked_on=None):
         is_parel = parel(bill_header)
         categories = set(CATEGORY.findall(bill_header.upper()))
         tariff = {}
+        tariff_group = "tariff"
         if is_parel and len(categories) == 1:
             # Find eligible rows before contacting an official source.
-            potential = compare_parel_rates(invoice, next(iter(categories)), today)
-            if potential and tariff_available is None:
-                tariff_available = verified(TARIFF, PAREL_HASH)
-            if potential and tariff_available:
+            category = next(iter(categories))
+            potential = compare_parel_rates(invoice, category, today)
+            if potential and tariff_status is None:
+                tariff_status = source_status(TARIFF, PAREL_HASH)
+            if potential and tariff_status == "live":
                 tariff = {(item.record.page, item.record.line): item for item in potential}
+            elif potential and tariff_status == "unreachable":
+                checked = compare_parel_rates(invoice, category, min(today, TARIFF_VERIFIED_THROUGH))
+                tariff = {(item.record.page, item.record.line): item for item in checked}
+                tariff_group = "tariff_snapshot"
+                unavailable = unavailable or len(checked) != len(potential)
             elif potential:
                 unavailable = True
 
@@ -195,15 +218,15 @@ def lookup_prices(case, checked_on=None):
                 continue
             found = tariff.get((row["page"], row["line"]))
             if found and locations[row["page"], row["line"]] == 1:
-                groups["tariff"].append(found)
+                groups[tariff_group].append(found)
                 continue
             if MEDICINE_HINT.search(row["description"]):
                 match = MEDICINE_UNIT.fullmatch(row["description"].strip())
                 if (match and tuple(part.lower() for part in match.groups()) in MEDICINES and row["service_date"]
                         and NPPA_FROM <= date.fromisoformat(row["service_date"]) <= min(today, NPPA_VERIFIED_THROUGH)):
-                    if medicine_available is None:
-                        medicine_available = verified(NPPA, NPPA_HASH)
-                    if medicine_available:
+                    if medicine_status is None:
+                        medicine_status = source_status(NPPA, NPPA_HASH)
+                    if medicine_status == "live":
                         groups["medicine_reference"].append(medicine_reference(invoice, row, match))
                         continue
                     unavailable = True
@@ -217,6 +240,7 @@ def lookup_prices(case, checked_on=None):
 
     notes = {
         "tariff": "Matched the confirmed bill to the official hospital tariff.",
+        "tariff_snapshot": "Using the published Parel tariff verified on 1 December 2026.",
         "medicine_reference": "Government ceiling before GST. A gap alone does not establish an overcharge.",
         "hospital_quote": "Matched a confirmed quote where the campus, service date and code agreed.",
     }

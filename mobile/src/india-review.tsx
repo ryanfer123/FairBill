@@ -18,7 +18,7 @@ import { AppIcon } from './icons';
 import { useAdvancedReview } from './review-display';
 
 type ManualPriceMode = 'tariff' | 'medicine_mrp' | 'hospital_quote';
-type PriceMode = ManualPriceMode | 'medicine_reference';
+type PriceMode = ManualPriceMode | 'medicine_reference' | 'tariff_snapshot';
 type Review = ManualPriceMode | 'aid' | 'insurance';
 type Category = 'NC' | 'C' | 'B' | 'A' | 'D' | 'FN' | 'F' | 'BP';
 type Result = components['schemas']['PilotReview'];
@@ -26,6 +26,7 @@ export type PriceCheck = { key: string; caseId: string; mode: PriceMode; result:
 const referenceLabels: Record<PriceMode, string> = {
   tariff: 'Published tariff', medicine_mrp: 'Printed price for billed units', hospital_quote: 'Hospital quote',
   medicine_reference: 'NPPA ceiling before GST',
+  tariff_snapshot: 'Published tariff',
 };
 const categories: Category[] = ['NC', 'C', 'B', 'A', 'D', 'FN'];
 const medicineLookup = 'https://nppa.gov.in/en/pharma_sahi_daam';
@@ -257,7 +258,7 @@ export function PriceCheckDetails({ result, mode }: { result: Result; mode?: Pri
   const [sourceVisibility, setSourceVisibility] = useState<Record<number, boolean>>({});
   const [error, setError] = useState('');
   return <>
-    {(advancedReview || !mode || mode === 'medicine_reference' || !result.findings.length) &&
+    {(advancedReview || !mode || mode === 'medicine_reference' || mode === 'tariff_snapshot' || !result.findings.length) &&
       <CurrencyText style={ui.body}>{result.note}</CurrencyText>}
     {result.findings.map((finding, i) => <Card key={`${finding.citation}-${i}`}>
       <SectionHeader>{finding.title}</SectionHeader>

@@ -1375,7 +1375,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "tariff" | "medicine_reference" | "hospital_quote";
+            kind: "tariff" | "tariff_snapshot" | "medicine_reference" | "hospital_quote";
             result: components["schemas"]["PilotReview"];
         };
         /** Receipt */
