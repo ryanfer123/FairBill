@@ -1,6 +1,6 @@
-import { useFairBillTheme } from './theme';
+import { radius, themedStyles, useFairBillTheme } from './theme';
 import { useState } from 'react';
-import { Linking, ScrollView, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Checkbox, Chip } from 'react-native-paper';
 import { KINDS, money, parseRupees, request, type Case, type Document, type Kind } from './api';
 import type { components } from './generated/fairbill-v1';
@@ -12,6 +12,7 @@ import { hospitalDirectory } from './india-coverage';
 import { readCity, type City } from './india-cities';
 import { accountUser } from './cloud-auth';
 import { PriceComparisonChart } from './price-comparison-chart';
+import { ReviewArt } from './review-art';
 
 type Review = 'tariff' | 'aid' | 'insurance' | 'medicine_mrp' | 'hospital_quote';
 type Category = 'NC' | 'C' | 'B' | 'A' | 'D' | 'FN' | 'F' | 'BP';
@@ -42,6 +43,7 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
   { data: Case; initial: Review; initialUin?: PolicyVersion; priceChecks?: boolean; initialTreatment?: TreatmentSelection;
     initialQuoteId?: string; onAddQuote?: (quoteTreatment?: TreatmentSelection) => void; onClose: () => void }) {
   const { ui } = useFairBillTheme();
+  const styles = useStyles();
   const [mode, setMode] = useState<Review>(initial);
   const [category, setCategory] = useState<Category>();
   const [uin, setUin] = useState(initialUin);
@@ -111,13 +113,19 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
     finally { setBusy(false); }
   }
 
-  const modes = [{ id: 'tariff', label: 'Published rates' }, { id: 'aid', label: 'Financial assistance' },
-    { id: 'insurance', label: 'Insurance deductions' }, ...(priceChecks ? [
-      { id: 'medicine_mrp', label: 'Medicine pack price' }, { id: 'hospital_quote', label: 'Hospital quote' },
-    ] as const : [])] as const;
+  const modes = [{ id: 'tariff', label: 'Published rates' }, ...(priceChecks ? [
+    { id: 'hospital_quote', label: 'Hospital quote' }, { id: 'medicine_mrp', label: 'Medicine pack price' },
+  ] as const : []), { id: 'aid', label: 'Financial assistance' }, { id: 'insurance', label: 'Insurance deductions' }] as const;
   return <Sheet title="India source review" onClose={() => { if (!busy) onClose(); }}>
     <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
-      <View style={ui.stack}>{modes.map((item) => <Chip key={item.id} selected={mode === item.id} disabled={busy}
+      {priceChecks && <View style={ui.row}>
+        <ReviewArt name="price-check" size={62} />
+        <View style={ui.grow}>
+          <Text accessibilityRole="header" style={ui.heading}>Choose a source</Text>
+          <Text style={ui.body}>Match the reference to the charge on your bill.</Text>
+        </View>
+      </View>}
+      <View style={styles.modePicker}>{modes.map((item) => <Chip key={item.id} selected={mode === item.id} disabled={busy} style={styles.mode}
         accessibilityState={{ selected: mode === item.id }} onPress={() => { setMode(item.id); setCategory(undefined); setConfirmed(false); clear(); }}>{item.label}</Chip>)}</View>
       <Card>
         <SectionHeader>{quote ? 'Compare a hospital quote' : medicine ? 'Compare a medicine charge'
@@ -212,8 +220,14 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
             <PriceComparisonChart billed={finding.billed_paise} reference={finding.reference_paise}
               difference={finding.difference_paise}
               referenceLabel={quote ? 'Hospital quote' : medicine ? 'Printed price for billed units' : 'Published tariff'} />}
-          {finding.record && <CurrencyText selectable style={ui.small}>{`Page ${finding.record.page}, line ${finding.record.line}\n${finding.record.quote}`}</CurrencyText>}
-          {finding.reference_record && <CurrencyText selectable style={ui.small}>{`Quote page ${finding.reference_record.page}, line ${finding.reference_record.line}\n${finding.reference_record.quote}`}</CurrencyText>}
+          {finding.record && <View style={styles.evidence}>
+            <Text style={ui.label}>Document excerpt</Text>
+            <CurrencyText selectable style={ui.small}>{`Page ${finding.record.page}, line ${finding.record.line}\n${finding.record.quote}`}</CurrencyText>
+          </View>}
+          {finding.reference_record && <View style={styles.evidence}>
+            <Text style={ui.label}>Hospital quote excerpt</Text>
+            <CurrencyText selectable style={ui.small}>{`Quote page ${finding.reference_record.page}, line ${finding.reference_record.line}\n${finding.reference_record.quote}`}</CurrencyText>
+          </View>}
           <CurrencyText style={ui.small}>{finding.citation}</CurrencyText>
           {finding.source_url && <Button label="Open official source" icon="external-link" tone="ghost"
             onPress={() => {
@@ -224,3 +238,9 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
     </ScrollView>
   </Sheet>;
 }
+
+const useStyles = themedStyles(({ color }) => StyleSheet.create({
+  modePicker: { flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 },
+  mode: { minHeight: 48, justifyContent: 'center', maxWidth: '100%' },
+  evidence: { padding: 10, gap: 4, backgroundColor: color.surfaceContainer, borderRadius: radius.control },
+}));

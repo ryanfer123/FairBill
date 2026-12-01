@@ -440,8 +440,13 @@ export default function CaseScreen() {
         }} />}
         <ScenarioCard data={data} stale={!ready} onEvidence={openEvidence} />
         {live && indiaPriceChecks && hasInvoice && !pending && <Card>
-          <Text style={ui.label}>Check prices</Text>
-          <Text style={ui.body}>Compare a charge with a published rate, your hospital’s written quote or the price printed on a medicine pack.</Text>
+          <View style={ui.row}>
+            <ReviewArt name="price-check" size={62} />
+            <View style={ui.grow}>
+              <Text accessibilityRole="header" style={ui.heading}>Compare bill prices</Text>
+              <Text style={ui.body}>Use a published rate, a hospital quote or a medicine pack price.</Text>
+            </View>
+          </View>
           <Button label="Check prices" icon="search" tone="light" disabled={!!busy} onPress={openPrices} />
         </Card>}
         {canAct && <Card>

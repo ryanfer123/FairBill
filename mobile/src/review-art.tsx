@@ -2,7 +2,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useFairBillTheme } from './theme';
 import { NativeArt, type ArtLayer } from './native-art';
 
-type ReviewArtName = 'casebook' | 'calendar' | 'evidence' | 'scan-bill' | 'bill' | 'reviewed-bill';
+type ReviewArtName = 'casebook' | 'calendar' | 'evidence' | 'scan-bill' | 'bill' | 'reviewed-bill' | 'price-check';
 function rounded(x: number, y: number, w: number, h: number, r: number) {
   return `M${x + r} ${y}h${w - 2*r}q${r} 0 ${r} ${r}v${h - 2*r}q0 ${r} -${r} ${r}h-${w - 2*r}q-${r} 0 -${r} -${r}v-${h - 2*r}q0 -${r} ${r} -${r}z`;
 }
@@ -78,6 +78,17 @@ export function ReviewArt({ name, size = 76 }: { name: ReviewArtName; size?: num
         layer('M32 35h25m-25 9h15m-15 9h12'),
         layer(rounded(49, 44, 24, 20, 6), marker, markerOutline),
         layer('m55 54 4 4 8-8', undefined, color.accentInk),
+      ];
+      break;
+    case 'price-check':
+      layers = [
+        layer(rounded(13, 17, 60, 48, 9), color.stamp, null),
+        layer(rounded(8, 12, 60, 48, 9), blue),
+        layer('M18 24h39m-39 7h26'),
+        layer(rounded(19, 37, 33, 7, 3), color.primary, null),
+        layer(rounded(19, 48, 23, 7, 3), ink, null),
+        layer(rounded(51, 46, 23, 23, 7), marker, markerOutline),
+        layer('M58 56h9m-9 5h9', undefined, color.accentInk, 2.4),
       ];
       break;
   }
