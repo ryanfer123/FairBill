@@ -481,15 +481,21 @@ h2 { font-size: clamp(2rem, 5vw, 3.6rem); letter-spacing: -.04em; line-height: 1
 .coverage { display: grid; align-items: center; gap: 2.25rem; padding-block: clamp(2.5rem, 7vw, 5rem); }
 .coverage-copy { display: grid; gap: 1rem; }
 .coverage-copy h2 { font-size: clamp(2rem, 4.2vw, 3rem); line-height: 1.08; }
-.city-options { display: flex; flex-wrap: wrap; gap: .6rem; }
+.city-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: .6rem;
+}
 .city-options .button.small {
   justify-content: flex-start;
   gap: .35rem;
+  min-width: 0;
   min-height: 52px;
   padding: .25rem .7rem .25rem .4rem;
   text-align: start;
 }
-.city-options img { flex: 0 0 2.5rem; }
+.city-options img { flex: 0 0 40px; }
+.city-name { min-width: 0; overflow-wrap: anywhere; }
 .city-options button[aria-pressed="true"] { background: var(--mint); color: var(--accent-ink); border-color: var(--accent-ink); }
 .coverage-pick { padding: 1rem 1.1rem; display: grid; gap: .45rem; }
 .coverage-pick a { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
