@@ -146,7 +146,7 @@ const assistantTools = [
 
 const releaseHighlights = [
   { title: 'One place for prices', icon: 'folder', tone: 'blue', detail: 'Open Price check in Simple Review to see automatic matches and comparisons you add.' },
-  { title: 'An assistant that uses your results', icon: 'shield', tone: 'lavender', detail: 'Ask about medicine prices or the NPPA ceiling. The assistant shows the current price check and how to open it.' },
+  { title: 'An assistant that uses your results', icon: 'shield', tone: 'lavender', detail: 'Start with a suggested task or ask a question. The assistant shows current price checks and the next action.' },
   { title: 'More medicine prices', icon: 'receipt', tone: 'action', detail: 'Price check now supports four strengths of atorvastatin tablets when the bill specifies the matching unit.' },
 ] as const;
 

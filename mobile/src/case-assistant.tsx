@@ -1,11 +1,15 @@
 import Animated from 'react-native-reanimated';
 import { quickReveal } from './motion';
-import { useFairBillTheme } from './theme';
+import { radius, themedStyles, useFairBillTheme } from './theme';
 import { useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { TouchableRipple } from 'react-native-paper';
 import type { Action, Case, Kind } from './api';
 import { classifyRequest, type CaseGoal, type Intent, type StoredCaseGoal } from './case-intent';
-import { Badge, Button, Card, Input, SectionHeader, Sheet } from './ui';
+import { AppIcon, type IconName } from './icons';
+import { Disclosure } from './disclosure';
+import { ReviewArt } from './review-art';
+import { Button, Card, Divider, Input, SectionHeader, Sheet } from './ui';
 
 export type AssistantAction =
   | { type: 'intake'; kind: Kind }
@@ -46,6 +50,31 @@ const goals = {
 } as const;
 type Goal = CaseGoal;
 type Step = { label: string; action: AssistantAction };
+
+const taskIcons: Record<Goal, IconName> = {
+  source: 'file-text', review: 'check', investigate: 'search', insurance: 'shield',
+  prices: 'receipt', letter: 'mail', packet: 'download', call: 'phone', assistance: 'heart',
+};
+
+function TaskList({ tasks, busy, onSelect }: {
+  tasks: Goal[]; busy: boolean; onSelect: (task: Goal) => void;
+}) {
+  const { color, ui } = useFairBillTheme();
+  const styles = useAssistantStyles();
+  return <View style={styles.taskList}>
+    {tasks.map((task, index) => <TouchableRipple key={task} accessibilityRole="button"
+      accessibilityLabel={goals[task][0]} disabled={busy} onPress={() => onSelect(task)}
+      style={index > 0 && styles.taskDivider}>
+      <View style={[ui.row, styles.taskRow]}>
+        <View style={styles.taskIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <AppIcon name={taskIcons[task]} size={19} color={color.primary} />
+        </View>
+        <Text style={[ui.label, ui.grow]}>{goals[task][0]}</Text>
+        <AppIcon name="chevron-right" size={17} color={color.primary} />
+      </View>
+    </TouchableRipple>)}
+  </View>;
+}
 
 export function resumeCaseGoal(goal: StoredCaseGoal): SavedPlan {
   return { request: goals[goal.intent][1], revision: goal.revision, intent: goal.intent };
@@ -106,6 +135,8 @@ function makePlan(goal: Goal, props: Props): { next?: Step; explanation?: string
 
 export function CaseAssistant(props: Props) {
   const { ui } = useFairBillTheme();
+  const styles = useAssistantStyles();
+  const [showMore, setShowMore] = useState(false);
   const [request, setRequest] = useState(props.savedPlan?.request ?? '');
   const saved = props.savedPlan;
   useEffect(() => {
@@ -123,53 +154,75 @@ export function CaseAssistant(props: Props) {
     && previous.findings.some(original => original.id === finding.id && original.status === 'active')) : [];
   const plan = intent && intent !== 'unknown' ? makePlan(intent, props) : undefined;
 
+  const available = (Object.keys(goals) as Goal[]).filter(goal => goal !== intent &&
+    (goal !== 'prices' || props.supportsPriceChecks) && (goal !== 'assistance' || props.supportsAssistance));
+  const preferred: Goal[] = [pending ? 'review' : 'investigate', 'prices', 'insurance', 'letter'];
+  const suggested = preferred.filter(goal => available.includes(goal)).slice(0, 3);
+  const more = available.filter(goal => !suggested.includes(goal));
+
   function submit(text: string, goal?: Goal) {
+    if (props.busy || !text.trim()) return;
+    Keyboard.dismiss();
     setRequest(text);
     const intent = goal ?? classifyRequest(text).intent;
     props.onPlan({ request: text.trim(), revision: props.data.revision, intent });
   }
 
+  const selectTask = (goal: Goal) => submit(goals[goal][1], goal);
+
   return <Sheet title="Case assistant" onClose={props.onClose}>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.content}>
-      <Text accessibilityRole="header" style={ui.title}>What would you like to do?</Text>
-      {!matching && <View style={ui.stack}>
-        <Button label={pending ? 'Check the extracted lines' : 'Check the bill for issues'}
-          icon="check" tone="light" onPress={() => submit(pending ? goals.review[1] : goals.investigate[1], pending ? 'review' : 'investigate')} />
-        <Button label="Request an itemised bill" icon="mail" tone="ghost"
-          onPress={() => submit('Ask the hospital for an itemised bill', 'letter')} />
-        <Button label="Understand an insurance deduction" icon="receipt" tone="ghost"
-          onPress={() => submit(goals.insurance[1], 'insurance')} />
-      </View>}
-      <Text style={ui.small}>Your request is processed on this device.</Text>
-      <Input label="Ask about this case" accessibilityLabel="Ask about this case" value={request}
-        maxLength={240} onChangeText={setRequest}
-        onSubmitEditing={() => { if (request.trim()) submit(request); }} />
-      <Button label="Make a plan" icon="arrow-right" disabled={!request.trim() || props.busy}
-        onPress={() => submit(request)} />
-      {intent === 'unknown' && <Text style={ui.body}>Choose a task below or try a more specific request.</Text>}
-      {plan && intent && intent !== 'unknown' && <Animated.View key={intent} entering={quickReveal}><Card>
-        <Badge tone="neutral">Current goal</Badge>
-        <Text accessibilityRole="header" style={ui.heading}>{goals[intent][0]}</Text>
-        {matching && matching.revision !== props.data.revision &&
-          <Text style={ui.small}>{pending ? 'New evidence needs confirmation. Review those lines before continuing.'
-            : checked ? 'FairBill checked the updated case. The remaining steps use the current findings.'
-            : 'The confirmed evidence changed. Run the checks again before continuing.'}</Text>}
-        <SectionHeader>Evidence checked</SectionHeader>
-        <Text style={ui.body}>{confirmed} {confirmed === 1 ? 'document confirmed' : 'documents confirmed'}
-          {pending ? ` · ${pending} awaiting confirmation` : ''}</Text>
-        {checked && <Text style={ui.small}>{openFindings} open {openFindings === 1 ? 'question' : 'questions'}
-          {withdrawn ? ` · ${withdrawn} withdrawn after review` : ''}</Text>}
-        {closedSinceGoal.length > 0 && <Text style={ui.body}>Closed after new evidence: {closedSinceGoal.map(item => item.title).join(', ')}.</Text>}
-        <SectionHeader>Next action</SectionHeader>
-        {!!plan.explanation && <Text style={ui.body}>{plan.explanation}</Text>}
-        {plan.next && <Button label={plan.next.label} disabled={props.busy}
-          onPress={() => { if (plan.next) props.onAction(plan.next.action); }} />}
-      </Card></Animated.View>}
-      <View style={ui.stack}>
-        <Text accessibilityRole="header" style={ui.label}>Case tasks</Text>
-        {(Object.keys(goals) as Goal[]).filter(goal => goal !== intent && (goal !== 'prices' || props.supportsPriceChecks)).map((goal) => <Button key={goal} label={goals[goal][0]}
-          tone="ghost" onPress={() => submit(goals[goal][1], goal)} />)}
+    <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={ui.content}>
+      <View style={[ui.row, styles.intro]}>
+        <Text accessibilityRole="header" style={[ui.title, ui.grow]}>What would you like to do?</Text>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <ReviewArt name="evidence" size={58} />
+        </View>
       </View>
+      {plan && intent && intent !== 'unknown' && <Animated.View key={intent} entering={quickReveal}>
+        <Card tone="tonal">
+          <Text accessibilityRole="header" style={ui.heading}>{goals[intent][0]}</Text>
+          {matching && matching.revision !== props.data.revision &&
+            <Text style={ui.small}>{pending ? 'New evidence needs confirmation. Review those lines before continuing.'
+              : checked ? 'FairBill checked the updated case. The remaining steps use the current findings.'
+              : 'The confirmed evidence changed. Run the checks again before continuing.'}</Text>}
+          {!!plan.explanation && <Text accessibilityLiveRegion="polite" style={ui.body}>{plan.explanation}</Text>}
+          {plan.next && <Button label={plan.next.label} icon="arrow-right" disabled={props.busy}
+            onPress={() => { if (plan.next) props.onAction(plan.next.action); }} />}
+          <Divider />
+          <Text style={ui.small}>{confirmed} {confirmed === 1 ? 'document confirmed' : 'documents confirmed'}
+            {pending ? ` · ${pending} awaiting confirmation` : ''}
+            {checked ? ` · ${openFindings} open ${openFindings === 1 ? 'question' : 'questions'}` : ''}
+            {checked && withdrawn ? ` · ${withdrawn} withdrawn after review` : ''}</Text>
+          {closedSinceGoal.length > 0 && <Text style={ui.small}>Closed after new evidence: {closedSinceGoal.map(item => item.title).join(', ')}.</Text>}
+        </Card>
+      </Animated.View>}
+      <Card>
+        <Input label="Ask about this case" accessibilityLabel="Ask about this case" value={request}
+          placeholder="e.g. Can I check this medicine price?" maxLength={240} onChangeText={setRequest}
+          returnKeyType="go" onSubmitEditing={() => submit(request)} />
+        <Button label="Make a plan" icon="arrow-right" disabled={!request.trim() || props.busy}
+          onPress={() => submit(request)} />
+        {intent === 'unknown'
+          ? <Text accessibilityLiveRegion="polite" style={ui.small}>Try a specific question or choose a task below.</Text>
+          : <Text style={ui.small}>Your request is processed on this device.</Text>}
+      </Card>
+      {suggested.length > 0 && <View style={ui.stack}>
+        <SectionHeader>Suggested tasks</SectionHeader>
+        <TaskList tasks={suggested} busy={props.busy} onSelect={selectTask} />
+      </View>}
+      {more.length > 0 && <Disclosure label="More case tasks" open={showMore} onToggle={() => setShowMore(open => !open)}>
+        <TaskList tasks={more} busy={props.busy} onSelect={selectTask} />
+      </Disclosure>}
     </ScrollView>
   </Sheet>;
 }
+
+const useAssistantStyles = themedStyles(({ color }) => StyleSheet.create({
+  intro: { paddingVertical: 4 },
+  taskList: { backgroundColor: color.card, borderWidth: 1, borderColor: color.outline,
+    borderRadius: radius.card, borderCurve: 'continuous', overflow: 'hidden' },
+  taskDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+  taskRow: { minHeight: 56, paddingHorizontal: 12, paddingVertical: 8 },
+  taskIcon: { width: 36, height: 36, borderRadius: radius.control, backgroundColor: color.secondaryContainer,
+    alignItems: 'center', justifyContent: 'center' },
+}));
