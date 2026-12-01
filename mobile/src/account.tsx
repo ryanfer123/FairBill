@@ -4,6 +4,7 @@ import { font } from './typography';
 import { BillReviewSteps } from './first-run';
 import { BillTutorial, BillTutorialArt } from './bill-tutorial';
 import { AppearanceChoices } from './appearance';
+import { ReviewDisplayChoices } from './review-display';
 import { GuestReview } from './guest-review';
 import Constants from 'expo-constants';
 import { useEffect, useRef, useState } from 'react';
@@ -129,7 +130,7 @@ export function SignIn({ restoring }: { restoring: boolean }) {
   </Screen>;
 }
 
-const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', help: 'Help with a bill', contacts: 'Useful contacts', tutorial: 'Try a bill review', whatsNew: 'What’s new', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', signOut: 'Sign out', invite: 'Tester access' };
+const panelTitles = { main: 'Settings', management: 'Account management', appearance: 'Appearance', reviewDisplay: 'Review view', help: 'Help with a bill', contacts: 'Useful contacts', tutorial: 'Try a bill review', whatsNew: 'What’s new', about: 'About FairBill', status: 'Service status', delete: 'Delete your account', signOut: 'Sign out', invite: 'Tester access' };
 
 const usefulContacts = [
   { title: 'IRDAI Bima Bharosa', number: '155255', purpose: 'Insurance complaints after contacting your insurer', action: 'Official IRDAI contacts', url: 'https://bimabharosa.irdai.gov.in/Home/CallCenter' },
@@ -147,6 +148,7 @@ const releaseHighlights = [
   { title: 'Compare hospital prices', icon: 'folder', tone: 'blue', detail: 'Check selected published Parel rates or use a written quote from any of the 26 listed campuses.' },
   { title: 'Check medicine prices', icon: 'shield', tone: 'lavender', detail: 'Compare the billed quantity with the printed price on a matching medicine pack.' },
   { title: 'See the price difference', icon: 'shield', tone: 'action', detail: 'View billed and reference amounts on the same chart, with the supporting source lines.' },
+  { title: 'Choose your Review view', icon: 'layers', tone: 'blue', detail: 'See the essentials in Simple or open calculations and extracted evidence by default in Advanced.' },
 ] as const;
 
 function AssistantArchitecture() {
@@ -303,6 +305,7 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
         </View>}
         <View style={settings.group}>
           <SettingRow label="Appearance" icon="settings" disabled={busy} onPress={() => show('appearance')} />
+          <Divider /><SettingRow label="Review view" icon="layers" disabled={busy} onPress={() => show('reviewDisplay')} />
         </View>
         {onArchive && <View style={ui.stack}>
           <SectionHeader>Case library</SectionHeader>
@@ -331,6 +334,7 @@ export function AccountSettings({ onClose, onArchive, onInvite, onProfile, embed
         </View>}
       </>}
       {panel === 'appearance' && <AppearanceChoices />}
+      {panel === 'reviewDisplay' && <ReviewDisplayChoices />}
       {panel === 'management' && user && <>
         <Card tone="tonal">
           <View style={settings.identity}>

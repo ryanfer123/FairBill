@@ -1,6 +1,6 @@
-import { themedStyles, useFairBillTheme } from './theme';
+import { radius, themedStyles, useFairBillTheme } from './theme';
 import { useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Checkbox, Chip } from 'react-native-paper';
 import { KINDS, money, parseRupees, request, type Case, type Document, type Kind } from './api';
 import type { components } from './generated/fairbill-v1';
@@ -14,10 +14,17 @@ import { accountUser } from './cloud-auth';
 import { PriceComparisonChart } from './price-comparison-chart';
 import { ReviewArt } from './review-art';
 import { Disclosure } from './disclosure';
+import { AppIcon } from './icons';
+import { useAdvancedReview } from './review-display';
 
-type Review = 'tariff' | 'aid' | 'insurance' | 'medicine_mrp' | 'hospital_quote';
+type PriceMode = 'tariff' | 'medicine_mrp' | 'hospital_quote';
+type Review = PriceMode | 'aid' | 'insurance';
 type Category = 'NC' | 'C' | 'B' | 'A' | 'D' | 'FN' | 'F' | 'BP';
 type Result = components['schemas']['PilotReview'];
+export type PriceCheck = { key: string; caseId: string; mode: PriceMode; result: Result };
+const referenceLabels: Record<PriceMode, string> = {
+  tariff: 'Published tariff', medicine_mrp: 'Printed price for billed units', hospital_quote: 'Hospital quote',
+};
 const categories: Category[] = ['NC', 'C', 'B', 'A', 'D', 'FN'];
 const medicineLookup = 'https://nppa.gov.in/en/pharma_sahi_daam';
 const hospitalTariffLinks: Record<string, { label: string; url: string }> = {
@@ -40,11 +47,13 @@ function DocumentChoice({ choices, kind, value, setValue, busy }:
   </View>;
 }
 
-export function IndiaReview({ data, initial, initialUin, priceChecks = false, initialTreatment, initialQuoteId, onAddQuote, onClose }:
+export function IndiaReview({ data, initial, initialUin, priceChecks = false, initialTreatment, initialQuoteId, onAddQuote, onPriceCheck, onClose }:
   { data: Case; initial: Review; initialUin?: PolicyVersion; priceChecks?: boolean; initialTreatment?: TreatmentSelection;
-    initialQuoteId?: string; onAddQuote?: (quoteTreatment?: TreatmentSelection) => void; onClose: () => void }) {
-  const { ui } = useFairBillTheme();
+    initialQuoteId?: string; onAddQuote?: (quoteTreatment?: TreatmentSelection) => void;
+    onPriceCheck?: (check: PriceCheck) => void; onClose: () => void }) {
+  const { ui, color } = useFairBillTheme();
   const styles = useStyles();
+  const advancedReview = useAdvancedReview();
   const [mode, setMode] = useState<Review>(initial);
   const [category, setCategory] = useState<Category>();
   const [uin, setUin] = useState(initialUin);
@@ -56,12 +65,12 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
   const [packUnits, setPackUnits] = useState('');
   const [city, setCity] = useState<City | undefined>(initialTreatment?.city ?? readCity(accountUser()?.user_metadata?.home_city));
   const [hospital, setHospital] = useState(initialTreatment?.hospital ?? '');
-  const [editingCampus, setEditingCampus] = useState(!initialTreatment?.hospital || initialTreatment.hospital === 'other');
+  const [editingCampus, setEditingCampus] = useState(false);
   const [quotePage, setQuotePage] = useState('1');
   const [quoteLine, setQuoteLine] = useState('');
   const [quoteRate, setQuoteRate] = useState('');
   const [result, setResult] = useState<Result>();
-  const [expandedSource, setExpandedSource] = useState<number>();
+  const [previewQuoteLine, setPreviewQuoteLine] = useState<boolean>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const choices = (kind: Kind) => data.documents.filter((doc) => doc.confirmed && doc.kind === kind);
@@ -70,9 +79,11 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
   const policy = id('policy');
   const settlement = id('settlement');
   const quoteId = id('service_record');
-  const clear = () => { setResult(undefined); setExpandedSource(undefined); setError(''); };
+  const clear = () => { setResult(undefined); setError(''); };
   const medicine = mode === 'medicine_mrp';
   const quote = mode === 'hospital_quote';
+  const priceMode = mode === 'tariff' || medicine || quote ? mode : undefined;
+  const pricingOnly = priceChecks && initial !== 'insurance' && initial !== 'aid';
   const campus = city && hospitalDirectory[city].find(item => item.id === hospital);
   const publishedSource = campus ? hospitalTariffLinks[campus.id] : undefined;
   const priceRows = choices('invoice').find(document => document.id === invoice)?.rows.filter(row =>
@@ -108,27 +119,43 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
         quote_page: pageNumber, quote_line: lineNumber, quote_unit_paise: mrp, confirmed_applicability: confirmed }
       : { ...common, category, hospital: 'tmh-parel' };
     try {
-      setResult(await request<Result>(`/cases/${data.id}/india-review`, {
+      const response = await request<Result>(`/cases/${data.id}/india-review`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
-      }));
+      });
+      if (response.revision === data.revision) {
+        setResult(response);
+        if (priceMode) onPriceCheck?.({
+          key: `${priceMode}:${invoice}:${priceMode === 'tariff' ? '' : rowId}`, caseId: data.id, mode: priceMode, result: response,
+        });
+      }
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   }
 
-  const modes = [{ id: 'tariff', label: 'Published rates' }, ...(priceChecks ? [
-    { id: 'hospital_quote', label: 'Hospital quote' }, { id: 'medicine_mrp', label: 'Medicine pack price' },
-  ] as const : []), { id: 'aid', label: 'Financial assistance' }, { id: 'insurance', label: 'Insurance deductions' }] as const;
+  const modes = pricingOnly ? [
+    { id: 'tariff', label: 'Published rates' }, { id: 'hospital_quote', label: 'Hospital quote' },
+    { id: 'medicine_mrp', label: 'Medicine pack price' },
+  ] as const : [
+    ...(!priceChecks ? [{ id: 'tariff', label: 'Published rates' }] as const : []),
+    { id: 'aid', label: 'Financial assistance' }, { id: 'insurance', label: 'Insurance deductions' },
+  ] as const;
   return <Sheet title="India source review" onClose={() => { if (!busy) onClose(); }}>
     <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
-      {priceChecks && <View style={ui.row}>
+      {pricingOnly && <View style={ui.row}>
         <ReviewArt name="price-check" size={62} />
         <View style={ui.grow}>
           <Text accessibilityRole="header" style={ui.heading}>Choose a source</Text>
           <Text style={ui.body}>Match the reference to the charge on your bill.</Text>
         </View>
       </View>}
-      <View style={styles.modePicker}>{modes.map((item) => <Chip key={item.id} selected={mode === item.id} disabled={busy} style={styles.mode}
-        accessibilityState={{ selected: mode === item.id }} onPress={() => { setMode(item.id); setCategory(undefined); setConfirmed(false); clear(); }}>{item.label}</Chip>)}</View>
+      <View style={styles.modePicker} accessibilityRole="radiogroup">{modes.map(item => <Pressable key={item.id} accessibilityRole="radio"
+        accessibilityLabel={item.label} disabled={busy} accessibilityState={{ checked: mode === item.id, disabled: busy }}
+        style={[styles.mode, mode === item.id && styles.modeSelected]} onPress={() => {
+          setMode(item.id); setCategory(undefined); setConfirmed(false); setPreviewQuoteLine(undefined); clear();
+        }}>
+        <Text style={[ui.label, ui.grow]}>{item.label}</Text>
+        <AppIcon name={mode === item.id ? 'check-circle' : 'circle'} size={18} color={color.primary} />
+      </Pressable>)}</View>
       <Card>
         <SectionHeader>{quote ? 'Compare a hospital quote' : medicine ? 'Compare a medicine charge'
           : mode === 'insurance' ? 'New India Mediclaim' : 'Tata Memorial Hospital, Parel'}</SectionHeader>
@@ -186,7 +213,10 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
               onChangeText={value => { setQuotePage(value); setConfirmed(false); clear(); }} />
             <Input label="Quote line" value={quoteLine} keyboardType="number-pad" maxLength={5} editable={!busy}
               onChangeText={value => { setQuoteLine(value); setConfirmed(false); clear(); }} />
-            {!!quoteText && <CurrencyText style={ui.small}>{quoteText}</CurrencyText>}
+            {!!quoteText && <Disclosure label="Quote excerpt" open={previewQuoteLine ?? advancedReview}
+              onToggle={() => setPreviewQuoteLine(value => !(value ?? advancedReview))}>
+              <CurrencyText style={ui.small}>{quoteText}</CurrencyText>
+            </Disclosure>}
             <Input label="Quoted unit price in ₹" value={quoteRate} keyboardType="decimal-pad" maxLength={16} editable={!busy}
               onChangeText={value => { setQuoteRate(value); setConfirmed(false); clear(); }} />
           </>}
@@ -213,32 +243,44 @@ export function IndiaReview({ data, initial, initialUin, priceChecks = false, in
         <Button label={medicine || quote ? 'Compare prices' : 'Review sources'} icon="search" disabled={!allowed} busy={busy} onPress={() => void run()} />
       </Card>
       {error ? <Message text={error} /> : null}
-      {result?.revision === data.revision && <>
-        <CurrencyText style={ui.body}>{result.note}</CurrencyText>
-        {result.findings.map((finding, i) => <Card key={`${finding.citation}-${i}`}>
-          <SectionHeader>{finding.title}</SectionHeader>
-          <CurrencyText style={ui.body}>{finding.detail}</CurrencyText>
-          {finding.difference_paise != null && finding.billed_paise != null && finding.reference_paise != null &&
-            <PriceComparisonChart billed={finding.billed_paise} reference={finding.reference_paise}
-              difference={finding.difference_paise}
-              referenceLabel={quote ? 'Hospital quote' : medicine ? 'Printed price for billed units' : 'Published tariff'} />}
-          {(finding.record || finding.reference_record) && <Disclosure label="See document excerpts"
-            open={expandedSource === i} onToggle={() => setExpandedSource(current => current === i ? undefined : i)}>
-            {finding.record && <CurrencyText selectable style={ui.small}>{`Page ${finding.record.page}, line ${finding.record.line}\n${finding.record.quote}`}</CurrencyText>}
-            {finding.reference_record && <CurrencyText selectable style={ui.small}>{`Quote page ${finding.reference_record.page}, line ${finding.reference_record.line}\n${finding.reference_record.quote}`}</CurrencyText>}
-          </Disclosure>}
-          <CurrencyText style={ui.small}>{finding.citation}</CurrencyText>
-          {finding.source_url && <Button label="Open official source" icon="external-link" tone="ghost"
-            onPress={() => {
-              if (finding.source_url) void Linking.openURL(finding.source_url).catch(() => setError('Could not open the source.'));
-            }} />}
-        </Card>)}
-      </>}
+      {result?.revision === data.revision && <PriceCheckDetails result={result} mode={priceMode} />}
     </ScrollView>
   </Sheet>;
 }
 
+export function PriceCheckDetails({ result, mode }: { result: Result; mode?: PriceMode }) {
+  const { ui } = useFairBillTheme();
+  const advancedReview = useAdvancedReview();
+  const [sourceVisibility, setSourceVisibility] = useState<Record<number, boolean>>({});
+  const [error, setError] = useState('');
+  return <>
+    <CurrencyText style={ui.body}>{result.note}</CurrencyText>
+    {result.findings.map((finding, i) => <Card key={`${finding.citation}-${i}`}>
+      <SectionHeader>{finding.title}</SectionHeader>
+      <CurrencyText style={ui.body}>{finding.detail}</CurrencyText>
+      {mode && finding.difference_paise != null && finding.billed_paise != null && finding.reference_paise != null &&
+        <PriceComparisonChart billed={finding.billed_paise} reference={finding.reference_paise}
+          difference={finding.difference_paise}
+          referenceLabel={referenceLabels[mode]} />}
+      {(finding.record || finding.reference_record) && <Disclosure label="Advanced details"
+        open={sourceVisibility[i] ?? advancedReview}
+        onToggle={() => setSourceVisibility(current => ({ ...current, [i]: !(current[i] ?? advancedReview) }))}>
+        {finding.record && <CurrencyText selectable style={ui.small}>{`Page ${finding.record.page}, line ${finding.record.line}\n${finding.record.quote}`}</CurrencyText>}
+        {finding.reference_record && <CurrencyText selectable style={ui.small}>{`Quote page ${finding.reference_record.page}, line ${finding.reference_record.line}\n${finding.reference_record.quote}`}</CurrencyText>}
+      </Disclosure>}
+      <CurrencyText style={ui.small}>{finding.citation}</CurrencyText>
+      {finding.source_url && <Button label="Open official source" icon="external-link" tone="ghost"
+        onPress={() => {
+          if (finding.source_url) void Linking.openURL(finding.source_url).catch(() => setError('Could not open the source.'));
+        }} />}
+    </Card>)}
+    {error ? <Message text={error} /> : null}
+  </>;
+}
+
 const useStyles = themedStyles(({ color }) => StyleSheet.create({
-  modePicker: { flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 },
-  mode: { minHeight: 48, justifyContent: 'center', maxWidth: '100%' },
+  modePicker: { gap: 6 },
+  mode: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10,
+    backgroundColor: color.card, borderRadius: radius.control, borderWidth: 1, borderColor: color.line },
+  modeSelected: { borderColor: color.primary, backgroundColor: color.secondaryContainer },
 }));

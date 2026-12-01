@@ -13,6 +13,7 @@ import Animated from 'react-native-reanimated';
 import { evidenceReveal } from './motion';
 import { font } from './typography';
 import { Disclosure } from './disclosure';
+import { useAdvancedReview } from './review-display';
 import { ActionBar, Button, Card, CurrencyText, Divider, IconButton, Input, LoadingState, Message, SectionHeader, Sheet } from './ui';
 import { NativePanel } from './native-panel';
 
@@ -167,7 +168,9 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
   const { width, fontScale } = useWindowDimensions();
   const stackAmount = width / fontScale < 300;
   const [rows, setRows] = useState(doc.rows);
-  const [source, setSource] = useState(!doc.rows.length);
+  const [sourceOverride, setSource] = useState<boolean>();
+  const advancedReview = useAdvancedReview();
+  const source = sourceOverride ?? advancedReview;
   const [addLines, setAddLines] = useState(false);
   const [readingNotes, setReadingNotes] = useState(false);
   const [leave, setLeave] = useState<'line' | 'review'>();

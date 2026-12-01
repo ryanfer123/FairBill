@@ -23,7 +23,8 @@ import { CaseAssistant, resumeCaseGoal, type AssistantAction, type SavedPlan } f
 import { clearCaseGoal, loadCaseGoal, saveCaseGoal } from '../../src/case-goal';
 import { Assistance, AssistanceSources } from '../../src/assistance';
 import { CoverageGuide } from '../../src/coverage-guide';
-import { IndiaReview } from '../../src/india-review';
+import { IndiaReview, PriceCheckDetails, type PriceCheck } from '../../src/india-review';
+import { useAdvancedReview } from '../../src/review-display';
 import { SourceSuggestionCard } from '../../src/source-suggestion-card';
 import type { PolicyVersion, SourceSuggestion, TreatmentSelection } from '../../src/source-suggestions';
 import { ReportLinks } from '../../src/report-links';
@@ -76,9 +77,12 @@ export default function CaseScreen() {
   const [discarding, setDiscarding] = useState(false);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('Review');
+  const advancedReview = useAdvancedReview();
   const [reviewToolsOpen, setReviewToolsOpen] = useState(false);
-  const [calculationOpen, setCalculationOpen] = useState(false);
-  const [resolvedOpen, setResolvedOpen] = useState(false);
+  const [calculationOpen, setCalculationOpen] = useState<boolean>();
+  const [resolvedOpen, setResolvedOpen] = useState<boolean>();
+  const [priceDetailsOpen, setPriceDetailsOpen] = useState<boolean>();
+  const [priceResults, setPriceResults] = useState<PriceCheck[]>([]);
   const suggestion = useBillSuggestion(data?.id === id ? data : undefined);
   const preferredEvidence = accountUser()?.user_metadata?.preferred_evidence;
   const nextDocument = useSupportingDocument(!hostedBuild && data?.id === id ? data : undefined,
@@ -352,6 +356,12 @@ export default function CaseScreen() {
 
   const live = cloudBuild && !data.sample;
   const canAddEvidence = !hostedBuild && !(cloudBuild && data.sample);
+  const currentPriceResults = priceResults.filter(item => item.caseId === id && item.result.revision === revision);
+  const priceFindings = currentPriceResults.flatMap(item => item.result.findings);
+  const pricesAbove = priceFindings.filter(finding => (finding.difference_paise ?? 0) > 0).length;
+  const priceSummary = pricesAbove ? `${pricesAbove} ${pricesAbove === 1 ? 'comparison' : 'comparisons'} above the reference price`
+    : priceFindings.length ? 'No compared amount is above its reference price'
+      : 'No matching reference price for these charges';
   const openQuestions = billingFindings.filter(finding => finding.status !== 'withdrawn');
   const resolvedQuestions = billingFindings.filter(finding => finding.status === 'withdrawn');
   const showAssistance = (ready || (live && policyLookup)) && versioned && (!cloudBuild || !data.sample);
@@ -392,6 +402,12 @@ export default function CaseScreen() {
 
   function openPrices() {
     setOverlay({ type: 'india-review', initial: treatment?.hospital === 'tata-parel' ? undefined : 'hospital_quote' });
+  }
+
+  function rememberPriceCheck(check: PriceCheck) {
+    if (check.caseId !== id || check.result.revision !== revision) return;
+    setPriceResults(current => [check, ...current.filter(item => item.caseId === id &&
+      item.result.revision === revision && item.key !== check.key)]);
   }
 
   const manageFollowUps = live && followUps && <Button label="Manage follow-ups" icon="receipt" tone="light" disabled={!!busy}
@@ -471,6 +487,13 @@ export default function CaseScreen() {
             <AppIcon name="chevron-right" size={18} color={color.primary} />
           </View>
         </TouchableRipple>}
+        {live && indiaPriceChecks && currentPriceResults.length > 0 && <View style={ui.stack}>
+          <Text accessibilityLiveRegion="polite" style={ui.label}>{priceSummary}</Text>
+          <Disclosure label="See price comparisons" open={priceDetailsOpen ?? advancedReview}
+            onToggle={() => setPriceDetailsOpen(value => !(value ?? advancedReview))}>
+            {currentPriceResults.map(item => <PriceCheckDetails key={item.key} result={item.result} mode={item.mode} />)}
+          </Disclosure>
+        </View>}
         {suggestion && <BillSuggestionCard suggestion={suggestion.suggestion} coordinated={suggestion.coordinated} checking={suggestion.checking} busy={!!busy} onOpen={() => {
           if (working.current) return;
           const action = suggestion.suggestion.action;
@@ -478,11 +501,11 @@ export default function CaseScreen() {
           else setOverlay({ type: 'review', id: action.location.documentId, rowId: action.location.rowId });
         }} />}
         {data.scenario && <Disclosure label={ready ? 'See bill calculation' : 'See previous calculation'}
-          open={calculationOpen} onToggle={() => setCalculationOpen(value => !value)}>
+          open={calculationOpen ?? advancedReview} onToggle={() => setCalculationOpen(value => !(value ?? advancedReview))}>
           <ScenarioCard data={data} stale={!ready} onEvidence={openEvidence} />
         </Disclosure>}
         {ready && resolvedQuestions.length > 0 && <Disclosure label={`Resolved questions (${resolvedQuestions.length})`}
-          open={resolvedOpen} onToggle={() => setResolvedOpen(value => !value)}>
+          open={resolvedOpen ?? advancedReview} onToggle={() => setResolvedOpen(value => !(value ?? advancedReview))}>
           {resolvedQuestions.map(finding => <FindingCard key={finding.id} finding={finding} onPress={openEvidence} />)}
         </Disclosure>}
         {ready && canAddOrder && <Card tone="tonal">
@@ -587,6 +610,7 @@ export default function CaseScreen() {
       priceChecks={indiaPriceChecks} initialUin={overlay.uin} initialTreatment={overlay.quote?.treatment ?? treatment}
       initialQuoteId={overlay.quoteId}
       onAddQuote={(quoteTreatment) => setOverlay({ type: 'intake', kind: 'service_record', quote: { treatment: quoteTreatment } })}
+      onPriceCheck={rememberPriceCheck}
       onClose={close} />}
     {live && overlay?.type === 'india-aid' && <IndiaReview data={data} initial="aid"
       onClose={() => setOverlay({ type: 'assistance' })} />}

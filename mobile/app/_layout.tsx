@@ -10,6 +10,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 import { AppearanceSettingsProvider, useStoredAppearance } from '../src/appearance';
+import { ReviewDisplayProvider } from '../src/review-display';
 import { SignIn } from '../src/account';
 import { accountState, cloudBuild, listenAccount } from '../src/cloud-auth';
 import { fairBillThemes, FairBillThemeProvider } from '../src/theme';
@@ -55,9 +56,11 @@ export default function Layout() {
           <PaperProvider theme={theme.material}>
             <StatusBar style={barStyle} />
             {Platform.OS === 'android' && <NavigationBar style={barStyle} />}
-            {!modelReady ? <ModelSetup onReady={() => setModelReady(true)} />
-              : cloudBuild && session !== 'signed-in' ? <SignIn restoring={session === 'loading'} />
-              : <Stack screenOptions={{ headerShown: false, animation: reduceMotion ? 'none' : 'fade', contentStyle: { backgroundColor } }} />}
+            <ReviewDisplayProvider>
+              {!modelReady ? <ModelSetup onReady={() => setModelReady(true)} />
+                : cloudBuild && session !== 'signed-in' ? <SignIn restoring={session === 'loading'} />
+                : <Stack screenOptions={{ headerShown: false, animation: reduceMotion ? 'none' : 'fade', contentStyle: { backgroundColor } }} />}
+            </ReviewDisplayProvider>
           </PaperProvider>
         </ThemeProvider>
       </FairBillThemeProvider>
