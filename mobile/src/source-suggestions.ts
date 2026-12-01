@@ -28,6 +28,8 @@ export type SourceSuggestion = {
 };
 
 const supportedCodes = new Set(['A001', 'A002', 'A003', 'A100', 'B001', 'B003']);
+const procedureCodes = new Set(['N101', 'N102', 'N108', 'N113', 'N117', 'O126', 'O127', 'O151', 'O161',
+  'O162', 'O163', 'O164', 'O165', 'O167', 'O179', 'O180', 'O181']);
 
 export function canSuggestSources(data: SourceCase) {
   return !data.sample && data.revision === data.investigated_revision
@@ -60,7 +62,7 @@ export function hospitalFromBillHeader(data: SourceCase): TreatmentSelection | u
 }
 
 export function sourceSuggestions(data: SourceCase, preferredCity: City | undefined, supportsReview: boolean,
-  treatment?: TreatmentSelection): SourceSuggestion[] {
+  treatment?: TreatmentSelection, priceChecks = false): SourceSuggestion[] {
   if (!canSuggestSources(data)) return [];
   const invoices = data.documents.filter(doc => doc.kind === 'invoice');
   const city = treatment?.city ?? preferredCity;
@@ -71,8 +73,9 @@ export function sourceSuggestions(data: SourceCase, preferredCity: City | undefi
 
   const tariff = supportsReview && (!treatment || campus?.id === 'tata-parel') && /\btata\s+memorial\s+(?:centre|center|hospital)\b/i.test(header)
     && /\bparel\b/i.test(header) && !/\b(?:actrec|kharghar|navi\s+mumbai)\b/i.test(header)
-    && oneInvoice?.rows.some(row => row.type === 'charge' && supportedCodes.has(row.code.toUpperCase())
-      && row.service_date >= '2026-11-01' && row.service_date <= '2026-11-30'
+    && oneInvoice?.rows.some(row => row.type === 'charge'
+      && (supportedCodes.has(row.code.toUpperCase()) || (priceChecks && row.units === 1 && procedureCodes.has(row.code.toUpperCase())))
+      && row.service_date >= '2026-11-01' && row.service_date <= (priceChecks ? '2026-12-01' : '2026-11-30')
       && row.units != null && row.unit_price != null && row.amount === row.units * row.unit_price && row.received !== false);
 
   const policies = data.documents.filter(doc => doc.kind === 'policy');
@@ -96,7 +99,7 @@ export function sourceSuggestions(data: SourceCase, preferredCity: City | undefi
   if (hasDeduction && insurance) suggested.push(insurance);
   if (tariff) suggested.push({ tool: 'source_tariff', title: 'Check published hospital rates',
     detail: 'The invoice may match a supported Tata Memorial Parel tariff line. Confirm the campus, category, and service dates before comparing.',
-    label: 'Review tariff applicability', source: 'https://tmc.gov.in/assets/PDF/SoC.pdf#page=1', action: { type: 'tariff' } });
+    label: 'Review tariff applicability', source: 'https://tmc.gov.in/assets/PDF/SoC.pdf', action: { type: 'tariff' } });
   if (treatment && campus) suggested.push({
     tool: 'source_hospital', title: `Ask about help paying at ${campus.name}`,
     detail: campus.next, label: 'Open hospital assistance',

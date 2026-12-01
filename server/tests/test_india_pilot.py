@@ -27,7 +27,7 @@ def test_published_prices_are_revision_scoped_and_excluded_from_savings(client):
         "CHARGE|room|Room bed per day|B001|2026-11-20|2|500|1000",
         "CHARGE|icu|ICU per day|B003|2026-11-22|1|840|840",
         "CHARGE|prior|Room bed per day|B001|2026-10-30|1|500|500",
-        "CHARGE|outside|Room bed per day|B001|2026-11-30|2|500|1000",
+        "CHARGE|outside|Room bed per day|B001|2026-12-01|2|500|1000",
         "CHARGE|bad-math|Room bed per day|B001|2026-11-22|2|300|850",
         "CHARGE|unknown|Other service|X1|2026-11-22|1|500|500",
         "TOTAL|total|Total billed|4690",
@@ -128,7 +128,7 @@ def test_parel_registration_and_printing_use_their_own_units(client):
         "CHARGE|multi-reg|Unclear registrations|A001|2026-11-29|2|100|200",
         "CHARGE|multi-reissue|Unclear reissues|A002|2026-11-29|2|180|360",
         "CHARGE|net|Net ICU charge|B003|2026-11-28|1||800",
-        "CHARGE|beyond|Report printing|A003|2026-12-01|1|10|10",
+        "CHARGE|beyond|Report printing|A003|2026-12-02|1|10|10",
     ))
     case, invoice = attach(client, new_case(client, sample=False), "invoice", text)
     response = pilot(client, case, **tariff(invoice))
@@ -138,3 +138,54 @@ def test_parel_registration_and_printing_use_their_own_units(client):
     assert [item["difference_paise"] for item in matches] == [3000, 900, 0, 2000]
     assert all(item["source_url"].endswith("#page=1") for item in matches)
     assert [item["record"]["quote"] for item in matches] == text.splitlines()[:4]
+
+
+def test_surgery_and_procedure_comparison_uses_published_page_and_category(client):
+    text = "\n".join((
+        "CHARGE|surgery|Grade I surgery|O161|2026-12-01|1|15000|15000",
+        "CHARGE|procedure|Lumbar puncture|N117|2026-12-01|1|1200|1200",
+        "CHARGE|package|Unverified multi-service package|O161|2026-12-01|2|15000|30000",
+        "CHARGE|future|Grade I surgery|O161|2026-12-02|1|15000|15000",
+    ))
+    case, invoice = attach(client, new_case(client, sample=False), "invoice", text)
+    response = pilot(client, case, **tariff(invoice, category="B"))
+    assert response.status_code == 200, response.text
+    surgery, procedure = response.json()["findings"]
+    assert surgery["difference_paise"] == 300_000
+    assert surgery["source_url"].endswith("#page=39")
+    assert procedure["difference_paise"] == 12_000
+    assert procedure["source_url"].endswith("#page=36")
+    assert [finding["record"]["line"] for finding in (surgery, procedure)] == [1, 2]
+    response = pilot(client, case, **tariff(invoice, category="C"))
+    assert [f["record"]["line"] for f in response.json()["findings"]] == [2]
+
+
+def test_medicine_pack_comparison_checks_only_user_matched_confirmed_line(client):
+    text = "CHARGE|tab|Fictional medicine 500 mg tablets|MED01|2026-11-30|3|20|60\nTOTAL|total|Total billed|60"
+    case, invoice = attach(client, new_case(client, sample=False), "invoice", text, confirm=False)
+    charge, total = case["documents"][-1]["rows"]
+    payload = dict(review="medicine_mrp", invoice_id=invoice, row_id=charge["id"],
+                   pack_mrp_paise=10001, pack_units=10, confirmed_applicability=True)
+    assert pilot(client, case, **payload).status_code == 422
+    case = operation(client, case, f"documents/{invoice}/confirm")
+    result = pilot(client, case, **payload)
+    assert result.status_code == 200, result.text
+    finding, = result.json()["findings"]
+    assert (finding["billed_paise"], finding["reference_paise"], finding["difference_paise"]) == (6000, 3001, 2999)
+    assert finding["record"]["quote"] == text.splitlines()[0]
+    assert "Patient-confirmed pack label" in finding["citation"]
+    assert finding["source_url"].startswith("https://nppa.gov.in/")
+    for wrong in ({"row_id": total["id"]}, {"confirmed_applicability": False}, {"pack_units": 0},
+                  {"pack_mrp_paise": "10001"}):
+        assert pilot(client, case, **{**payload, **wrong}).status_code == 422
+    response = client.post(f"/v1/cases/{case['id']}/india-review", json={**payload, "revision": case["revision"]}, headers=OTHER)
+    assert response.status_code == 404
+
+
+def test_missing_itemisation_requests_charge_breakdown_without_a_savings_claim(client):
+    case, _ = attach(client, new_case(client, sample=False), "invoice", "TOTAL|total|Total billed|15000")
+    case = operation(client, case, "investigate")
+    item, = case["findings"]
+    assert item["check"] == "missing_itemisation"
+    assert item["amount"] is None and not item["adjustment"]
+    assert item["evidence"][0]["quote"] == "TOTAL|total|Total billed|15000"

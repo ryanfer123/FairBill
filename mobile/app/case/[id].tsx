@@ -41,7 +41,8 @@ import { ActionBar, Badge, Button, Card, CurrencyText, Divider, EmptyState, Icon
 type EvidenceOverlay = { type: 'evidence'; entry: EvidenceView; returnTo?: History };
 type Overlay = { type: 'intake'; kind?: Kind } | { type: 'review'; id: string; rowId?: string; returnTo?: EvidenceOverlay } | EvidenceOverlay
   | { type: 'assistant' } | { type: 'assistance' } | { type: 'scheme-guide'; city?: TreatmentSelection['city']; hospital?: string }
-  | { type: 'hospital-source'; treatment: TreatmentSelection } | { type: 'india-review'; uin?: PolicyVersion } | { type: 'india-aid' }
+  | { type: 'hospital-source'; treatment: TreatmentSelection }
+  | { type: 'india-review'; uin?: PolicyVersion; medicine?: boolean } | { type: 'india-aid' }
   | { type: 'follow-ups'; initialTitle?: string } | { type: 'revision'; revision: History } | { type: 'action'; action: Action; animateDraft?: boolean } | { type: 'packet'; lines: string[]; revision: number };
 type Tab = 'Review' | 'Evidence' | 'Timeline' | 'Act';
 const tabLabel: Record<Tab, string> = { Review: 'Review', Evidence: 'Evidence', Timeline: 'Timeline', Act: 'Next steps' };
@@ -58,6 +59,7 @@ export default function CaseScreen() {
 
   const [versioned, setVersioned] = useState(false);
   const [indiaReview, setIndiaReview] = useState(false);
+  const [indiaPriceChecks, setIndiaPriceChecks] = useState(false);
   const [policyLookup, setPolicyLookup] = useState(false);
   const [reportLinks, setReportLinks] = useState(false);
   const [followUps, setFollowUps] = useState(false);
@@ -117,6 +119,7 @@ export default function CaseScreen() {
       const [snapshot, backend] = await Promise.all([getCase(id), getBackend()]);
       setVersioned(backend.prefix === '/v1');
       setIndiaReview(backend.indiaReview === true);
+      setIndiaPriceChecks(backend.indiaPriceChecks === true);
       setPolicyLookup(backend.policyLookup === true);
       setReportLinks(backend.reportLinks === true);
       setFollowUps(backend.followUps === true);
@@ -455,8 +458,11 @@ export default function CaseScreen() {
             {canAddEvidence && <Button label="Add settlement advice" icon="file-plus" tone="light" disabled={!!busy}
               onPress={() => setOverlay({ type: 'intake', kind: 'settlement' })} />}
           </Card>}
-          {live && indiaReview && <Button label="Check hospital prices and policy" icon="search" tone="light" disabled={!!busy}
+          {live && indiaReview && <Button label={indiaPriceChecks ? 'Check published surgery and procedure rates' : 'Check hospital prices and policy'}
+            icon="search" tone="light" disabled={!!busy}
             onPress={() => setOverlay({ type: 'india-review' })} />}
+          {live && indiaPriceChecks && <Button label="Compare a medicine charge" icon="receipt" tone="light" disabled={!!busy}
+            onPress={() => setOverlay({ type: 'india-review', medicine: true })} />}
         </>}
         {(ready || (live && policyLookup)) && versioned && (!cloudBuild || !data.sample) && <Card tone="tonal">
           <SectionHeader>Help with paying</SectionHeader>
@@ -475,7 +481,7 @@ export default function CaseScreen() {
       {activeTab === 'Act' && canAct && <CaseActions data={data} busy={busy} live={live}
         prepare={(item) => void prepare(item)} preview={() => void previewPacket()} />}
       {live && canAct && (activeTab === 'Review' || activeTab === 'Act') && <SourceSuggestionCard data={data}
-        supportsReview={indiaReview} busy={!!busy} treatment={treatment}
+        supportsReview={indiaReview} priceChecks={indiaPriceChecks} busy={!!busy} treatment={treatment}
         onTreatmentChange={(choice) => setSelection({ caseId: id, revision, treatment: choice })}
         onOpen={openSource} />}
       {activeTab === 'Evidence' && <>
@@ -543,8 +549,9 @@ export default function CaseScreen() {
     {live && overlay?.type === 'hospital-source' && <AssistanceSources onClose={close} treatment={overlay.treatment}
       lookup={policyLookup ? { caseId: id, revision, onRefreshCase: refresh } : undefined}
       onCategoryReview={indiaReview ? () => setOverlay({ type: 'india-aid' }) : undefined} />}
-    {live && overlay?.type === 'india-review' && <IndiaReview data={data} initial={overlay.uin ? 'insurance' : 'tariff'}
-      initialUin={overlay.uin} onClose={close} />}
+    {live && overlay?.type === 'india-review' && <IndiaReview data={data}
+      initial={overlay.medicine && indiaPriceChecks ? 'medicine_mrp' : overlay.uin ? 'insurance' : 'tariff'}
+      priceChecks={indiaPriceChecks} initialUin={overlay.uin} onClose={close} />}
     {live && overlay?.type === 'india-aid' && <IndiaReview data={data} initial="aid"
       onClose={() => setOverlay({ type: 'assistance' })} />}
     {overlay?.type === 'assistance' && (live ? (policyLookup

@@ -1162,6 +1162,29 @@ export interface components {
             revision: number;
             scenario: components["schemas"]["Scenario"];
         };
+        /** MedicineInput */
+        MedicineInput: {
+            /**
+             * Confirmed Applicability
+             * @constant
+             */
+            confirmed_applicability: true;
+            /** Invoice Id */
+            invoice_id: string;
+            /** Pack Mrp Paise */
+            pack_mrp_paise: number;
+            /** Pack Units */
+            pack_units: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            review: "medicine_mrp";
+            /** Revision */
+            revision: number;
+            /** Row Id */
+            row_id: string;
+        };
         /**
          * ObservedRow
          * @description Preserve a source's recorded amount so the arithmetic rule can check it.
@@ -4580,7 +4603,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TariffInput"] | components["schemas"]["AidInput"] | components["schemas"]["InsuranceInput"];
+                "application/json": components["schemas"]["TariffInput"] | components["schemas"]["AidInput"] | components["schemas"]["InsuranceInput"] | components["schemas"]["MedicineInput"];
             };
         };
         responses: {

@@ -8,6 +8,7 @@
     "unit_limit": true,
     "line_arithmetic": true,
     "invoice_arithmetic": true,
+    "missing_itemisation": true,
     "settlement": true,
     "reference_tariff": true,
     "patient_report": true

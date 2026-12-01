@@ -132,6 +132,7 @@ export interface Backend {
   profile: 'local' | 'fixtures' | 'hosted';
   mode?: 'Offline' | 'Gemini';
   indiaReview?: boolean;
+  indiaPriceChecks?: boolean;
   policyLookup?: boolean;
   reportLinks?: boolean;
   followUps?: boolean;
@@ -184,6 +185,7 @@ async function discover(origin: string): Promise<Backend> {
     return {
       origin, prefix, profile: cloudBuild ? 'hosted' : result.profile === 'fixtures' ? 'fixtures' : 'local',
       indiaReview: features.includes('india-review'),
+      indiaPriceChecks: features.includes('india-price-checks'),
       policyLookup: features.includes('policy-lookup'),
       reportLinks: features.includes('report-links'),
       followUps: features.includes('follow-ups'),

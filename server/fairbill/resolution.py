@@ -50,6 +50,7 @@ def approved_points(case):
             "unit_limit": "Please confirm the documented units for this service.",
             "line_arithmetic": "Please explain how the line amount was calculated.",
             "invoice_arithmetic": "Please reconcile the itemised charges with the invoice total.",
+            "missing_itemisation": "Please provide the itemised invoice with a breakdown of the charges.",
             "reference_tariff": "Please explain the difference from the cited fictional reference tariff.",
         }.get(item["check"], "Please clarify this item using the linked supporting records.")
         points.append(f"{label}{value}. {ask}")

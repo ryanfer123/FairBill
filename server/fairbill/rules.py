@@ -11,6 +11,21 @@ from .investigation import (
 from .reference_data import citation, load_fictional
 
 
+def missing_itemisation(rows, loaded):
+    invoices_with_amounts = {doc["id"] for doc, row in rows if doc["kind"] == "invoice" and row["type"] == "charge"}
+    return [
+        finding(
+            "missing_itemisation", [pair], "Itemised charges needed",
+            "There is a confirmed invoice total without confirmed individual charges in this document. "
+            "Ask for the itemised bill or correct the extracted lines first.",
+            None, [ref(pair, "supports")],
+        )
+        for pair in rows for doc, row in [pair]
+        if doc["kind"] == "invoice" and doc["id"] not in invoices_with_amounts
+        and row["type"] == "invoice_total" and row["amount"] > 0
+    ]
+
+
 def invoice_arithmetic(rows, loaded):
     totals = [pair for pair in rows if pair[1]["type"] == "invoice_total"]
     lines = [pair for pair in rows if pair[1]["type"] == "charge"]
@@ -137,6 +152,7 @@ RULES = {
     "unit_limit": unit_limit,
     "line_arithmetic": line_arithmetic,
     "invoice_arithmetic": invoice_arithmetic,
+    "missing_itemisation": missing_itemisation,
     "settlement": settlement_questions,
     "reference_tariff": reference_tariff,
     "patient_report": reported_services,

@@ -101,3 +101,16 @@ test('a different or unlisted treatment hospital cannot inherit the Parel tariff
     assert.equal(choices.some(x => x.tool === 'source_hospital'), hospital === 'actrec');
   }
 });
+
+test('additional surgery and procedure hints require the supporting backend, exact code and one billed service', () => {
+  const procedure = { ...invoice.rows[0], code: 'O161', service_date: '2026-12-01', units: 1,
+    amount: 1_500_000, unit_price: 1_500_000 };
+  const offersPriceCheck = (row, enabled, treatment) => sourceSuggestions(
+    sample([{ ...invoice, rows: [row] }]), 'mumbai', true, treatment, enabled,
+  ).some(item => item.tool === 'source_tariff');
+  assert(offersPriceCheck(procedure, true));
+  assert(!offersPriceCheck(procedure, false));
+  assert(!offersPriceCheck({ ...procedure, units: 2, amount: 3_000_000 }, true));
+  assert(!offersPriceCheck({ ...procedure, service_date: '2026-12-02' }, true));
+  assert(!offersPriceCheck(procedure, true, { city: 'mumbai', hospital: 'actrec' }));
+});

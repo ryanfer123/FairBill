@@ -132,7 +132,7 @@ def health(response: Response):
     if health_result["status"] != "ok":
         return JSONResponse(health_result, status_code=503)
     if current == "hosted":
-        features = ["india-review", "policy-lookup", "follow-ups", "guest-adoption", "outreach-consent"]
+        features = ["india-review", "india-price-checks", "policy-lookup", "follow-ups", "guest-adoption", "outreach-consent"]
         if report_links.enabled():
             features.append("report-links")
         response.headers["X-FairBill-Features"] = ", ".join(features)

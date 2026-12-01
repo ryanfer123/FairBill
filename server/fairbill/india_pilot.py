@@ -9,8 +9,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from .documents import excerpt
 
 TARIFF_FROM = date(2026, 11, 1)
-TARIFF_VERIFIED_THROUGH = date(2026, 11, 30)
-TARIFF = "https://tmc.gov.in/assets/PDF/SoC.pdf#page=1"
+TARIFF_VERIFIED_THROUGH = date(2026, 12, 1)
+TARIFF = "https://tmc.gov.in/assets/PDF/SoC.pdf"
+MEDICINE_SOURCE = "https://nppa.gov.in/en/pharma_sahi_daam"
 BOOKLET = "https://tmc.gov.in/event/upload/12112025_5/TMH_Brochure_%20patient%20booklet.pdf"
 POLICY_BASE = "https://www.newindia.co.in/assets/docs/know-more/health/new-india-mediclaim-policy/"
 POLICIES = {
@@ -25,6 +26,28 @@ PAREL_RATES = {
     "A100": ("bill copy", (30, 30, 30, 30, 30, 30)),
     "B001": ("day", (50, 420, 4200, 8200, 10000, 8200)),
     "B003": ("day", (90, 840, 4200, 7000, 8200, 7000)),
+}
+# Version 6 has separate fees for surgery, theatre use and anesthesia. Compare
+# the exact service code and edition, never a treatment package or inferred grade.
+# A dash in the published category is represented by None.
+PAREL_PROCEDURES = {
+    "N101": ("Anesthesia fees · Grade I", (None, None, 5605, 7010, 10955, 8760), 36),
+    "N102": ("Anesthesia fees · Grade II", (None, None, 10355, 12950, 20230, 16190), 36),
+    "N108": ("Anesthesia · laser or sub-major surgery", (None, None, 2390, 2990, 4670, 3730), 36),
+    "N113": ("Anesthesia · scopies or minor surgeries", (None, None, 1200, 1500, 2340, 1870), 36),
+    "N117": ("Lumbar puncture", (25, 215, 1080, 1355, 2110, 1690), 36),
+    "O126": ("Minor theatre service without general anesthesia", (85, 840, 4200, 5255, 8220, 6575), 39),
+    "O127": ("Minor theatre service with general anesthesia", (120, 1200, 6000, 7500, 11710, 9370), 39),
+    "O151": ("Minor theatre surgery charge", (None, None, 2400, 3000, 4690, 3755), 39),
+    "O161": ("Grade I surgery", (None, None, 12000, 15000, 23450, 18755), 39),
+    "O162": ("Grade II surgery", (None, None, 24000, 30000, 46870, 37500), 39),
+    "O163": ("Grade III surgery", (None, None, 42000, 52500, 82030, 65630), 39),
+    "O164": ("Grade IV surgery", (None, None, 60000, 75000, 117190, 93755), 39),
+    "O165": ("Grade V surgery", (None, None, 84000, 105000, 164075, 131255), 39),
+    "O167": ("Grade VI surgery", (None, None, 108000, 135000, 210950, 168755), 39),
+    "O179": ("Minor ophthalmic surgery", (None, None, 6000, 7500, 10800, 9000), 39),
+    "O180": ("Major ophthalmic surgery", (None, None, 36000, 45000, 72000, 54000), 39),
+    "O181": ("Type I robotic surgery two-arm setup", (90000, 90000, 90000, 90000, 90000, 90000), 39),
 }
 DocumentID = Annotated[str, Field(min_length=1, max_length=80)]
 Category = Literal["NC", "C", "B", "A", "D", "FN"]
@@ -59,7 +82,16 @@ class InsuranceInput(ReviewInput):
     confirmed_applicability: Literal[True]
 
 
-PilotInput = Annotated[TariffInput | AidInput | InsuranceInput, Field(discriminator="review")]
+class MedicineInput(ReviewInput):
+    review: Literal["medicine_mrp"]
+    invoice_id: DocumentID
+    row_id: DocumentID
+    pack_mrp_paise: int = Field(strict=True, ge=1, le=100_000_000)
+    pack_units: int = Field(strict=True, ge=1, le=10000)
+    confirmed_applicability: Literal[True]
+
+
+PilotInput = Annotated[TariffInput | AidInput | InsuranceInput | MedicineInput, Field(discriminator="review")]
 
 
 class RecordLine(BaseModel):
@@ -102,33 +134,62 @@ def compare_parel_rates(invoice, category):
     for row in invoice["rows"]:
         code = row["code"].upper()
         if (
-            row["type"] != "charge" or code not in PAREL_RATES
+            row["type"] != "charge" or (code not in PAREL_RATES and code not in PAREL_PROCEDURES)
             or not row["service_date"]
             or row["units"] is None or row["unit_price"] is None or row["received"] is False
             or row["amount"] != row["units"] * row["unit_price"]
         ):
             continue
         start = date.fromisoformat(row["service_date"])
-        unit, amounts = PAREL_RATES[code]
+        procedure = PAREL_PROCEDURES.get(code)
+        if procedure:
+            name, amounts, page = procedure
+            unit = "service"
+        else:
+            unit, amounts = PAREL_RATES[code]
+            name = "Published daily rate" if unit == "day" else "Published charge"
+            page = 1
         units = row["units"]
         if not TARIFF_FROM <= start <= TARIFF_VERIFIED_THROUGH:
             continue
         if unit == "day" and units > (TARIFF_VERIFIED_THROUGH - start + timedelta(days=1)).days:
             continue
-        if unit in ("registration", "card reissue") and units != 1:
+        if unit in ("registration", "card reissue", "service") and units != 1:
             continue
         unit_rate = amounts[CATEGORIES.index(category)]
+        if unit_rate is None:
+            continue
         expected = unit_rate * 100 * units
         delta = row["amount"] - expected
         findings.append(ReferenceFinding(
-            title=f"{code} · Published {'daily rate' if unit == 'day' else 'charge'}",
+            title=f"{code} · {name}",
             detail=f"Category {category} · ₹{unit_rate:,} per {unit} × {units}. "
                    "Ask billing to explain any difference before requesting an adjustment.",
-            source_url=TARIFF, citation=f"Tata Memorial Centre, Parel · 2024–27 v6 · p. 1 · {code} · {category}",
+            source_url=f"{TARIFF}#page={page}", citation=f"Tata Memorial Centre, Parel · 2024–27 v6 · p. {page} · {code} · {category}",
             record=record(invoice, row), billed_paise=row["amount"], reference_paise=expected,
             difference_paise=delta,
         ))
     return findings
+
+
+def compare_medicine_mrp(invoice, data: MedicineInput):
+    row = next((item for item in invoice["rows"] if item["id"] == data.row_id and item["type"] == "charge"), None)
+    if (row is None or row["received"] is False or not row["units"] or row["unit_price"] is None
+            or row["units"] * row["unit_price"] != row["amount"]):
+        raise ValueError("Choose one confirmed medicine charge with matching quantity, unit price, and line total.")
+    # Round the prorated reference up to avoid raising a difference due to
+    # rounding a fractional paise. The input is the user's own printed pack.
+    units = row["units"]
+    expected = (data.pack_mrp_paise * units + data.pack_units - 1) // data.pack_units
+    return [ReferenceFinding(
+        title="Printed medicine MRP comparison",
+        detail=f"Compared {units} billed units with the price you confirmed for a pack of {data.pack_units}. "
+               "Ask the pharmacy to explain any difference for the same product and pack.",
+        source_url=MEDICINE_SOURCE,
+        citation="Patient-confirmed pack label · NPPA Pharma Sahi Daam for official price lookup",
+        record=record(invoice, row), billed_paise=row["amount"],
+        reference_paise=expected, difference_paise=row["amount"] - expected,
+    )]
 
 
 def insurance_guidance(settlement, uin):
@@ -155,6 +216,10 @@ def review_case(case, data: PilotInput):
         if not findings:
             note = ("No confirmed line matched the supported Parel codes and service dates. "
                     "Check the code, date, quantity and unit rate on the original bill.")
+    elif isinstance(data, MedicineInput):
+        findings = compare_medicine_mrp(invoice, data)
+        note = ("This compares the confirmed charge with the printed pack price you entered. "
+                "It does not determine reimbursement or the amount owed.")
     elif isinstance(data, AidInput):
         guidance = {
             "NC": "Ask the hospital whether the NC category was applied to this bill.",

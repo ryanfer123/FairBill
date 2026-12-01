@@ -1,15 +1,20 @@
 # India pilot sources
 
-Parel tariff rechecked 30 November 2026. FairBill compares selected Tata Memorial Parel charges and checks specific New India Mediclaim clauses. A comparison requires the patient to confirm the source applies to their documents.
+Parel tariff rechecked 1 December 2026. FairBill compares selected Tata Memorial Parel charges, including surgery, theatre, anesthesia and other procedure fees, and checks specific New India Mediclaim clauses. A comparison requires the patient to confirm the source applies to their documents.
 
 | Review | Official source | Match before showing a finding |
 | --- | --- | --- |
 | Tata Memorial Hospital, Parel, Mumbai | [Tata Memorial Centre Schedule of Charges](https://tmc.gov.in/schedule-of-charges) and [published tariff PDF](https://tmc.gov.in/assets/PDF/SoC.pdf), printed version 6 dated 1 November 2026 | Match campus, service date, category, service code, rate unit and quantity. Identify the edition by the printed footer. The downloadable PDF's metadata title names an earlier version. |
 | CGHS package comparison | [Delhi Directorate General of Health Services index](https://dgehs.delhi.gov.in/dghs/cghs-approved-rates-treatment-and-investigative-procedures) and [revised CGHS rates](https://dgehs.delhi.gov.in/sites/default/files/inline-files/cghs_rate.pdf) | Confirm CGHS applies to the case. Match the version effective on the treatment date, city tier, accreditation, ward entitlement and package inclusions. Label the result as a CGHS package comparison. |
+| Separately itemised medicines | The matching medicine's printed pack label and [NPPA Pharma Sahi Daam](https://nppa.gov.in/en/pharma_sahi_daam) | Compare the patient's confirmed unit quantity with the printed price for the same brand, strength, form and pack. Pharma Sahi Daam is linked for lookup. The numbers entered from the pack are a patient-confirmed reference. |
 | New India Assurance | [New India Mediclaim policy wording](https://www.newindia.co.in/assets/docs/know-more/health/new-india-mediclaim-policy/Policy%20Clause%20New%20India%20mediclaim%20%20.pdf), UIN `NIAHLIP25040V082425`, and [policy wording for UIN NIAHLIP25040V102425](https://www.newindia.co.in/assets/docs/know-more/health/new-india-mediclaim-policy/PolicyClause_%20NewIndiaMediclaimPolicy.pdf) | Match the UIN, coverage dates, issued schedule and endorsements. Compare with the insurer or third-party administrator's itemised settlement advice. Cite the applicable clause and the document line supporting the amount. |
 | Tata Memorial financial assistance | [Tata Memorial patient booklet, section 14.2](https://tmc.gov.in/event/upload/12112025_5/TMH_Brochure_%20patient%20booklet.pdf) | Route potentially eligible patients to the hospital's Medical Social Work department for a means assessment. Show the steps and requirements described by the hospital. The hospital determines the category. |
 
 For example, code `B001` in the published Tata Memorial tariff gives a daily room and bed charge of ₹420 for category `C` and ₹4,200 for category `B`. On a bill categorised as `C`, the app needs the number of billed days and the applicable edition before it can check the amount. [Tariff PDF, page 1](https://tmc.gov.in/assets/PDF/SoC.pdf#page=1)
+
+The exact selected surgery and procedure codes cite pages 36 or 39. A blank category or unverified date produces no comparison. Fees for surgery, theatre time and anesthesia are separate entries. The comparison covers the individual coded charge. [Anesthesia and procedures, page 36](https://tmc.gov.in/assets/PDF/SoC.pdf#page=36) · [Theatre and surgery, page 39](https://tmc.gov.in/assets/PDF/SoC.pdf#page=39)
+
+The verified Parel source PDF has SHA-256 `83028899fe6d37df98ea0931375671d680a2d1309c9801ce5d7f9008098a84ad`. The printed footer identifies the tariff edition and date.
 
 The insurer's [blank health claim form](https://www.newindia.co.in/cms/24b38b03-6b17-42e8-b047-43c7784c6528/Claim_Form.pdf?guest=true) provides a layout reference. Validation on real documents needs at least one consented, de-identified itemised bill with its matching insurer or TPA settlement advice. The official sources reviewed here supplied neither a paired example nor permission to use patient documents.
 

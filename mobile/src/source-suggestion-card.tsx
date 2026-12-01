@@ -23,15 +23,16 @@ const actionStyle = {
   source_schemes: { label: 'Government cover', art: 'packet' },
 } as const;
 
-export function SourceSuggestionCard({ data, supportsReview, busy, treatment, onTreatmentChange, onOpen }: {
-  data: Case; supportsReview: boolean; busy: boolean; treatment?: TreatmentSelection;
+export function SourceSuggestionCard({ data, supportsReview, priceChecks, busy, treatment, onTreatmentChange, onOpen }: {
+  data: Case; supportsReview: boolean; priceChecks: boolean; busy: boolean; treatment?: TreatmentSelection;
   onTreatmentChange: (value: TreatmentSelection) => void; onOpen: (suggestion: SourceSuggestion) => void;
 }) {
   const { color, ui } = useFairBillTheme();
   const styles = useStyles();
   const owner = accountUser()?.id;
   const city = readCity(accountUser()?.user_metadata?.home_city);
-  const candidates = useMemo(() => sourceSuggestions(data, city, supportsReview, treatment), [data, city, supportsReview, treatment]);
+  const candidates = useMemo(() => sourceSuggestions(data, city, supportsReview, treatment, priceChecks),
+    [data, city, supportsReview, treatment, priceChecks]);
   const guess = useMemo(() => hospitalFromBillHeader(data), [data]);
   const [editing, setEditing] = useState(false);
   const [draftCity, setDraftCity] = useState<City>();

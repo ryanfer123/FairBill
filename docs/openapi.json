@@ -1476,6 +1476,61 @@
         "title": "Investigation",
         "type": "object"
       },
+      "MedicineInput": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed_applicability": {
+            "const": true,
+            "title": "Confirmed Applicability",
+            "type": "boolean"
+          },
+          "invoice_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Invoice Id",
+            "type": "string"
+          },
+          "pack_mrp_paise": {
+            "maximum": 100000000.0,
+            "minimum": 1.0,
+            "title": "Pack Mrp Paise",
+            "type": "integer"
+          },
+          "pack_units": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Pack Units",
+            "type": "integer"
+          },
+          "review": {
+            "const": "medicine_mrp",
+            "title": "Review",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "row_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Row Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "review",
+          "invoice_id",
+          "row_id",
+          "pack_mrp_paise",
+          "pack_units",
+          "confirmed_applicability"
+        ],
+        "title": "MedicineInput",
+        "type": "object"
+      },
       "ObservedRow": {
         "additionalProperties": false,
         "description": "Preserve a source's recorded amount so the arithmetic rule can check it.",
@@ -7019,6 +7074,7 @@
                   "mapping": {
                     "aid": "#/components/schemas/AidInput",
                     "insurance": "#/components/schemas/InsuranceInput",
+                    "medicine_mrp": "#/components/schemas/MedicineInput",
                     "tariff": "#/components/schemas/TariffInput"
                   },
                   "propertyName": "review"
@@ -7032,6 +7088,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/InsuranceInput"
+                  },
+                  {
+                    "$ref": "#/components/schemas/MedicineInput"
                   }
                 ],
                 "title": "Data"
