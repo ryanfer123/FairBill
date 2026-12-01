@@ -1,42 +1,66 @@
 <div class="guide">
-  <div class="guide-summary">
+  <div class="guide-intro">
     <p>See what stays on your phone, what FairBill stores when you review a bill, and how to remove it.</p>
     <nav class="guide-actions" aria-label="Privacy quick links">
-      <a href="#your-data">Manage your data</a>
-      <a href="#privacy-contact">Contact FairBill</a>
+      <a class="guide-action" href="#your-data">Manage your data <span aria-hidden="true">↓</span></a>
+      <a class="guide-action" href="#privacy-contact">Contact FairBill <span aria-hidden="true">↓</span></a>
     </nav>
   </div>
-  <section class="guide-card" aria-labelledby="review-modes">
+
+  <section class="guide-section" aria-labelledby="review-modes">
     <h2 id="review-modes">Where your review happens</h2>
-    <dl class="guide-list">
-      <dt>On-device review</dt>
-      <dd>Charges entered here stay on your phone. If transfer is available, you can move them to a signed-in case by confirming the transfer.</dd>
-      <dt>Signed-in review</dt>
-      <dd>Photos, PDFs and text you submit are processed by FairBill’s service on Render in Singapore. Supabase in Mumbai stores your account, case data and uploaded originals.</dd>
+    <div class="guide-grid">
+      <div class="guide-card">
+        <h3>On-device review</h3>
+        <p>Charges entered here stay on your phone. If transfer is available, you can move them to a signed-in case by confirming the transfer.</p>
+      </div>
+      <div class="guide-card">
+        <h3>Signed-in review</h3>
+        <p>FairBill processes submitted photos, PDFs and text on Render in Singapore. Supabase in Mumbai stores your account, case data and uploaded originals.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="guide-section" aria-labelledby="information-used">
+    <h2 id="information-used">What FairBill uses</h2>
+    <dl class="guide-card">
+      <div class="guide-row">
+        <dt>Account details</dt>
+        <dd>Your email is used for sign-in. Optional profile details help tailor your FairBill experience.</dd>
+      </div>
+      <div class="guide-row">
+        <dt>Bill review</dt>
+        <dd>Submitted documents, pasted text and corrections help check your charges. Your saved case can include findings, drafts and follow-ups.</dd>
+      </div>
+      <div class="guide-row">
+        <dt>Actions you choose</dt>
+        <dd>The receiving app or service handles calls, exports or messages you initiate. Review the content and recipient before sharing.</dd>
+      </div>
     </dl>
   </section>
-  <section class="guide-card" aria-labelledby="information-used">
-    <h2 id="information-used">What FairBill uses</h2>
-    <ul class="guide-list">
-      <li><strong>Account details.</strong> Your email is used for sign-in. Optional profile details help tailor your FairBill experience.</li>
-      <li><strong>Bill review.</strong> Submitted documents, pasted text and corrections help check your charges. Your saved case can include findings, drafts and follow-ups.</li>
-      <li><strong>Actions you choose.</strong> The receiving app or service handles any calls, exports or messages you initiate. Review the content and recipient before sharing.</li>
-    </ul>
-  </section>
-  <section class="guide-card" aria-labelledby="your-data">
+
+  <section class="guide-section" aria-labelledby="your-data">
     <h2 id="your-data">Keep or delete your data</h2>
-    <dl class="guide-list">
+    <dl class="guide-card guide-retention">
       <dt>30 days from case creation</dt>
       <dd>Server cases, extracted text and uploaded originals are scheduled for deletion after 30 days. Your FairBill account stays active until you delete it.</dd>
-      <dt>Delete sooner</dt>
-      <dd>Use a case’s options in the app to delete it. To remove your account, cases and stored originals, use Account management in Settings or <a href="/delete-account">delete your account online</a>.</dd>
-      <dt>Copies outside FairBill</dt>
-      <dd>Manage downloaded files and sent messages in the app or service where you saved or shared them.</dd>
+    </dl>
+    <dl class="guide-card">
+      <div class="guide-row">
+        <dt>Delete sooner</dt>
+        <dd>Use a case’s options in the app to delete it. To remove your account, cases and stored originals, use Account management in Settings.</dd>
+        <dd><a class="guide-link" href="/delete-account">Delete your account online <span aria-hidden="true">→</span></a></dd>
+      </div>
+      <div class="guide-row">
+        <dt>Copies outside FairBill</dt>
+        <dd>Manage downloaded files and sent messages in the app or service where you saved or shared them.</dd>
+      </div>
     </dl>
   </section>
-  <section class="guide-card" aria-labelledby="privacy-contact">
+
+  <section class="guide-section guide-footer" aria-labelledby="privacy-contact">
     <h2 id="privacy-contact">Privacy questions</h2>
-    <p>Contact the FairBill team at <a href="mailto:{contact}">{contact}</a>. Keep your first email to a brief description and leave out your bill, sign-in code and government ID.</p>
-    <p><a href="/help-contacts">Find contacts for billing, insurance and health schemes</a></p>
+    <p>Email <a href="mailto:{contact}">{contact}</a> with a brief description. Leave out your bill, sign-in code and government ID.</p>
+    <p><a class="guide-link" href="/help-contacts">Find contacts for billing, insurance and health schemes <span aria-hidden="true">→</span></a></p>
   </section>
 </div>
