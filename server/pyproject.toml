@@ -8,6 +8,8 @@ dependencies = [
     "python-multipart>=0.0.22,<1",
     "pymupdf>=1.25,<2",
     "httpx>=0.28,<1",
+    "numpy>=2,<3",
+    "opencv-python-headless>=4.12,<5",
 ]
 
 [dependency-groups]

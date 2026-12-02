@@ -97,10 +97,10 @@ ITEM_ROW = re.compile(
 )
 INVOICE_TOTAL = re.compile(
     rf"(?P<label>(?:total\s+(?:invoice|bill)\s+amount|(?:invoice|bill)\s+total(?:\s+amount)?|"
-    rf"grand\s+total|total))(?:\s*:\s*|\s+)(?P<amount>{RUPEE_AMOUNT})", re.IGNORECASE,
+    rf"(?:grand|gross)\s+total|total))(?:\s*:\s*|\s+)(?P<amount>{RUPEE_AMOUNT})", re.IGNORECASE,
 )
 SUMMARY = re.compile(
-    r"(?:sub\s?total\b|(?:grand|invoice|bill)\s+total\b|(?:[ics]?gst|vat|tax)\b|"
+    r"(?:sub\s?total\b|(?:grand|gross|invoice|bill)\s+total\b|(?:[ics]?gst|vat|tax)\b|"
     r"discount\b|round[ -]?off|(?:net|balance|amount)\s+(?:due|payable)|"
     r"(?:advance|deposit|payment)\s+(?:received|paid|adjusted)|"
     r"(?:payment|insurance|tax)\s+details\b)",
@@ -130,6 +130,7 @@ COLUMNS = {
 ITEM_COLUMNS = ("description", "quantity", "rate", "amount")
 ADJUSTMENT_COLUMNS = {"gross", "taxable", "discount", "gst", "cgst", "sgst", "igst", "gst_rate"}
 MONEY_COLUMNS = {"rate", "amount", "net_amount"} | (ADJUSTMENT_COLUMNS - {"gst_rate"})
+MISSING_RATE_NOTE = "A zero-amount line has no printed unit rate. Check the original before entering a rate."
 ADJUSTED_RATE_NOTE = "Some lines use the printed net amount. Check discounts or taxes on the original before entering a unit rate."
 CELL_CURRENCY = re.compile(rf"(?P<label>.+?)(?P<currency>{COLUMN_CURRENCY})?", re.IGNORECASE)
 QUANTITY = re.compile(r"[0-9]{1,4}")
@@ -238,7 +239,7 @@ def invoice_item(cells: list[str], text: str, header: dict[str, bool], page_curr
         raise ValueError("Invalid item quantity")
     amount_field = "net_amount" if "net_amount" in fields else "amount"
     amount = invoice_money(fields[amount_field], page_currency or header[amount_field])
-    rate = invoice_money(fields["rate"], page_currency or header["rate"])
+    rate = None if amount == 0 and fields["rate"] in {"", "-", "–", "—"} else invoice_money(fields["rate"], page_currency or header["rate"])
     optional = {name: fields[name] for name in ("service_date", "code", "reference") if name in fields}
     return dict(
         type="charge", description=fields["description"], units=int(fields["quantity"]),
@@ -291,8 +292,10 @@ def observed_invoice_rows(pages: list[str]) -> tuple[list[dict], list[str]]:
                     item = invoice_item(cells, text, header, page_currency)
                     if item:
                         rows.append(ObservedRow(**location, **item).model_dump())
-                        if item["unit_price"] is None and ADJUSTED_RATE_NOTE not in notes:
-                            notes.append(ADJUSTED_RATE_NOTE)
+                        if item["unit_price"] is None:
+                            note = ADJUSTED_RATE_NOTE if "net_amount" in header else MISSING_RATE_NOTE
+                            if note not in notes:
+                                notes.append(note)
             except ValueError:
                 notes.append(f"Page {page}, line {line} needs manual review.")
     if len(totals) == 1:
@@ -480,6 +483,19 @@ def invoice_coverage(rows: list[dict]) -> tuple[bool, int]:
     return bool(charges) and totals == [sum(charges)], len(rows)
 
 
+def read_invoice_photo(image):
+    extracted = [extract_image_lines(image)]
+    rows, notes = read_rows(extracted_pages(extracted), "invoice", observed=True)
+    if not invoice_coverage(rows)[0]:
+        from .ruled_invoice import ruled_invoice
+        retry = ruled_invoice(image, extracted[0])
+        if retry is not None:
+            retried_rows, retried_notes = read_rows(extracted_pages([retry]), "invoice", observed=True)
+            if invoice_coverage(retried_rows)[0] and len(retried_rows) > len(rows):
+                return [retry], retried_rows, ["Read the table by column. Check each amount against the original photo.", *retried_notes]
+    return extracted, rows, notes
+
+
 def device_assisted_invoice(data: bytes, mime: str, lines: list[str]) -> tuple[list[list[dict]], list[dict], list[str]]:
     image = validated_image(data, mime)
     records = [{"raw_text": line, "source": "device_ocr", "bbox": None, "confidence": None}
@@ -487,14 +503,13 @@ def device_assisted_invoice(data: bytes, mime: str, lines: list[str]) -> tuple[l
     device = [records]
     rows, notes = read_rows(extracted_pages(device), "invoice", observed=True)
     device_coverage = invoice_coverage(rows)
-    if not device_coverage[0] or any(note != ADJUSTED_RATE_NOTE for note in notes):
+    if not device_coverage[0] or any(note not in {ADJUSTED_RATE_NOTE, MISSING_RATE_NOTE} for note in notes):
         try:
-            hosted = [extract_image_lines(image)]
+            hosted, hosted_rows, hosted_notes = read_invoice_photo(image)
         except ValueError:
             if not rows:
                 raise
         else:
-            hosted_rows, hosted_notes = read_rows(extracted_pages(hosted), "invoice", observed=True)
             if invoice_coverage(hosted_rows) >= device_coverage:
                 return hosted, hosted_rows, hosted_notes
     return device, rows, ["Text extracted on your device. Compare each row with the original invoice.", *notes]
@@ -531,6 +546,9 @@ def make_document(
             extracted, rows, notes = device_assisted_invoice(data, mime, device_lines)
             parsed = rows, notes
             trusted = False
+        elif kind == "invoice" and mime in {"image/jpeg", "image/png"}:
+            extracted, rows, notes = read_invoice_photo(validated_image(data, mime))
+            parsed = rows, notes
         else:
             extracted = extract_versioned(data, mime, MAX_PAGES, table_layout=kind in {"invoice", "settlement"})
         pages = extracted_pages(extracted)
