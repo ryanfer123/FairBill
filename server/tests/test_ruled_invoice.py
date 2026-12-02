@@ -8,7 +8,7 @@ from fairbill import documents
 from test_v1_workflow import client, new_case
 
 
-def fictional_photo(currency, total):
+def fictional_photo(currency, total, *, merged_subtotal=False):
     columns = [35, 78, 335, 379, 461, 561]
     top, gap = 110, 30
     cells = (
@@ -31,10 +31,18 @@ def fictional_photo(currency, total):
         for row, fields in enumerate(cells):
             for x, field in zip(columns, fields):
                 page.insert_text((x + 7, top + gap * row + 21), field, fontsize=12, fontname="BillFont")
-        page.insert_text((377, bottom + 22), "Gross Total", fontsize=12, fontname="BillFont")
-        page.insert_text((484, bottom + 22), f"{currency} {total}", fontsize=12, fontname="BillFont")
-        page.insert_text((377, bottom + 51), "Net Payable", fontsize=12, fontname="BillFont")
-        page.insert_text((484, bottom + 51), f"{currency} 700.00", fontsize=12, fontname="BillFont")
+        footer = bottom
+        if merged_subtotal:
+            footer += 30
+            page.draw_line((columns[0], footer), (columns[-1], footer), width=1)
+            for x in (columns[0], columns[-2], columns[-1]):
+                page.draw_line((x, bottom), (x, footer), width=1)
+            page.insert_text((377, bottom + 21), "Subtotal", fontsize=12, fontname="BillFont")
+            page.insert_text((484, bottom + 21), total, fontsize=12, fontname="BillFont")
+        page.insert_text((377, footer + 22), "Gross Total", fontsize=12, fontname="BillFont")
+        page.insert_text((484, footer + 22), f"{currency} {total}", fontsize=12, fontname="BillFont")
+        page.insert_text((377, footer + 51), "Net Payable", fontsize=12, fontname="BillFont")
+        page.insert_text((484, footer + 51), f"{currency} 700.00", fontsize=12, fontname="BillFont")
         return page.get_pixmap().tobytes("jpeg"), top, bottom
 
 
@@ -78,3 +86,25 @@ def test_photo_retry_rejects_foreign_currency_or_an_unreconciled_read(monkeypatc
     ])
     result = documents.make_document("photo", "invoice", image, versioned=True)
     assert not result["rows"]
+
+
+@pytest.mark.skipif(not shutil.which("tesseract"), reason="Tesseract is needed for ruled table OCR")
+@pytest.mark.parametrize("currency", ["₹", "$", "€"])
+def test_ruled_photo_with_a_merged_subtotal_and_ambiguous_footer(monkeypatch, currency):
+    image, top, bottom = fictional_photo(currency, "1,000.00", merged_subtotal=True)
+    # OCR omitted the subtotal line and read the Rupee mark as noise on the gross row and a Euro on another row.
+    monkeypatch.setattr(documents, "extract_image_lines", lambda _: [
+        dict(raw_text="S.No | Description of Charges | ty | Rate (?) | Amount (?)", bbox=[35, top + 2, 561, top + 26], confidence=48, source="ocr"),
+        dict(raw_text="1 | Room charges | 1 @140 | 700.00", bbox=[35, top + 34, 561, top + 56], confidence=47, source="ocr"),
+        dict(raw_text="Gross Total = 1,000.00", bbox=[375, bottom + 42, 560, bottom + 59], confidence=55, source="ocr"),
+        dict(raw_text="Net Payable € 700.00", bbox=[375, bottom + 69, 560, bottom + 85], confidence=55, source="ocr"),
+    ])
+    result = documents.make_document("photo", "invoice", image, versioned=True)
+    assert not result["confirmed"]
+    if currency == "₹":
+        assert [(r["type"], r["amount"]) for r in result["rows"]] == [
+            ("charge", 70000), ("charge", 30000), ("charge", 0), ("invoice_total", 100000),
+        ]
+        assert result["rows"][2]["unit_price"] is None
+    else:
+        assert not result["rows"]

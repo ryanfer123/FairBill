@@ -1,6 +1,8 @@
 """Retry reading simple ruled invoice tables with each column isolated."""
+from functools import lru_cache
 import math
 import os
+from pathlib import Path
 import re
 import subprocess
 from xml.etree import ElementTree
@@ -12,11 +14,13 @@ import pymupdf
 from .document_media import HOCR_BOX, enhanced_pixmap
 
 DESCRIPTION_HEADER = re.compile(r"\b(?:description(?: of charges)?|particulars)\b", re.I)
-END_OF_ITEMS = re.compile(r"^\s*(?:sub\s*total|gross total|grand total|bill total|invoice total)\b", re.I)
 TOTAL_LABEL = re.compile(r"\s*((?:gross|grand|invoice|bill)\s+total)\b", re.I)
 TOTAL_WITH_CURRENCY = re.compile(r"(₹|INR\b|Rs\.?\s)\s*([0-9][0-9,]*\.[0-9]{2})\b", re.I)
+TOTAL_DIGITS = re.compile(r"(?<![\d,.])[0-9][0-9,]*\.[0-9]{2}(?![\d,.])")
 CURRENCY_DECLARATION = re.compile(r"\s*(?:invoice\s+)?currency\s*:\s*(.+)", re.I)
 CELL = re.compile(r"\s*[|\[\]]*\s*(?:@\s*)?([0-9]{1,11}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?)\s*[|\[\]]*\s*")
+QUANTITY_CELL = re.compile(r"[0-9]{1,4}")
+BLANK_RATE = {"", "-", "–", "—"}
 
 
 def projections(ink, axis, minimum, radius):
@@ -63,55 +67,138 @@ def table_grid(gray, top, bottom):
     columns, = candidates
     horizontal = projections(ink[:, columns[0]:columns[-1]], 0, 0.57, min(9, max(3, width // 95)))
     rows = [first + y for y, _ in horizontal if top - width // 45 <= first + y <= bottom + width // 120]
+    slopes = dict(peaks)
+
+    def has_item_dividers(upper, lower):
+        y = np.arange(upper + 2, lower - 2)
+        if not y.size:
+            return False
+        position = (2 * y - first - last) / (last - first)
+        return all(np.any(ink[y[:, None] - first, np.rint(column + position * slopes[column]).astype(int)[:, None]
+                              + np.arange(-2, 3)] > 0, axis=1).mean() >= 0.55 for column in columns[1:3])
+
+    # A subtotal band can have a full-width horizontal rule but merges the item cells.
+    while len(rows) > 3 and not has_item_dividers(*rows[-2:]):
+        rows.pop()
     if not 4 <= len(rows) <= 27:
         return None
     gaps = np.diff(rows)
     median = float(np.median(gaps))
     if min(gaps) < max(8, median * 0.55) or max(gaps) > median * 1.55:
         return None
-    return columns, rows, dict(peaks), first, last
+    return columns, rows, slopes, first, last
 
 
-def read_strip(image, language="eng", psm="6", format="hocr"):
+def read_strip(image, language="eng", psm="6", format="hocr", timeout=6):
     success, png = cv2.imencode(".png", image)
     if not success:
         return ""
     try:
         result = subprocess.run(["tesseract", "stdin", "stdout", "-l", language, "--psm", psm, format],
-                                input=png.tobytes(), capture_output=True, check=True, timeout=6,
+                                input=png.tobytes(), capture_output=True, check=True, timeout=timeout,
                                 env={**os.environ, "OMP_THREAD_LIMIT": "1"})
     except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
         return ""
     return result.stdout.decode("utf-8", errors="replace")
 
 
-def cells_from_grid(gray, columns, rows, slopes, first, last):
-    # Put non-adjacent cells into separate bands so OCR cannot join a quantity to a neighbouring amount.
-    scale = min(3, max(1, 45 // max(1, int(np.median(np.diff(rows)))) + 1))
+def grid_cell(gray, grid, column, row):
+    columns, rows, slopes, first, last = grid
+    top, bottom = rows[row + 1:row + 3]
+    position = (top + bottom - first - last) / (last - first)
+    left, right = [round(x + position * slopes[x]) for x in columns[column:column + 2]]
+    margin = max(2, min(4, round((bottom - top) / 10))) if column == 1 else 4
+    return gray[top + margin:bottom - margin, left + 3:right - 3]
+
+
+def enlarge(crop, scale):
+    image = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+    return cv2.copyMakeBorder(image, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=255)
+
+
+def normalize_glyph(mask):
+    x, y, width, height = cv2.boundingRect(mask)
+    return cv2.resize(mask[y:y + height, x:x + width], (24, 32), interpolation=cv2.INTER_AREA) / 255
+
+
+@lru_cache(maxsize=1)
+def currency_templates():
+    # Compare with foreign marks and digits so an unidentified character is not treated as a rupee.
+    font = pymupdf.Font(fontfile=str(Path(__file__).parent / "fonts" / "FairBillUISans-Semibold.ttf"))
+    templates = {}
+    for char in "₹$€£¥R=0123456789":
+        with pymupdf.open() as canvas:
+            page = canvas.new_page(width=48, height=56)
+            if char == "₹":
+                page.insert_font(fontname="BillFont", fontbuffer=font.buffer)
+            page.insert_text((8, 38), char, fontsize=34, fontname="BillFont" if char == "₹" else "helv")
+            image = page.get_pixmap(colorspace=pymupdf.csGRAY)
+            gray = np.frombuffer(image.samples, np.uint8).reshape(image.height, image.width)
+            templates[char] = normalize_glyph(np.where(gray < 155, 255, 0).astype(np.uint8))
+    return templates
+
+
+def has_rupee_glyph(region):
+    mask = cv2.threshold(region, 0, 255, cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU)[1]
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
+    component = next((index for index in np.argsort(stats[:, cv2.CC_STAT_LEFT])
+                      if index and (x := stats[index, cv2.CC_STAT_LEFT]) > 0
+                      and (height := stats[index, cv2.CC_STAT_HEIGHT]) >= max(7, region.shape[0] * .38)
+                      and .4 * height <= stats[index, cv2.CC_STAT_WIDTH] <= 1.2 * height
+                      and x < region.shape[1] * .63), None)
+    if component is None:
+        return False
+    sample = normalize_glyph(np.where(labels == component, 255, 0).astype(np.uint8))
+    scores = {mark: np.mean((sample - reference) ** 2) for mark, reference in currency_templates().items()}
+    rupee = scores.pop("₹")
+    return rupee <= .24 and min(scores.values()) - rupee >= .075
+
+
+def read_printed_total(gray, columns, box, x_scale, y_scale, symbol_conflict):
+    x0, y0, x1, y1 = box
+    top, bottom = round(y0 * y_scale), round(y1 * y_scale)
+    left = max(columns[-2] + 7, round(x0 * x_scale))
+    right = round(x1 * x_scale)
+    region = gray[max(0, top - 3):bottom + 3, left:right + 9]
+    if not region.size:
+        return None
+    if not symbol_conflict:
+        enlarged = enlarge(region, 3)
+        for language in ("eng+hin", "hin"):
+            match = TOTAL_WITH_CURRENCY.search(read_strip(enlarged, language, "7", "txt"))
+            if match:
+                return match[2]
+    # An OCR line can include the lower rule. Isolate the printed digits and require independent glyph evidence.
+    tighter = gray[max(0, top - 1):bottom - max(2, (bottom - top) // 4), left:right]
+    if not tighter.size or not has_rupee_glyph(tighter):
+        return None
+    totals = TOTAL_DIGITS.findall(read_strip(enlarge(tighter, 4), "eng+hin", "7", "txt", timeout=2))
+    return totals[0] if len(totals) == 1 else None
+
+
+def read_grid_columns(gray, grid, selected, scale):
+    columns, rows, *_ = grid
+    # Separate non-adjacent cells so OCR cannot join a quantity to a neighbouring amount.
     stride = max(np.diff(rows)) * scale + 22
-    width = (max(np.diff(columns[1:])) + 20) * scale + 24
+    width = (max(columns[i + 1] - columns[i] for i in selected) + 20) * scale + 24
     count = len(rows) - 2
-    height = stride * (4 * count + 1)
+    height = stride * (len(selected) * count + 1)
     if height * width > 8_000_000:
         return None
     sheet = np.full((height, width), 255, dtype=np.uint8)
-    for col in range(1, 5):
-        start_x, end_x = columns[col:col + 2]
-        for index, (top, bottom) in enumerate(zip(rows[1:], rows[2:])):
-            position = (top + bottom - first - last) / (last - first)
-            left = round(start_x + position * slopes[start_x])
-            right = round(end_x + position * slopes[end_x])
-            crop = gray[top + 4:bottom - 4, left + 3:right - 3]
+    for band, col in enumerate(selected):
+        for index in range(count):
+            crop = grid_cell(gray, grid, col, index)
             if not crop.size:
                 return None
-            slot = (col - 1) * count + index
+            slot = band * count + index
             crop = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
             y = slot * stride + 8
             sheet[y:y + crop.shape[0], 12:12 + crop.shape[1]] = crop
     markup = read_strip(sheet)
     if not markup:
         return None
-    slots = [[] for _ in range(4 * count)]
+    slots = [[] for _ in range(len(selected) * count)]
     try:
         root = ElementTree.fromstring(markup)
     except ElementTree.ParseError:
@@ -123,8 +210,17 @@ def cells_from_grid(gray, columns, rows, slopes, first, last):
         slot = (top + bottom) // (2 * stride)
         if slot < len(slots):
             slots[slot].append((left, "".join(word.itertext()).strip()))
-    return [[" ".join(value for _, value in sorted(slots[col * count + row])) for col in range(4)]
+    return [[" ".join(value for _, value in sorted(slots[col * count + row])) for col in range(len(selected))]
             for row in range(count)]
+
+
+def cells_from_grid(gray, *grid):
+    gap = max(1, int(np.median(np.diff(grid[1]))))
+    # Short description cells need more resolution for descenders than the numeric columns do.
+    descriptions = read_grid_columns(gray, grid, (1,), min(5, 80 // gap + 1))
+    numbers = read_grid_columns(gray, grid, (2, 3, 4), min(3, 45 // gap + 1))
+    if descriptions and numbers:
+        return [description + numeric for description, numeric in zip(descriptions, numbers, strict=True)]
 
 
 def ruled_invoice(pixmap, observed):
@@ -134,20 +230,18 @@ def ruled_invoice(pixmap, observed):
                          re.search(r"\bamount\b", line["raw_text"], re.I)), None)
     if header_index is None:
         return None
-    end_index = next((i for i in range(header_index + 2, len(observed)) if observed[i]["bbox"] and
-                      END_OF_ITEMS.match(observed[i]["raw_text"])), None)
-    if end_index is None:
-        return None
-    total_index = next((i for i in range(end_index, min(end_index + 6, len(observed))) if observed[i]["bbox"] and
+    total_index = next((i for i in range(header_index + 2, len(observed)) if observed[i]["bbox"] and
                         TOTAL_LABEL.match(observed[i]["raw_text"])), None)
     if total_index is None:
         return None
+    symbol_conflict = False
     for line in observed:
         text = line["raw_text"]
         declared = CURRENCY_DECLARATION.fullmatch(text)
         if ((declared and not re.fullmatch(r"₹|INR|Rs\.?", declared[1], re.I))
-                or re.search(r"[$€£¥]|\b(?:USD|GBP|EUR|AED|CAD|AUD|SGD|JPY)\b", text, re.I)):
+                or re.search(r"\b(?:USD|GBP|EUR|AED|CAD|AUD|SGD|JPY)\b", text, re.I)):
             return None
+        symbol_conflict |= bool(re.search(r"[$€£¥]", text))
     image = enhanced_pixmap(pixmap)
     limit = min(1, 1200 / max(image.width, image.height))
     if limit < 1:
@@ -155,22 +249,14 @@ def ruled_invoice(pixmap, observed):
     gray = np.frombuffer(image.samples, np.uint8).reshape(image.height, image.width)
     x_scale, y_scale = image.width / pixmap.width, image.height / pixmap.height
     top = round(observed[header_index]["bbox"][1] * y_scale)
-    bottom = round(observed[end_index]["bbox"][1] * y_scale)
+    bottom = round(observed[total_index]["bbox"][1] * y_scale)
     grid = table_grid(gray, top, bottom)
     if not grid:
         return None
     columns, rows, *_ = grid
     total_line = observed[total_index]
-    x0, y0, x1, y1 = total_line["bbox"]
-    region = gray[max(0, round(y0 * y_scale) - 3):round(y1 * y_scale) + 3,
-                  max(columns[-2] + 7, round(x0 * x_scale)):round(x1 * x_scale) + 9]
-    if not region.size:
-        return None
-    enlarged = cv2.resize(region, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
-    enlarged = cv2.copyMakeBorder(enlarged, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=255)
-    match = next((match for language in ("eng+hin", "hin")
-                  if (match := TOTAL_WITH_CURRENCY.search(read_strip(enlarged, language, "7", "txt")))), None)
-    if not match:
+    total = read_printed_total(gray, columns, total_line["bbox"], x_scale, y_scale, symbol_conflict)
+    if not total:
         return None
     cells = cells_from_grid(gray, *grid)
     if not cells:
@@ -179,14 +265,22 @@ def ruled_invoice(pixmap, observed):
         return dict(raw_text=text, bbox=[math.floor(columns[0] / x_scale), math.floor(y0 / y_scale),
                     math.ceil(columns[-1] / x_scale), math.ceil(y1 / y_scale)], source="ocr", confidence=None)
     result = [record("Description | Qty | Rate (₹) | Amount (₹)", *rows[:2])]
-    for (description, quantity, rate, amount), top, bottom in zip(cells, rows[1:], rows[2:]):
-        unit = CELL.fullmatch(quantity)
-        printed_rate = CELL.fullmatch(rate)
-        billed = CELL.fullmatch(amount)
-        if not (re.search(r"[A-Za-z]", description) and unit and billed and
-                (printed_rate or rate.strip() in {"", "-", "–", "—"})):
+    remaining_retries = 4
+    for index, ((description, quantity, rate, amount), top, bottom) in enumerate(zip(cells, rows[1:], rows[2:])):
+        if not re.search(r"[A-Za-z]", description):
             return None
-        result.append(record(f"{description} | {unit[1]} | {printed_rate[1] if printed_rate else '—'} | {billed[1]}", top, bottom))
+        values = []
+        for column, text in enumerate((quantity, rate, amount), 2):
+            pattern = QUANTITY_CELL if column == 2 else CELL
+            match = pattern.fullmatch(text)
+            if not match and (column != 3 or text.strip() not in BLANK_RATE) and remaining_retries:
+                remaining_retries -= 1
+                crop = grid_cell(gray, grid, column, index)
+                match = pattern.fullmatch(read_strip(enlarge(crop, 5), "eng", "7", "txt", timeout=1).strip())
+            if not match and (column != 3 or text.strip() not in BLANK_RATE):
+                return None
+            values.append(match[0 if column == 2 else 1] if match else "—")
+        result.append(record(f"{description} | {' | '.join(values)}", top, bottom))
     label = TOTAL_LABEL.match(total_line["raw_text"])[1]
-    result.append({**total_line, "raw_text": f"{label} {match[0]}"})
+    result.append({**total_line, "raw_text": f"{label} ₹{total}"})
     return [*observed[:header_index], *result, *observed[total_index + 1:]]
