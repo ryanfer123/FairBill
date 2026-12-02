@@ -12,7 +12,7 @@ import numpy as np
 import pymupdf
 
 from .document_media import HOCR_BOX, enhanced_pixmap
-from .documents import PAYMENT_LABEL as PAYABLE_LABEL
+from .documents import PAYMENT_LABEL as PAYABLE_LABEL, invoice_money
 
 DESCRIPTION_HEADER = re.compile(r"\b(?:description(?: of charges)?|particulars)\b", re.I)
 TOTAL_LABEL = re.compile(r"\s*((?:gross|grand|invoice|bill)\s+total)\b", re.I)
@@ -182,18 +182,24 @@ def read_payment_cell(gray, columns, box, x_scale, y_scale):
     _, y0, x1, y1 = box
     top, bottom = round(y0 * y_scale), round(y1 * y_scale)
     right = round(x1 * x_scale) + 4
-    amounts = []
-    # Independently crop the amount column twice. The gross row already established the currency.
-    for padding in (2, 12):
-        crop = gray[max(0, top - 1):bottom + 1, columns[-2] + padding:right]
+    previous = None
+    # A third crop can recover a missed read, but any two valid readings that disagree require review.
+    for padding, above, below in ((2, 1, 1), (12, 1, 1), (20, 2, 3)):
+        crop = gray[max(0, top - above):bottom + below, columns[-2] + padding:right]
         if not crop.size:
-            return None
-        text = read_strip(enlarge(crop, 4), "eng+hin", "7", "txt", timeout=1).strip()
-        match = re.fullmatch(r"[\s|\[\]%=₹]*([0-9][0-9,]*\.[0-9]{2})[\s|\[\]]*", text)
+            continue
+        text = read_strip(enlarge(crop, 4), "eng+hin", "7", "txt", timeout=3).strip()
+        match = re.fullmatch(r"[\s|\[\]%=₹]*(?:(?:INR|Rs\.?)\s*)?([0-9][0-9,]*\.[0-9]{2})[\s|\[\]]*", text, re.I)
         if not match:
-            return None
-        amounts.append(match[1])
-    return amounts[0] if amounts[0] == amounts[1] else None
+            continue
+        try:
+            amount = invoice_money(match[1], True)
+        except ValueError:
+            continue
+        if previous is not None:
+            return match[1] if previous == amount else None
+        previous = amount
+    return None
 
 
 def read_grid_columns(gray, grid, selected, scale):
@@ -305,10 +311,14 @@ def ruled_invoice(pixmap, observed):
         result.append(record(f"{description} | {' | '.join(values)}", top, bottom))
     label = TOTAL_LABEL.match(total_line["raw_text"])[1]
     result.append({**total_line, "raw_text": f"{label} ₹{total}"})
-    for index, line in enumerate(observed[total_index + 1:]):
-        payment = PAYABLE_LABEL.match(line["raw_text"])
-        if index < 6 and payment and line["bbox"]:
-            amount = read_payment_cell(gray, columns, line["bbox"], x_scale, y_scale)
+    footer = observed[total_index + 1:]
+    payment_lines = {index: label for index, line in enumerate(footer[:6])
+                     if line["bbox"] and (label := PAYABLE_LABEL.match(line["raw_text"]))}
+    paired = sorted(label.lastgroup for label in payment_lines.values()) == ["advance", "net"]
+    for index, line in enumerate(footer):
+        payment = payment_lines.get(index)
+        if payment:
+            amount = read_payment_cell(gray, columns, line["bbox"], x_scale, y_scale) if paired else None
             # Mask a weak footer read from the parser while retaining it as source text when unambiguous.
             if amount:
                 line = {**line, "raw_text": f"{payment[0].strip()} ₹{amount}"}

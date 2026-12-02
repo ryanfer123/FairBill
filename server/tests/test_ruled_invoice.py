@@ -3,9 +3,23 @@ import shutil
 
 import pymupdf
 import pytest
+import numpy as np
 
-from fairbill import documents
+from fairbill import documents, ruled_invoice
 from test_v1_workflow import client, new_case
+
+
+@pytest.mark.parametrize("reads, expected", [
+    (["", "| = 800.00", "₹800.00"], "800.00"),
+    (["| = 800.00", "₹8,800.00", "₹800.00"], None),
+    (["$800.00", "€800.00", "₹800.00"], None),
+])
+def test_payment_footer_requires_matching_independent_reads(monkeypatch, reads, expected):
+    results = iter(reads)
+    monkeypatch.setattr(ruled_invoice, "read_strip", lambda *args, **kwargs: next(results))
+    page = np.full((150, 150), 255, dtype=np.uint8)
+    result = ruled_invoice.read_payment_cell(page, [0, 25, 50], [30, 70, 140, 105], 1, 1)
+    assert result == expected
 
 
 def fictional_photo(currency, total, *, merged_subtotal=False):
