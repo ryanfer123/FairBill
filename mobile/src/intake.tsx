@@ -14,6 +14,7 @@ import { evidenceReveal } from './motion';
 import { font } from './typography';
 import { Disclosure } from './disclosure';
 import { useAdvancedReview } from './review-display';
+import { readSettlementAmounts, SettlementAmountRows } from './settlement-amounts';
 import { ActionBar, Button, Card, CurrencyText, Divider, IconButton, Input, LoadingState, Message, SectionHeader, Sheet } from './ui';
 import { NativePanel } from './native-panel';
 
@@ -379,7 +380,8 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
         }}>
           {rows.map((row, index) => {
             const isTotal = row.type === 'invoice_total';
-            const formattedAmount = row.amount === null ? undefined : money(row.amount);
+            const settlementAmounts = readSettlementAmounts(row);
+            const formattedAmount = row.amount === null || settlementAmounts ? undefined : money(row.amount);
             const stackAmount = compactAmounts || (formattedAmount?.length ?? 0) > 11;
             const isOpen = openLine === row.id;
             const flagged = doc.notes.some((note) => note.startsWith(`Page ${row.page}, line ${row.line} `));
@@ -387,8 +389,6 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
             const detail = [units && row.unit_price !== null && (row.units !== 1 || row.unit_price !== row.amount) ? `${units} × ${money(row.unit_price)}` : units,
               isTotal || row.type === 'charge' || row.type === 'advance_paid' || row.type === 'net_payable' ? '' : ROW_LABEL[row.type], flagged ? 'Needs review' : '',
                 row.received === false ? 'Service not received' : '',
-                row.claimed_amount != null && row.admitted_amount != null
-                  ? `${money(row.claimed_amount)} claimed · ${money(row.admitted_amount)} admitted` : '',
               ].filter(Boolean).join(' · ');
             return <View key={row.id} style={[index > 0 && styles.lineRule, isTotal && styles.totalStrip]}
               onLayout={(event) => {
@@ -397,13 +397,14 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
               }}>
               <View style={styles.rowActions}>
                 <Pressable accessibilityRole="button" accessibilityLabel={`Source for ${row.description}, page ${row.page}, line ${row.line}`}
-                  accessibilityValue={{ text: [row.amount !== null ? money(row.amount) : '', detail].filter(Boolean).join(', ') }}
+                  accessibilityValue={{ text: settlementAmounts ? undefined
+                    : [row.amount !== null ? money(row.amount) : '', detail].filter(Boolean).join(', ') }}
                   accessibilityHint="Opens the source text and available actions" accessibilityState={{ expanded: isOpen }}
                   onPress={() => setOpenLine(isOpen ? null : row.id)} style={({ pressed }) => [styles.ledgerLine, pressed && styles.pressed]}>
                   <View style={[styles.lineContent, stackAmount && styles.stackedLine]}>
                     <View style={styles.lineSummary}>
                       <Text style={isTotal ? styles.totalLabel : styles.lineTitle}>{row.description}</Text>
-                      {!!detail && <CurrencyText style={ui.small}>{detail}</CurrencyText>}
+                      {!!detail && !settlementAmounts && <CurrencyText style={ui.small}>{detail}</CurrencyText>}
                     </View>
                     {formattedAmount && <Text numberOfLines={1} style={[styles.amount, !stackAmount && styles.inlineAmount,
                       isTotal && styles.totalAmount]}>{formattedAmount}</Text>}
@@ -413,6 +414,12 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
                 {!readOnly && !editing && !busy && <IconButton label={`Edit ${row.description}, line ${index + 1}`}
                   icon="edit-2" onPress={() => edit(row)} />}
               </View>
+              {settlementAmounts && <View style={styles.settlementPreview}>
+                <SettlementAmountRows rows={[
+                  ['Claimed', settlementAmounts.claimed], ['Admitted', settlementAmounts.admitted],
+                  ['Disallowed on statement', settlementAmounts.reported],
+                ]} />
+              </View>}
               {flagged && <View style={styles.lineWarning}>
                 <Text style={ui.small}>Check this extraction against the bill.</Text>
               </View>}
@@ -502,6 +509,7 @@ const useStyles = themedStyles(({ color }) => StyleSheet.create({
   ledger: { backgroundColor: color.card, borderWidth: 1.5, borderColor: color.outline, borderRadius: 12, overflow: 'hidden' },
   lineRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
   rowActions: { flexDirection: 'row', alignItems: 'center', paddingRight: 6 },
+  settlementPreview: { paddingHorizontal: 13, paddingBottom: 13 },
   lineWarning: { paddingHorizontal: 16, paddingBottom: 8 },
   originalImage: { width: '100%', height: 300, backgroundColor: color.surfaceContainer, borderRadius: 12 },
   ledgerLine: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingVertical: 13, paddingHorizontal: 13, gap: 8, minHeight: 60 },

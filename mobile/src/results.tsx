@@ -5,9 +5,10 @@ import { Illustration } from './illustrations';
 import { evidenceReveal, surfaceReveal } from './motion';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Case, Finding, History, KINDS, Source, money } from './api';
+import { Case, Finding, History, KINDS, Row, Source, money } from './api';
 import { Disclosure } from './disclosure';
 import { useAdvancedReview } from './review-display';
+import { readSettlementAmounts, SettlementAmountRows } from './settlement-amounts';
 import { font } from './typography';
 import { Badge, Button, Card, CurrencyText, Divider, EmptyState, SectionHeader, Sheet } from './ui';
 
@@ -36,6 +37,7 @@ export interface EvidenceView {
   evidence: Source[];
   status?: Finding['status'];
   selected?: number;
+  settlement?: NonNullable<ReturnType<typeof readSettlementAmounts>> & { expected: number };
 }
 
 function sourceKey(source: Source) {
@@ -214,13 +216,36 @@ export function ReviewChange({ data, onEvidence, onRevision }:
   </Animated.View>;
 }
 
-export function FindingCard({ finding, onPress, detailed = true }:
-  { finding: Finding; onPress: (entry: EvidenceView) => void; detailed?: boolean }) {
+export function FindingCard({ finding, onPress, detailed = true, settlementRow }:
+  { finding: Finding; onPress: (entry: EvidenceView) => void; detailed?: boolean; settlementRow?: Row }) {
   const { ui, color } = useFairBillTheme();
   const styles = useStyles();
   const withdrawn = finding.status === 'withdrawn';
   const isArithmetic = finding.check === 'net_payable_arithmetic' || finding.check === 'line_arithmetic';
   const entry: EvidenceView = { ...finding, rule: RULES[finding.check], evidence: unique(finding.evidence) };
+  const amounts = !withdrawn && finding.check === 'settlement' ? readSettlementAmounts(settlementRow) : undefined;
+  if (amounts && settlementRow) {
+    const expected = amounts.claimed - amounts.admitted;
+    if (expected >= 0 && expected !== amounts.reported && Math.abs(expected - amounts.reported) === finding.amount) {
+      entry.title = settlementRow.description;
+      entry.rule = undefined;
+      entry.settlement = { ...amounts, expected };
+    }
+  }
+  if (entry.settlement) {
+    const { expected, reported } = entry.settlement;
+    const difference = `${money(Math.abs(expected - reported))} ${reported < expected ? 'less' : 'more'} than calculated`;
+    return <View style={styles.finding}>
+      <Text style={ui.label}>{entry.title}</Text>
+      <SettlementAmountRows rows={[
+        ['Deduction on statement', reported], ['Calculated deduction', expected],
+      ]} />
+      <View style={styles.settlementFooter}>
+        <Badge tone="amber">{difference}</Badge>
+        <Button label="View calculation" tone="ghost" icon="arrow-up-right" onPress={() => onPress(entry)} />
+      </View>
+    </View>;
+  }
   return <View style={[styles.finding, withdrawn && styles.withdrawnFinding]}>
     {(detailed || withdrawn || finding.status === 'linked') && <View style={ui.row}>
       <AppIcon name={withdrawn ? 'check-circle' : finding.status === 'linked' ? 'link' : 'help-circle'} size={16} color={color.primary} />
@@ -259,11 +284,24 @@ export function Evidence({ entry, canOpenSource, onSource, onClose }:
     <ScrollView contentContainerStyle={ui.content}>
       <Animated.View entering={evidenceReveal}>
       <Card tone="tonal">
-        <View style={ui.between}><View style={ui.grow}><SectionHeader>{entry.title}</SectionHeader></View><Illustration name="evidence" size={42} /></View>
-        {entry.status === 'withdrawn' && <Badge tone="neutral">Finding withdrawn</Badge>}
-        {entry.amount !== null && <Text style={[ui.money, styles.value]}>{money(entry.amount)}</Text>}
-        {entry.rule && <Text style={ui.small}>Rule · {entry.rule}</Text>}
-        <CurrencyText style={ui.body}>{entry.explanation}</CurrencyText>
+        {entry.settlement ? <>
+          <View style={ui.between}>
+            <View style={ui.grow}><SectionHeader>Deduction calculation</SectionHeader><Text style={ui.body}>{entry.title}</Text></View>
+            <Illustration name="evidence" size={38} />
+          </View>
+          <SettlementAmountRows rows={[
+            ['Claimed', entry.settlement.claimed], ['Admitted', entry.settlement.admitted],
+            ['Calculated deduction', entry.settlement.expected], ['Deduction on statement', entry.settlement.reported],
+          ]} />
+          <Badge tone="amber">{`${money(Math.abs(entry.settlement.expected - entry.settlement.reported))} difference`}</Badge>
+          <Text style={ui.small}>Ask the insurer how it calculated the deduction.</Text>
+        </> : <>
+          <View style={ui.between}><View style={ui.grow}><SectionHeader>{entry.title}</SectionHeader></View><Illustration name="evidence" size={42} /></View>
+          {entry.status === 'withdrawn' && <Badge tone="neutral">Finding withdrawn</Badge>}
+          {entry.amount !== null && <Text style={[ui.money, styles.value]}>{money(entry.amount)}</Text>}
+          {entry.rule && <Text style={ui.small}>Rule · {entry.rule}</Text>}
+          <CurrencyText style={ui.body}>{entry.explanation}</CurrencyText>
+        </>}
       </Card>
       </Animated.View>
       {order.length > 0 && <SectionHeader>Source records</SectionHeader>}
@@ -390,6 +428,7 @@ const useStyles = themedStyles(({ color, ui }) => StyleSheet.create({
   value: { fontSize: 17, maxWidth: '56%', flexShrink: 1, textAlign: 'right' },
   comparison: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   findingHeading: { minHeight: 44 },
+  settlementFooter: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 8, paddingVertical: 5, borderWidth: 1, borderRadius: 6, borderColor: color.line },

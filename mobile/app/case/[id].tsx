@@ -482,7 +482,13 @@ export default function CaseScreen() {
         </>}
         {ready && (hasSettlement || insuranceFindings.length > 0) && <>
           <SectionHeader>Insurance review</SectionHeader>
-          {insuranceFindings.map(finding => <FindingCard key={finding.id} finding={finding} detailed={advancedReview} onPress={openEvidence} />)}
+          {insuranceFindings.map(finding => {
+            const source = finding.evidence.find(item => item.document_kind === 'settlement' && item.relation === 'supports');
+            const document = source && sourceDocument(source);
+            const row = document?.confirmed ? document.rows.find(item => item.id === source?.row_id) : undefined;
+            return <FindingCard key={finding.id} finding={finding} detailed={advancedReview}
+              settlementRow={row} onPress={openEvidence} />;
+          })}
           {hasSettlement && !insuranceFindings.length &&
             <Text style={ui.body}>No deductions were flagged in the confirmed statement.</Text>}
         </>}
