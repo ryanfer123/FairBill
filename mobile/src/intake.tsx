@@ -138,7 +138,7 @@ const ROW_LABEL: Record<RowType, string> = {
   clause: 'Policy clause', order: 'Service order', quantity: 'Documented quantity',
 };
 type EditFields = { description: string; page: string; line: string; code: string; service_date: string;
-  reference: string; units: string; amount: string; unit_price: string };
+  reference: string; units: string; amount: string; unit_price: string; claimed_amount: string; admitted_amount: string };
 
 function inputAmount(amount: number | null) {
   return amount === null ? '' : money(amount).replace(/[₹,]/g, '');
@@ -156,6 +156,7 @@ function editable(row: Row): EditFields {
     code: row.code, service_date: row.service_date, reference: row.reference,
     units: row.units === null ? '' : String(row.units),
     amount: inputAmount(row.amount), unit_price: inputAmount(row.unit_price),
+    claimed_amount: inputAmount(row.claimed_amount ?? null), admitted_amount: inputAmount(row.admitted_amount ?? null),
   };
 }
 
@@ -245,10 +246,22 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
       const value = parseRupees(fields.amount);
       field = 'unit_price';
       const unitPrice = parseRupees(fields.unit_price);
+      let settlementAmounts = {};
+      if (editing.type === 'deduction') {
+        field = 'claimed_amount';
+        const claimed = parseRupees(fields.claimed_amount);
+        field = 'admitted_amount';
+        const admitted = parseRupees(fields.admitted_amount);
+        if ((claimed === null) !== (admitted === null)) {
+          field = claimed === null ? 'claimed_amount' : 'admitted_amount';
+          throw new Error('Enter both amounts or leave both blank.');
+        }
+        settlementAmounts = { claimed_amount: claimed, admitted_amount: admitted };
+      }
       const row: Row = {
         ...editing, description: fields.description.trim(), page, line,
         code: fields.code.trim(), service_date: fields.service_date.trim(), reference: fields.reference.trim(),
-        units, amount: value, unit_price: unitPrice,
+        units, amount: value, unit_price: unitPrice, ...settlementAmounts,
       };
       setRows((current) => current.some((item) => item.id === row.id)
         ? current.map((item) => item.id === row.id ? row : item)
@@ -307,7 +320,10 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
             ...(['charge', 'order', 'quantity'].includes(editing.type)
               ? [['code', 'Service code', 'default'], ['service_date', 'Service date (YYYY-MM-DD)', 'default'],
                 ['units', 'Quantity', 'number-pad']] : []),
-            ...(['charge', 'invoice_total', 'advance_paid', 'net_payable', 'deduction'].includes(editing.type) ? [['amount', 'Line amount in rupees', 'decimal-pad']] : []),
+            ...(['charge', 'invoice_total', 'advance_paid', 'net_payable', 'deduction'].includes(editing.type)
+              ? [['amount', editing.type === 'deduction' ? 'Disallowed amount in rupees' : 'Line amount in rupees', 'decimal-pad']] : []),
+            ...(editing.type === 'deduction' ? [['claimed_amount', 'Claimed amount in rupees', 'decimal-pad'],
+              ['admitted_amount', 'Admitted amount in rupees', 'decimal-pad']] : []),
             ...(editing.type === 'charge' ? [['unit_price', 'Unit price in rupees', 'decimal-pad']] : []),
             ...(['charge', 'deduction', 'clause', 'order', 'quantity'].includes(editing.type)
               ? [['reference', editing.type === 'clause' || editing.type === 'deduction' ? 'Policy clause ID' : 'Service record ID', 'default']] : []),
@@ -370,7 +386,10 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
             const units = row.units === null ? '' : `${row.units} ${row.units === 1 ? 'unit' : 'units'}`;
             const detail = [units && row.unit_price !== null && (row.units !== 1 || row.unit_price !== row.amount) ? `${units} × ${money(row.unit_price)}` : units,
               isTotal || row.type === 'charge' || row.type === 'advance_paid' || row.type === 'net_payable' ? '' : ROW_LABEL[row.type], flagged ? 'Needs review' : '',
-              row.received === false ? 'Service not received' : ''].filter(Boolean).join(' · ');
+                row.received === false ? 'Service not received' : '',
+                row.claimed_amount != null && row.admitted_amount != null
+                  ? `${money(row.claimed_amount)} claimed · ${money(row.admitted_amount)} admitted` : '',
+              ].filter(Boolean).join(' · ');
             return <View key={row.id} style={[index > 0 && styles.lineRule, isTotal && styles.totalStrip]}
               onLayout={(event) => {
                 rowOffsets.current[row.id] = event.nativeEvent.layout.y;

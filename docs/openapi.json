@@ -1622,6 +1622,19 @@
         "additionalProperties": false,
         "description": "Preserve a source's recorded amount so the arithmetic rule can check it.",
         "properties": {
+          "admitted_amount": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admitted Amount"
+          },
           "amount": {
             "anyOf": [
               {
@@ -1634,6 +1647,19 @@
               }
             ],
             "title": "Amount"
+          },
+          "claimed_amount": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claimed Amount"
           },
           "code": {
             "default": "",

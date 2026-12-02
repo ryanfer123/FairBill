@@ -22,7 +22,7 @@ const RULES: Record<string, string> = {
   settlement: 'Settlement deductions and cited policy clauses',
   patient_report: 'Patient-reported service receipt',
   line_arithmetic: 'Line quantity times unit price',
-  net_payable_arithmetic: 'Gross total minus advance paid',
+  net_payable_arithmetic: 'Gross total - advance paid',
   daily_unit_limit: 'Fictional daily unit limit',
   tariff: 'Fictional reference tariff',
   bill_total: 'Invoice total and sum of lines',
@@ -236,7 +236,8 @@ export function FindingCard({ finding, onPress, detailed = true }:
       <AppIcon name="arrow-up-right" size={17} color={color.primary} />
     </Pressable>
     {detailed && entry.rule && <Text style={ui.small}>{entry.rule}</Text>}
-    {(detailed || (isArithmetic && !withdrawn)) && <CurrencyText style={ui.body}>{finding.explanation}</CurrencyText>}
+    {(detailed || (!withdrawn && (isArithmetic || finding.check === 'settlement'))) &&
+      <CurrencyText style={ui.body}>{finding.explanation}</CurrencyText>}
     {detailed && <SourceChips evidence={entry.evidence} onPress={(selected) => onPress({ ...entry, selected })} />}
   </View>;
 }

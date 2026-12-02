@@ -4,7 +4,7 @@ Parel tariff rechecked 1 December 2026. FairBill compares selected Tata Memorial
 
 ## Automatic price lookup
 
-The lookup checks the official public PDFs against verified file hashes before using their rates. It matches supported Parel codes when the campus, billing category, service date and quantity agree. It also checks nine precisely identified single-ingredient formulations against [NPPA’s S.O. 1575(E)](https://nppa.gov.in/storage/uploads/tender/0fd8be342c35d5a46a13b281cadc5e4f.pdf#page=30), including the four atorvastatin tablet strengths listed on [page 33](https://nppa.gov.in/storage/uploads/tender/0fd8be342c35d5a46a13b281cadc5e4f.pdf#page=33) for service dates from 1 April through 1 December 2026. That reference is a ceiling before applicable GST. The comparison is separate from the printed pack MRP and the amount owed.
+The lookup checks the official public PDFs against verified file hashes before using their rates. It matches supported Parel codes when the campus, billing category, service date and quantity agree. It also checks nine precisely identified single-ingredient formulations against [NPPA’s S.O. 1575(E)](https://nppa.gov.in/storage/uploads/tender/0fd8be342c35d5a46a13b281cadc5e4f.pdf#page=30), including the four atorvastatin tablet strengths listed on [page 33](https://nppa.gov.in/storage/uploads/tender/0fd8be342c35d5a46a13b281cadc5e4f.pdf#page=33) for service dates from 1 April through 1 December 2026. An explicitly counted pack or strip is converted to its tablet or capsule count before comparing prices. The notification gives a ceiling before applicable GST. The comparison is separate from the printed pack MRP and the amount owed.
 
 If the Parel PDF cannot be downloaded, FairBill may use the previously verified tariff for the dates already checked, through 1 December 2026. The result shows that verification date. If the live PDF returns different bytes, the app does not apply the snapshot.
 
@@ -36,6 +36,12 @@ For other campuses, choose **Hospital quote**, add the written estimate, and con
 The policy review requires a confirmed invoice, issued policy and corresponding settlement advice. It matches the selected UIN to the policy text and points to clause 3.2 for room-related deductions. Assistance guidance follows the category shown on the Tata Memorial bill and directs the patient to the hospital. Reference differences are shown separately from the calculated scenario. The review does not issue eligibility decisions, calculate insurance reimbursement or persist new case data.
 
 The API tests use synthetic invoice, policy and settlement records, including a generated itemised PDF. They cover paise arithmetic, date limits, incorrect editions, wrong policy versions, stale revisions and case ownership. Synthetic results do not establish OCR accuracy or savings on patient documents.
+
+## Advanced billing checks
+
+- **Final insurance settlement.** FairBill keeps the claimed, admitted and disallowed amounts on each supported itemised row. After confirmation, it checks `claimed - admitted = disallowed` and links a mismatch to the exact statement line. Unreconciled lines withhold the aggregate insurance deduction until reviewed. The issued policy wording is needed to assess a room-rent limit, co-pay or exclusion. [IRDAI health insurance product documents](https://irdai.gov.in/health-insurance-products)
+- **Package inclusions under PM-JAY.** A future check needs the approved package code, applicable state and edition, hospital and treatment span. Match the separately billed line to the package’s inclusion list and check documented add-ons before flagging a possible overlap. [NHA Health Benefit Package manual](https://nha.gov.in/img/resources/HBP-2.2-manual.pdf#page=8)
+- **Medicine and device charges.** Keep the applicable notification and effective date. Match formulation, strength, unit and pack count for medicines, or the relevant specification for a device ceiling. Distinguish the printed retail price from a notified ceiling before applicable taxes. [NPPA price regulation and disclosure](https://nppa.gov.in/en/proactivedisclosure)
 
 ## Live hospital assistance pages
 

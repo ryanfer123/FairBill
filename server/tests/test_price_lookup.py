@@ -122,3 +122,21 @@ def test_matches_gazette_word_order_and_preserves_exact_dose_and_unit(client, mo
     assert [item.reference_paise for item in medicines.result.findings] == [2572, 3954]
     assert all(item.source_url.endswith("#page=33") for item in medicines.result.findings)
     assert [row.kind for row in result.fallback] == ["medicine_mrp"] * 5
+
+
+def test_price_lookup_normalises_only_explicit_medicine_pack_counts(client, monkeypatch):
+    monkeypatch.setattr(price_lookup, "source_status", lambda *_: "live")
+    lines = [
+        "Atorvastatin 20 mg tablet per strip of 10 tablets",
+        "Atorvastatin 20 mg tablet per pack of 15",
+        "Atorvastatin 20 mg tablet per pack",
+        "Atorvastatin 20 mg tablet per pack of 10 capsules",
+        "Atorvastatin XR 20 mg tablet per pack of 10 tablets",
+    ]
+    bill = "\n".join(f"CHARGE|p{i}|{name}|RX{i}|2026-11-20|2|200|400" for i, name in enumerate(lines))
+    case, _ = attach(client, new_case(client, sample=False), "invoice", bill)
+    result = price_lookup.lookup_prices(case, checked_on=date(2026, 12, 1))
+    medicines, = result.matches
+    assert [item.reference_paise for item in medicines.result.findings] == [25720, 38580]
+    assert "2 billed packs of 10 each" in medicines.result.findings[0].detail
+    assert [row.row_id for row in result.fallback] == ["p2", "p3", "p4"]

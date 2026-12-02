@@ -231,7 +231,7 @@ def aligned_india_settlement():
 
 
 @pytest.mark.parametrize("mime", ["text/plain", "application/pdf", "image/png"])
-def test_final_indian_settlement_imports_only_printed_reconciled_deductions(mime):
+def test_final_indian_settlement_imports_printed_deductions_with_the_calculation_inputs(mime):
     if mime == "text/plain":
         data = "\n".join(("Final Settlement Advice", "Currency: INR",
                           *(" | ".join(row) for row in INDIA_SETTLEMENT_TABLE))).encode()
@@ -245,18 +245,19 @@ def test_final_indian_settlement_imports_only_printed_reconciled_deductions(mime
     doc = make_document("settlement", "settlement", data, versioned=True, pasted=mime == "text/plain", media_type=mime)
     row, = doc["rows"]
     assert (row["type"], row["description"], row["amount"], row["reference"]) == ("deduction", "Imaging", 120000, "3.2")
+    assert (row["claimed_amount"], row["admitted_amount"]) == (12344975, 12224975)
     assert "Room category limit" in excerpt(doc, row)
     assert "1,22,249.75" in excerpt(doc, row)
     assert not doc["confirmed"]
 
 
-def test_indian_settlement_rejects_provisional_foreign_and_inconsistent_amounts():
+def test_indian_settlement_skips_provisional_and_foreign_but_retains_a_printed_mismatch():
     header = "Particulars | Claimed Amount | Approved Amount | Deduction Amount"
     interim = "Cashless Pre-Authorisation\nCurrency: INR\n" + header + "\nVisit | 500 | 400 | 100"
     final = "Final Settlement Advice\nCurrency: INR\n" + header + "\nVisit | 500 | 450 | 10"
     doc = make_document("settlement", "settlement", (interim + "\f" + final).encode(), versioned=True, pasted=True)
-    assert not doc["rows"]
-    assert "Page 2, line 4 needs manual review" in doc["notes"][0]
+    row, = doc["rows"]
+    assert (row["page"], row["line"], row["amount"], row["claimed_amount"], row["admitted_amount"]) == (2, 4, 1000, 50000, 45000)
     doc = make_document("settlement", "settlement", interim.encode(), versioned=True, pasted=True)
     assert not doc["rows"] and "Provisional approvals" in doc["notes"][0]
     mixed = final.replace("Currency: INR", "Currency: USD").replace("450 | 10", "450 | 50")

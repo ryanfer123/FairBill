@@ -66,7 +66,7 @@ def net_payable_arithmetic(rows, loaded):
         direction = "higher" if net_amount > expected else "lower"
         findings.append(finding(
             "net_payable_arithmetic", [gross, advance, net], "Net payable doesn’t match",
-            f"{money(gross_amount)} gross total minus {money(advance_amount)} advance paid gives {money(expected)}. "
+            f"{money(gross_amount)} - {money(advance_amount)} = {money(expected)} after the advance. "
             f"The bill shows {money(net_amount)}, which is {money(abs(expected - net_amount))} {direction}. "
             "Ask billing which adjustments explain the difference.",
             abs(expected - net_amount), [ref(pair, "supports") for pair in (gross, advance, net)],
@@ -184,11 +184,32 @@ def reference_tariff(rows, loaded):
     return findings
 
 
+def settlement_difference(row):
+    if row["type"] != "deduction" or row.get("claimed_amount") is None or row.get("admitted_amount") is None:
+        return 0
+    return row["amount"] - (row["claimed_amount"] - row["admitted_amount"])
+
+
 def settlement_questions(rows, loaded):
-    findings = settlement(rows)
+    findings = settlement([pair for pair in rows if not settlement_difference(pair[1])
+                           and (pair[1]["type"] != "deduction" or pair[1]["amount"] > 0)])
     for item in findings:
         if item["status"] == "linked":
             item["explanation"] = "The statement references a clause that still needs applicability review."
+    for pair in rows:
+        row = pair[1]
+        difference = settlement_difference(row)
+        if not difference:
+            continue
+        claimed, admitted, printed = (row[name] for name in ("claimed_amount", "admitted_amount", "amount"))
+        direction = "higher" if difference > 0 else "lower"
+        findings.append(finding(
+            "settlement", [pair], f"{row['description']} deduction doesn’t match",
+            f"{money(claimed)} claimed - {money(admitted)} admitted = {money(claimed - admitted)}. "
+            f"The statement lists {money(printed)} disallowed, {money(abs(difference))} {direction}. "
+            "Ask the insurer for the calculation and the applicable policy clause.",
+            abs(difference), [ref(pair, "supports")],
+        ))
     return findings
 
 
@@ -242,6 +263,8 @@ def _scenario(rows, findings):
         for item in findings
     ]
     scenario = calculate(rows, selected)
+    if any(settlement_difference(row) for _, row in rows):
+        scenario["unresolved_deduction"] = None
     if any(item["check"] == "line_arithmetic" and item["status"] == "active" for item in findings):
         scenario.update(reconciled=False, conditional=None, adjustments=None, included=[])
     invoice_refs = _unique(ref(pair, "context") for pair in rows if pair[1]["type"] == "invoice_total")

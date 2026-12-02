@@ -41,7 +41,9 @@ MEDICINE_UNIT = re.compile(
     rf"(?P<name>{MEDICINE_NAMES})\s+(?:"
     r"(?P<strength>\d+)\s*mg\s+(?P<form>tablets?|capsules?)|"
     r"(?P<leading_form>tablets?|capsules?)\s+(?P<trailing_strength>\d+)\s*mg)"
-    r"\s+(?:per\s+(?P<unit>tablet|capsule)|\(per\s+(?P<parenthesized_unit>tablet|capsule)\))", re.I,
+    r"\s+(?:per\s+(?P<unit>tablet|capsule)|\(per\s+(?P<parenthesized_unit>tablet|capsule)\)|"
+    r"per\s+(?:strip|pack)\s+of\s+(?P<pack_count>[1-9][0-9]{0,2})"
+    r"(?:\s+(?P<pack_form>tablets?|capsules?))?)", re.I,
 )
 MEDICINE_HINT = re.compile(rf"\b(?:medicine|pharmacy|tablets?|capsules?|syrup|{MEDICINE_NAMES})\b", re.I)
 PAREL_HEADER = re.compile(r"\btata memorial (?:hospital|cent(?:re|er))\s*[,–-]?\s+parel\b", re.I)
@@ -140,20 +142,21 @@ def medicine_key(description):
     if not match:
         return None
     form = (match["form"] or match["leading_form"]).lower().removesuffix("s")
-    unit = (match["unit"] or match["parenthesized_unit"]).lower()
-    if form != unit:
+    unit = match["unit"] or match["parenthesized_unit"] or match["pack_form"]
+    if unit and form != unit.lower().removesuffix("s"):
         return None
-    return match["name"].lower(), match["strength"] or match["trailing_strength"], unit
+    return (match["name"].lower(), match["strength"] or match["trailing_strength"], form), int(match["pack_count"] or 1)
 
 
-def medicine_reference(invoice, row, key):
+def medicine_reference(invoice, row, key, units_per_pack):
     name, strength, unit = key
     rate, page = MEDICINES[name, strength, unit]
-    expected = rate * row["units"]
+    expected = rate * row["units"] * units_per_pack
+    matching = f" The comparison uses {row['units']} billed packs of {units_per_pack} each." if units_per_pack > 1 else ""
     return ReferenceFinding(
         title=f"{name.capitalize()} {strength} mg {unit}",
-        detail="NPPA's published formulation ceiling excludes applicable GST. "
-               "Check the printed pack price and any applicable tax before drawing a conclusion.",
+        detail="NPPA's published formulation ceiling excludes applicable GST." + matching +
+               " Check the printed pack price and any applicable tax before drawing a conclusion.",
         citation=f"NPPA · S.O. 1575(E) · effective 1 April 2026 · PDF p. {page}",
         source_url=f"{NPPA}#page={page}", record=record(invoice, row),
         billed_paise=row["amount"], reference_paise=expected, difference_paise=row["amount"] - expected,
@@ -238,12 +241,12 @@ def lookup_prices(case, checked_on=None):
                 continue
             if MEDICINE_HINT.search(row["description"]):
                 medicine = medicine_key(row["description"])
-                if (medicine in MEDICINES and row["service_date"]
+                if (medicine is not None and medicine[0] in MEDICINES and row["service_date"]
                         and NPPA_FROM <= date.fromisoformat(row["service_date"]) <= min(today, NPPA_VERIFIED_THROUGH)):
                     if medicine_status is None:
                         medicine_status = source_status(NPPA, NPPA_HASH)
                     if medicine_status == "live":
-                        groups["medicine_reference"].append(medicine_reference(invoice, row, medicine))
+                        groups["medicine_reference"].append(medicine_reference(invoice, row, *medicine))
                         continue
                     unavailable = True
                 fallback.append(PriceFallback(invoice_id=invoice["id"], row_id=row["id"], kind="medicine_mrp"))

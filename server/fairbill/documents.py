@@ -38,6 +38,8 @@ class Row(BaseModel):
     units: int | None = Field(default=None, ge=1, le=9999, strict=True)
     amount: int | None = Field(default=None, ge=0, le=MAX_MONEY, strict=True)
     unit_price: int | None = Field(default=None, ge=0, le=MAX_MONEY, strict=True)
+    claimed_amount: int | None = Field(default=None, ge=0, le=MAX_MONEY, strict=True, exclude_if=lambda value: value is None)
+    admitted_amount: int | None = Field(default=None, ge=0, le=MAX_MONEY, strict=True, exclude_if=lambda value: value is None)
     received: bool | None = None
 
     def check_required_fields(self):
@@ -45,6 +47,9 @@ class Row(BaseModel):
             date.fromisoformat(self.service_date)
         if self.type in {"charge", "invoice_total", "deduction"} | PAYMENT_ROWS and self.amount is None:
             raise ValueError("Enter an amount in paise.")
+        if self.claimed_amount is not None or self.admitted_amount is not None:
+            if self.type != "deduction" or self.claimed_amount is None or self.admitted_amount is None:
+                raise ValueError("Enter both claimed and admitted amounts on a settlement line.")
         if self.type in {"charge", "order", "quantity"} and self.units is None:
             raise ValueError("Enter a quantity.")
         if self.type == "clause" and not self.reference:
@@ -374,14 +379,13 @@ def observed_settlement_rows(pages: list[str]) -> tuple[list[dict], list[str]]:
                 claimed, admitted, disallowed = (
                     invoice_money(fields[name], bool(labels) or header[name]) for name in SETTLEMENT_AMOUNTS
                 )
-                if claimed - admitted != disallowed:
-                    raise ValueError("Claimed, admitted and disallowed amounts do not reconcile")
-                if disallowed == 0:
+                if disallowed == 0 and claimed == admitted:
                     continue
                 clause = fields.get("clause", "")
                 match = CLAUSE_ID.fullmatch(clause) if clause.casefold() not in {"nil", "na", "n/a", "none"} else None
                 row = ObservedRow(
                     id=f"p{page}-l{line}", page=page, line=line, type="deduction", amount=disallowed,
+                    claimed_amount=claimed, admitted_amount=admitted,
                     description=fields["description"], reference=match["id"] if match else "",
                 )
                 rows.append(row.model_dump())

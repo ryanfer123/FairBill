@@ -1238,8 +1238,12 @@ export interface components {
          * @description Preserve a source's recorded amount so the arithmetic rule can check it.
          */
         ObservedRow: {
+            /** Admitted Amount */
+            admitted_amount?: number | null;
             /** Amount */
             amount?: number | null;
+            /** Claimed Amount */
+            claimed_amount?: number | null;
             /**
              * Code
              * @default

@@ -26,6 +26,8 @@ export interface Row {
   units: number | null;
   amount: number | null;
   unit_price: number | null;
+  claimed_amount?: number | null;
+  admitted_amount?: number | null;
   received: boolean | null;
 }
 
