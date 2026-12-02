@@ -1273,7 +1273,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "charge" | "invoice_total" | "advance_paid" | "net_payable" | "deduction" | "clause" | "order" | "quantity";
+            type: "charge" | "invoice_total" | "advance_paid" | "net_payable" | "patient_balance" | "deduction" | "clause" | "order" | "quantity";
             /** Unit Price */
             unit_price?: number | null;
             /** Units */

@@ -122,9 +122,11 @@ function makePlan(goal: Goal, props: Props): { next?: Step; explanation?: string
   }
   if (!reviewed) return { next: run };
   if (goal === 'insurance') {
+    const balance = data.findings.find((finding) => finding.check === 'patient_balance' && finding.status === 'active');
+    if (balance) return { next: { label: 'Compare the hospital and insurer amounts', action: { type: 'finding', id: balance.id } } };
     const question = data.findings.find((finding) => finding.check === 'settlement' && finding.status === 'active');
     return question ? { next: { label: 'Open the deduction evidence', action: { type: 'finding', id: question.id } } }
-      : { next: finalStep, explanation: 'There is no open deduction question in the current review.' };
+      : { next: finalStep, explanation: 'There is no open insurance question in the current review.' };
   }
   if (goal !== 'investigate' && !canAct) return { explanation: 'This case cannot prepare outreach or exports.' };
 

@@ -46,6 +46,7 @@ def approved_points(case):
             "duplicates": "Please confirm the repeated entries against their service orders.",
             "quantities": "Please reconcile the billed and documented quantities.",
             "settlement": "Please explain the deduction and identify the policy clause.",
+            "patient_balance": "Please reconcile the hospital’s patient balance with the insurer’s final cashless advice.",
             "patient_report": "Please confirm the service against the treatment record.",
             "unit_limit": "Please confirm the documented units for this service.",
             "line_arithmetic": "Please explain how the line amount was calculated.",

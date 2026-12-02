@@ -10,7 +10,7 @@ from .investigation import (
     grouped_rows, now, patient_report, quantities, ref, settlement,
 )
 from .reference_data import citation, load_fictional
-from .documents import RUPEE_AMOUNT, invoice_money
+from .documents import RUPEE_AMOUNT, cashless_patient_balance, invoice_money
 from .resolution import money
 
 DAY_RATE = re.compile(rf"\(\s*(\d{{1,4}})\s+days?\s+@\s*({RUPEE_AMOUNT})\s*\)\s*$", re.I)
@@ -213,6 +213,40 @@ def settlement_questions(rows, loaded):
     return findings
 
 
+def patient_balance_questions(rows, loaded):
+    balances = {}
+    for kind in ("invoice", "settlement"):
+        records = [pair for pair in rows if pair[0]["kind"] == kind]
+        candidates = [pair for pair in records if pair[1]["type"] == "patient_balance"]
+        if len(candidates) != 1 or len({doc["id"] for doc, _ in records}) != 1:
+            return []
+        document, row = candidates[0]
+        source = cashless_patient_balance(document["pages"], kind)
+        if not source:
+            return []
+        printed, number, after_advance = source
+        if (row["page"], row["line"], row["amount"]) != (printed.page, printed.line, printed.amount):
+            return []
+        balances[kind] = (candidates[0], number, after_advance)
+
+    invoice, bill_number, invoice_after_advance = balances["invoice"]
+    settlement, advice_number, advice_after_advance = balances["settlement"]
+    if bill_number != advice_number or invoice_after_advance != advice_after_advance:
+        return []
+    billed, advised = invoice[1]["amount"], settlement[1]["amount"]
+    if billed == advised:
+        return []
+    direction = "more" if billed > advised else "less"
+    difference = abs(billed - advised)
+    return [finding(
+        "patient_balance", [invoice, settlement], "Patient balance differs from insurer advice",
+        f"The hospital lists {money(billed)} as the patient balance. The insurer’s final cashless advice shows "
+        f"{money(advised)} for the same bill. The hospital shows {money(difference)} {direction}. "
+        "Ask hospital billing and the insurer which adjustments explain the difference.",
+        difference, [ref(invoice, "supports"), ref(settlement, "supports")],
+    )]
+
+
 def documented_quantities(rows, loaded):
     return quantities(rows)
 
@@ -230,6 +264,7 @@ RULES = {
     "invoice_arithmetic": invoice_arithmetic,
     "missing_itemisation": missing_itemisation,
     "settlement": settlement_questions,
+    "patient_balance": patient_balance_questions,
     "reference_tariff": reference_tariff,
     "patient_report": reported_services,
 }
@@ -283,7 +318,7 @@ def run_rules(case: dict, *, allow_model: bool = True, allow_fictional: bool = T
     loaded = None
     if allow_fictional:
         loaded = load_fictional("rules.json", "FAIRBILL_RULES_FILE")
-        enabled = loaded[0]["enabled"]
+        enabled = {"patient_balance": True, **loaded[0]["enabled"]}
         if any(type(enabled.get(rule)) is not bool for rule in RULES):
             raise ValueError("Each billing rule requires a boolean enabled setting.")
     else:

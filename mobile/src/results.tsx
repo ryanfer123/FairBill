@@ -21,6 +21,7 @@ const RULES: Record<string, string> = {
   duplicates: 'Repeated charges and distinct service orders',
   quantities: 'Billed and documented quantities',
   settlement: 'Settlement deductions and cited policy clauses',
+  patient_balance: 'Hospital bill and final cashless statement',
   patient_report: 'Patient-reported service receipt',
   line_arithmetic: 'Line quantity times unit price',
   net_payable_arithmetic: 'Gross total - advance paid',
@@ -104,13 +105,17 @@ function invoiceSources(data: Case): Source[] {
 
 const conditionalTitle = 'Total if the questions are resolved';
 
+export function isInsuranceFinding(finding: Finding) {
+  return finding.check === 'settlement' || finding.check === 'patient_balance';
+}
+
 export function ReviewHeadline({ data, animate, detailed = true }: { data: Case; animate: boolean; detailed?: boolean }) {
   const { ui } = useFairBillTheme();
   const styles = useStyles();
-  const active = data.findings.filter((finding) => finding.check !== 'settlement' && finding.status === 'active');
-  const insurance = data.findings.filter((finding) => finding.check === 'settlement' && finding.status === 'active').length;
+  const active = data.findings.filter((finding) => !isInsuranceFinding(finding) && finding.status === 'active');
+  const insurance = data.findings.filter((finding) => isInsuranceFinding(finding) && finding.status === 'active').length;
   const title = active.length ? `${active.length} open billing ${active.length === 1 ? 'question' : 'questions'}`
-    : insurance ? `${insurance} insurance ${insurance === 1 ? 'deduction' : 'deductions'} to review` : 'No open billing questions';
+    : insurance ? `${insurance} insurance ${insurance === 1 ? 'question' : 'questions'} to review` : 'No open billing questions';
   const detail = active.length ? 'Open a question to see the charges and records behind it.'
     : insurance ? 'No open questions about the hospital charges.' : 'FairBill checked the confirmed charges.';
   return <Animated.View entering={animate ? surfaceReveal : undefined} style={styles.reviewHeadline}>
@@ -194,7 +199,7 @@ export function ReviewChange({ data, onEvidence, onRevision }:
   if (!item) return null;
   const { previous, withdrawn, movement, secondOrder } = revisionChange(data, item);
   const [first] = withdrawn;
-  const stillOpen = item.findings.filter(finding => finding.status === 'active' && finding.check !== 'settlement');
+  const stillOpen = item.findings.filter(finding => finding.status === 'active' && !isInsuranceFinding(finding));
   const evidence = unique(withdrawn.flatMap((finding) => finding.evidence));
   if (!first) return null;
   return <Animated.View entering={evidenceReveal} style={styles.withdrawal}>
@@ -261,7 +266,7 @@ export function FindingCard({ finding, onPress, detailed = true, settlementRow }
       <AppIcon name="arrow-up-right" size={17} color={color.primary} />
     </Pressable>
     {detailed && entry.rule && <Text style={ui.small}>{entry.rule}</Text>}
-    {(detailed || (!withdrawn && (isArithmetic || finding.check === 'settlement'))) &&
+    {(detailed || (!withdrawn && (isArithmetic || isInsuranceFinding(finding)))) &&
       <CurrencyText style={ui.body}>{finding.explanation}</CurrencyText>}
     {detailed && <SourceChips evidence={entry.evidence} onPress={(selected) => onPress({ ...entry, selected })} />}
   </View>;

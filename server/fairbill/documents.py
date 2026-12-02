@@ -17,7 +17,7 @@ from .document_media import (
 )
 
 Kind = Literal["invoice", "policy", "settlement", "service_record"]
-RowKind = Literal["charge", "invoice_total", "advance_paid", "net_payable", "deduction", "clause", "order", "quantity"]
+RowKind = Literal["charge", "invoice_total", "advance_paid", "net_payable", "patient_balance", "deduction", "clause", "order", "quantity"]
 PAYMENT_ROWS = {"advance_paid", "net_payable"}
 MAX_BYTES = 10 * 1024 * 1024
 MAX_PAGES = 10
@@ -45,7 +45,7 @@ class Row(BaseModel):
     def check_required_fields(self):
         if self.service_date:
             date.fromisoformat(self.service_date)
-        if self.type in {"charge", "invoice_total", "deduction"} | PAYMENT_ROWS and self.amount is None:
+        if self.type in {"charge", "invoice_total", "patient_balance", "deduction"} | PAYMENT_ROWS and self.amount is None:
             raise ValueError("Enter an amount in paise.")
         if self.claimed_amount is not None or self.admitted_amount is not None:
             if self.type != "deduction" or self.claimed_amount is None or self.admitted_amount is None:
@@ -77,9 +77,9 @@ class ObservedRow(Row):
 
 
 ROW_TYPES = {
-    "invoice": {"charge", "invoice_total"} | PAYMENT_ROWS,
+    "invoice": {"charge", "invoice_total", "patient_balance"} | PAYMENT_ROWS,
     "policy": {"clause"},
-    "settlement": {"deduction"},
+    "settlement": {"deduction", "patient_balance"},
     "service_record": {"order", "quantity"},
 }
 LABELS = {
@@ -144,7 +144,7 @@ ADJUSTED_RATE_NOTE = "Some lines use the printed net amount. Check discounts or 
 CELL_CURRENCY = re.compile(rf"(?P<label>.+?)(?P<currency>{COLUMN_CURRENCY})?", re.IGNORECASE)
 QUANTITY = re.compile(r"[0-9]{1,4}")
 CURRENCY_LINE = re.compile(r"\s*(?:invoice\s+)?currency\s*:\s*(?P<currency>\S.*?)\s*", re.IGNORECASE)
-FINAL_SETTLEMENT = re.compile(r"final\s+(?:claim\s+)?settlement\s+(?:advice|statement)", re.IGNORECASE)
+FINAL_SETTLEMENT = re.compile(r"(?:cashless\s+)?final\s+(?:claim\s+)?settlement\s+(?:advice|statement)", re.IGNORECASE)
 PROVISIONAL_SETTLEMENT = re.compile(
     r"(?:cashless\s+)?(?:pre[ -]?authori[sz]ation(?:\s+(?:letter|advice))?|"
     r"(?:provisional|interim)\s+(?:claim\s+)?settlement\s+(?:advice|statement))", re.IGNORECASE,
@@ -167,6 +167,17 @@ SETTLEMENT_COLUMNS = {
     "s no": "serial", "sr no": "serial", "sl no": "serial", "#": "serial",
 }
 SETTLEMENT_AMOUNTS = ("claimed", "admitted", "disallowed")
+
+FINAL_INVOICE = re.compile(r"(?:cashless )?(?:inpatient )?final (?:hospital )?(?:bill(?:\s*/\s*invoice)?|invoice)", re.I)
+CLAIM_MODE = re.compile(r"(?:claim (?:type|mode)|(?:mode|type) of settlement)\s*:\s*(.+)", re.I)
+BILL_NUMBER_LABEL = r"(?:hospital )?(?:bill|invoice)(?: +(?:no\b\.?|number\b)| *#)"
+BILL_NUMBER = re.compile(rf"{BILL_NUMBER_LABEL}(?:\s*:\s*| +)([A-Za-z0-9][A-Za-z0-9./-]{{3,47}})", re.I)
+PATIENT_BALANCE_LABEL = r"(?:patient balance (?:due|payable)|(?:remaining balance|balance|net) payable by (?:the )?patient)"
+PATIENT_BALANCE = re.compile(
+    rf"{PATIENT_BALANCE_LABEL}(?P<advance> \(?after (?:insurer payment and )?(?:advances?|deposits?)\)?)?"
+    rf"(?::\s*| +)(?P<amount>{RUPEE_AMOUNT})", re.I,
+)
+ADVANCE_MENTION = re.compile(r"(?:less *:? *|patient |paid )?(?:advance|deposit)s?\b", re.I)
 
 
 def paise(raw: str) -> int | None:
@@ -202,6 +213,56 @@ def invoice_cells(raw: str) -> list[str]:
     else:
         cells = re.split(r"\t| {2,}", raw.strip(" "))
     return [" ".join(cell.split()) for cell in cells]
+
+
+def cashless_patient_balance(pages: list[str], kind: Kind) -> tuple[ObservedRow, str, bool] | None:
+    """Read a single final, explicitly labelled patient balance and its bill number."""
+    if kind not in {"invoice", "settlement"}:
+        return None
+    heading = FINAL_INVOICE if kind == "invoice" else FINAL_SETTLEMENT
+    final = cashless = mentions_advance = False
+    references = set()
+    matches = []
+    for page, body in enumerate(pages, 1):
+        lines = [" ".join(cell for cell in invoice_cells(raw) if cell) for raw in body.splitlines()]
+        currencies = [match["currency"] for text in lines if (match := CURRENCY_LINE.fullmatch(text))]
+        if any(not re.fullmatch(RUPEE_MARK, currency, re.I) for currency in currencies):
+            return None
+        for line, text in enumerate(lines, 1):
+            if PROVISIONAL_SETTLEMENT.fullmatch(text):
+                return None
+            if mode := CLAIM_MODE.fullmatch(text):
+                if mode[1].casefold() != "cashless":
+                    return None
+                cashless = True
+            if heading.fullmatch(text):
+                final = True
+                cashless |= text.casefold().startswith("cashless ")
+            if re.match(BILL_NUMBER_LABEL, text, re.I):
+                number = BILL_NUMBER.fullmatch(text)
+                if not number:
+                    return None
+                references.add(number[1].upper())
+            if ADVANCE_MENTION.match(text):
+                mentions_advance = True
+            if not re.match(PATIENT_BALANCE_LABEL, text, re.I):
+                continue
+            match = PATIENT_BALANCE.fullmatch(text)
+            if not match:
+                return None
+            try:
+                amount = invoice_money(match["amount"], bool(currencies))
+            except ValueError:
+                return None
+            matches.append((page, line, amount, bool(match["advance"])))
+    if not (final and cashless and len(references) == len(matches) == 1):
+        return None
+    page, line, amount, after_advance = matches[0]
+    if mentions_advance and not after_advance:
+        return None
+    row = ObservedRow(id=f"balance-p{page}-l{line}", type="patient_balance", page=page, line=line,
+                      description="Patient balance due", amount=amount)
+    return row, references.pop(), after_advance
 
 
 def invoice_header(cells: list[str], text: str) -> dict[str, bool] | None:
@@ -359,6 +420,9 @@ def observed_settlement_rows(pages: list[str]) -> tuple[list[dict], list[str]]:
             if not final_section:
                 continue
             cells = invoice_cells(raw)
+            if re.match(PATIENT_BALANCE_LABEL, " ".join(cell for cell in cells if cell), re.I):
+                header = {}
+                continue
             current = settlement_header(cells)
             if current is not None:
                 header = current
@@ -443,6 +507,11 @@ def read_rows(pages: list[str], kind: Kind, *, observed: bool = False) -> tuple[
     if not rows and observed and kind == "settlement":
         rows, table_notes = observed_settlement_rows(pages)
         notes.extend(table_notes)
+    if observed and (balance := cashless_patient_balance(pages, kind)):
+        row, _, _ = balance
+        if all(existing["id"] != row.id for existing in rows):
+            rows.append(row.model_dump())
+            rows.sort(key=lambda entry: (entry["page"], entry["line"]))
     if not rows:
         notes.append("Add rows manually using the extracted text.")
     return rows, notes

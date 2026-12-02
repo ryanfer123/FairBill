@@ -58,3 +58,10 @@ In a case, open **Help with paying**, choose the hospital and campus, and tap **
 FairBill checks the registered HTTPS page at the time of the request and shows an excerpt only when the reviewed wording and its surrounding context still match. The check timestamp records the read attempt. It does not establish an eligibility or coverage date. A changed page is marked stale and its old excerpt is withheld. A failed request or unsupported hospital is shown separately. The hospital determines eligibility.
 
 The authenticated API accepts only a case revision and a selected catalog ID. The public hospital request carries neither case data nor FairBill credentials. Hospital requests are limited to registered URLs and approved redirects with public, pinned destination addresses, TLS certificate checks, an eight-second deadline, and a 512 KiB uncompressed HTML limit. FairBill checks HTML text, skips explicitly hidden elements, and never executes scripts or fetches assets or page links. PDF and JavaScript-only sources remain outside live lookup.
+
+
+## Comparing the patient balance
+
+When one confirmed final cashless invoice and one confirmed final insurer or TPA advice contain the same printed bill number and explicitly state the patient balance in rupees, FairBill compares those two source lines. When an advance or deposit is mentioned, both balances must be explicitly on the after-deposit basis. The app places a difference under **Insurance review** with the source page and line from each document. The difference stays outside the conditional billing total.
+
+Generic net payable, insurer-approved amounts, reimbursement, provisional advice and ambiguous references do not establish a comparable patient balance. Indian insurers describe cashless and reimbursement as different payment flows. [New India Assurance health claim guide](https://www.newindia.co.in/health-claim-info)

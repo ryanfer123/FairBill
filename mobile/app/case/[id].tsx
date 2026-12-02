@@ -40,7 +40,7 @@ import { documentForm, type PickedDocument } from '../../src/document-picker';
 import { Intake, Review } from '../../src/intake';
 import { Outreach, type SimulationStep } from '../../src/outreach';
 import { matchesApprovedDraft } from '../../src/outreach-plan';
-import { Evidence, type EvidenceView, FindingCard, ReviewChange, ReviewHeadline, RevisionComparison, ScenarioCard, Timeline, revisionTitle } from '../../src/results';
+import { Evidence, type EvidenceView, FindingCard, isInsuranceFinding, ReviewChange, ReviewHeadline, RevisionComparison, ScenarioCard, Timeline, revisionTitle } from '../../src/results';
 import { font } from '../../src/typography';
 import { ActionBar, Badge, Button, Card, CurrencyText, Divider, EmptyState, IconButton, LoadingState, Message, Screen, SectionHeader, Sheet } from '../../src/ui';
 
@@ -195,8 +195,8 @@ export default function CaseScreen() {
   const hasBill = data.documents.some((doc) => doc.kind === 'invoice');
   const hasInvoice = data.documents.some((doc) => doc.kind === 'invoice' && doc.confirmed);
   const hasSettlement = data.documents.some((doc) => doc.kind === 'settlement' && doc.confirmed);
-  const billingFindings = data.findings.filter((item) => item.check !== 'settlement');
-  const insuranceFindings = data.findings.filter((item) => item.check === 'settlement');
+  const billingFindings = data.findings.filter((item) => !isInsuranceFinding(item));
+  const insuranceFindings = data.findings.filter(isInsuranceFinding);
   const canAddOrder = !cloudBuild && data.sample && !data.documents.some((doc) => doc.id === 'second-order');
   const reviewing = overlay?.type === 'review' ? data.documents.find((doc) => doc.id === overlay.id) : undefined;
   const action = overlay?.type === 'action' ? overlay.action : null;
@@ -490,7 +490,7 @@ export default function CaseScreen() {
               settlementRow={row} onPress={openEvidence} />;
           })}
           {hasSettlement && !insuranceFindings.length &&
-            <Text style={ui.body}>No deductions were flagged in the confirmed statement.</Text>}
+            <Text style={ui.body}>No insurance questions were flagged in the confirmed statement.</Text>}
         </>}
         {canAct && <Button label="See next steps" icon="arrow-right" tone="light" disabled={!!busy}
           onPress={() => { setRevealedRevision(undefined); setTab('Act'); }} />}

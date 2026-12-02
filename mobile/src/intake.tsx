@@ -136,7 +136,7 @@ const ROWS: Record<Kind, RowType[]> = {
 };
 const ROW_LABEL: Record<RowType, string> = {
   charge: 'Charge', invoice_total: 'Invoice total', advance_paid: 'Advance paid', net_payable: 'Net payable', deduction: 'Deduction',
-  clause: 'Policy clause', order: 'Service order', quantity: 'Documented quantity',
+  patient_balance: 'Patient balance', clause: 'Policy clause', order: 'Service order', quantity: 'Documented quantity',
 };
 type EditFields = { description: string; page: string; line: string; code: string; service_date: string;
   reference: string; units: string; amount: string; unit_price: string; claimed_amount: string; admitted_amount: string };
@@ -321,7 +321,7 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
             ...(['charge', 'order', 'quantity'].includes(editing.type)
               ? [['code', 'Service code', 'default'], ['service_date', 'Service date (YYYY-MM-DD)', 'default'],
                 ['units', 'Quantity', 'number-pad']] : []),
-            ...(['charge', 'invoice_total', 'advance_paid', 'net_payable', 'deduction'].includes(editing.type)
+            ...(['charge', 'invoice_total', 'advance_paid', 'net_payable', 'patient_balance', 'deduction'].includes(editing.type)
               ? [['amount', editing.type === 'deduction' ? 'Disallowed amount in rupees' : 'Line amount in rupees', 'decimal-pad']] : []),
             ...(editing.type === 'deduction' ? [['claimed_amount', 'Claimed amount in rupees', 'decimal-pad'],
               ['admitted_amount', 'Admitted amount in rupees', 'decimal-pad']] : []),
@@ -387,7 +387,7 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
             const flagged = doc.notes.some((note) => note.startsWith(`Page ${row.page}, line ${row.line} `));
             const units = row.units === null ? '' : `${row.units} ${row.units === 1 ? 'unit' : 'units'}`;
             const detail = [units && row.unit_price !== null && (row.units !== 1 || row.unit_price !== row.amount) ? `${units} × ${money(row.unit_price)}` : units,
-              isTotal || row.type === 'charge' || row.type === 'advance_paid' || row.type === 'net_payable' ? '' : ROW_LABEL[row.type], flagged ? 'Needs review' : '',
+              isTotal || row.type === 'charge' || row.type === 'advance_paid' || row.type === 'net_payable' || row.type === 'patient_balance' ? '' : ROW_LABEL[row.type], flagged ? 'Needs review' : '',
                 row.received === false ? 'Service not received' : '',
               ].filter(Boolean).join(' · ');
             return <View key={row.id} style={[index > 0 && styles.lineRule, isTotal && styles.totalStrip]}
