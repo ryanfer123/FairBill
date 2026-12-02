@@ -15,6 +15,7 @@ from .document_media import HOCR_BOX, enhanced_pixmap
 
 DESCRIPTION_HEADER = re.compile(r"\b(?:description(?: of charges)?|particulars)\b", re.I)
 TOTAL_LABEL = re.compile(r"\s*((?:gross|grand|invoice|bill)\s+total)\b", re.I)
+PAYMENT_LABEL = re.compile(r"\s*(?:(?:advance|deposit)\s+(?:paid|received)|(?:net|balance|amount)\s+(?:due|payable))\b", re.I)
 TOTAL_WITH_CURRENCY = re.compile(r"(₹|INR\b|Rs\.?\s)\s*([0-9][0-9,]*\.[0-9]{2})\b", re.I)
 TOTAL_DIGITS = re.compile(r"(?<![\d,.])[0-9][0-9,]*\.[0-9]{2}(?![\d,.])")
 CURRENCY_DECLARATION = re.compile(r"\s*(?:invoice\s+)?currency\s*:\s*(.+)", re.I)
@@ -241,7 +242,9 @@ def ruled_invoice(pixmap, observed):
         if ((declared and not re.fullmatch(r"₹|INR|Rs\.?", declared[1], re.I))
                 or re.search(r"\b(?:USD|GBP|EUR|AED|CAD|AUD|SGD|JPY)\b", text, re.I)):
             return None
-        symbol_conflict |= bool(re.search(r"[$€£¥]", text))
+        # The payment footer is outside the charge table. Its symbols are often misread,
+        # so use the gross-total cell itself to establish currency for the itemised charges.
+        symbol_conflict |= not PAYMENT_LABEL.match(text) and bool(re.search(r"[$€£¥]", text))
     image = enhanced_pixmap(pixmap)
     limit = min(1, 1200 / max(image.width, image.height))
     if limit < 1:

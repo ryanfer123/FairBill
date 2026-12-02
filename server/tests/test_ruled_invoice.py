@@ -89,12 +89,12 @@ def test_photo_retry_rejects_foreign_currency_or_an_unreconciled_read(monkeypatc
 
 
 @pytest.mark.skipif(not shutil.which("tesseract"), reason="Tesseract is needed for ruled table OCR")
-@pytest.mark.parametrize("currency", ["₹", "$", "€"])
-def test_ruled_photo_with_a_merged_subtotal_and_ambiguous_footer(monkeypatch, currency):
+@pytest.mark.parametrize("currency,header_mark", [("₹", "?"), ("₹", "€"), ("$", "?"), ("€", "?")])
+def test_ruled_photo_with_a_merged_subtotal_and_ambiguous_footer(monkeypatch, currency, header_mark):
     image, top, bottom = fictional_photo(currency, "1,000.00", merged_subtotal=True)
     # OCR omitted the subtotal line and read the Rupee mark as noise on the gross row and a Euro on another row.
     monkeypatch.setattr(documents, "extract_image_lines", lambda _: [
-        dict(raw_text="S.No | Description of Charges | ty | Rate (?) | Amount (?)", bbox=[35, top + 2, 561, top + 26], confidence=48, source="ocr"),
+        dict(raw_text=f"S.No | Description of Charges | ty | Rate (?) | Amount ({header_mark})", bbox=[35, top + 2, 561, top + 26], confidence=48, source="ocr"),
         dict(raw_text="1 | Room charges | 1 @140 | 700.00", bbox=[35, top + 34, 561, top + 56], confidence=47, source="ocr"),
         dict(raw_text="Gross Total = 1,000.00", bbox=[375, bottom + 42, 560, bottom + 59], confidence=55, source="ocr"),
         dict(raw_text="Net Payable € 700.00", bbox=[375, bottom + 69, 560, bottom + 85], confidence=55, source="ocr"),
