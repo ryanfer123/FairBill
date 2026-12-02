@@ -130,12 +130,12 @@ export function IconButton({ label, icon, onPress, disabled = false }:
     icon={({ size, color: foreground }) => <AppIcon name={icon} size={size} color={foreground} />} />;
 }
 
-export function Badge({ children, tone = 'green' }: { children: ReactNode; tone?: 'green' | 'amber' | 'neutral' }) {
+export function Badge({ children, tone = 'green' }: { children: string; tone?: 'green' | 'amber' | 'neutral' }) {
   const { color } = useFairBillTheme();
   const styles = useStyles();
   const tint = tone === 'amber' ? color.tertiaryContainer : tone === 'green' ? color.secondaryContainer : color.surfaceContainer;
   return <View style={[styles.badge, { backgroundColor: tint }]}>
-    <Text style={[styles.badgeText, { color: tone === 'amber' ? color.onTertiaryContainer : color.ink }]}>{children}</Text>
+    <CurrencyText style={[styles.badgeText, { color: tone === 'amber' ? color.onTertiaryContainer : color.ink }]}>{children}</CurrencyText>
   </View>;
 }
 

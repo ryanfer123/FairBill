@@ -145,6 +145,7 @@ const assistantTools = [
 ] as const;
 
 const releaseHighlights = [
+  { title: 'Correct rupee symbol', icon: 'check', tone: 'action', detail: 'Insurance difference badges show ₹ in the review and the calculation.' },
   { title: 'Check insurance deductions', icon: 'shield', tone: 'blue', detail: 'See whether the deduction on a final insurer statement matches the claimed and admitted amounts. Tap to see the calculation and source.' },
   { title: 'Compare medicine pack prices', icon: 'file-text', tone: 'lavender', detail: 'FairBill counts tablets in clearly labelled packs and strips when it finds a matching official price.' },
   { title: 'See how the net payable adds up', icon: 'check', tone: 'action', detail: 'Review the bill total and advance paid side by side with the printed net payable.' },
