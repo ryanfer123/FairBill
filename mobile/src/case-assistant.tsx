@@ -9,7 +9,7 @@ import { classifyRequest, type CaseGoal, type Intent, type StoredCaseGoal } from
 import { AppIcon, type IconName } from './icons';
 import { Disclosure } from './disclosure';
 import { ReviewArt } from './review-art';
-import { Button, Card, Divider, Input, SectionHeader, Sheet } from './ui';
+import { Button, Card, Input, SectionHeader, Sheet } from './ui';
 
 export type AssistantAction =
   | { type: 'intake'; kind: Kind }
@@ -137,6 +137,7 @@ export function CaseAssistant(props: Props) {
   const { ui } = useFairBillTheme();
   const styles = useAssistantStyles();
   const [showMore, setShowMore] = useState(false);
+  const [editingQuestion, setEditingQuestion] = useState(false);
   const [request, setRequest] = useState(props.savedPlan?.request ?? '');
   const saved = props.savedPlan;
   useEffect(() => {
@@ -163,6 +164,7 @@ export function CaseAssistant(props: Props) {
   function submit(text: string, goal?: Goal) {
     if (props.busy || !text.trim()) return;
     Keyboard.dismiss();
+    setEditingQuestion(false);
     setRequest(text);
     const intent = goal ?? classifyRequest(text).intent;
     props.onPlan({ request: text.trim(), revision: props.data.revision, intent });
@@ -170,32 +172,48 @@ export function CaseAssistant(props: Props) {
 
   const selectTask = (goal: Goal) => submit(goals[goal][1], goal);
 
-  return <Sheet title="Case assistant" onClose={props.onClose}>
-    <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={ui.content}>
-      <View style={[ui.row, styles.intro]}>
-        <Text accessibilityRole="header" style={[ui.title, ui.grow]}>What would you like to do?</Text>
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <ReviewArt name="evidence" size={58} />
+  if (plan && intent && intent !== 'unknown' && !editingQuestion) {
+    const next = plan.next;
+    return <Sheet title="Case assistant" onClose={props.onClose}>
+      <ScrollView key="plan" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={ui.content}>
+        <View style={ui.stack}>
+          <Text accessibilityRole="header" style={ui.title}>Your plan</Text>
+          <Text style={ui.body}>{goals[intent][0]}</Text>
         </View>
-      </View>
-      {plan && intent && intent !== 'unknown' && <Animated.View key={intent} entering={quickReveal}>
-        <Card tone="tonal">
-          <Text accessibilityRole="header" style={ui.heading}>{goals[intent][0]}</Text>
-          {matching && matching.revision !== props.data.revision &&
-            <Text style={ui.small}>{pending ? 'New evidence needs confirmation. Review those lines before continuing.'
-              : checked ? 'FairBill checked the updated case. The remaining steps use the current findings.'
-              : 'The confirmed evidence changed. Run the checks again before continuing.'}</Text>}
-          {!!plan.explanation && <Text accessibilityLiveRegion="polite" style={ui.body}>{plan.explanation}</Text>}
-          {plan.next && <Button label={plan.next.label} icon="arrow-right" disabled={props.busy}
-            onPress={() => { if (plan.next) props.onAction(plan.next.action); }} />}
-          <Divider />
+        <Animated.View key={intent} entering={quickReveal}>
+          <Card tone="tonal">
+            <SectionHeader>{next ? 'Next action' : 'Before you continue'}</SectionHeader>
+            {plan.explanation && <Text accessibilityLiveRegion="polite" style={ui.body}>{plan.explanation}</Text>}
+            {next && <Button label={next.label} icon="arrow-right" disabled={props.busy}
+              onPress={() => props.onAction(next.action)} />}
+          </Card>
+        </Animated.View>
+        <Card>
+          <SectionHeader>Case evidence</SectionHeader>
           <Text style={ui.small}>{confirmed} {confirmed === 1 ? 'document confirmed' : 'documents confirmed'}
             {pending ? ` · ${pending} awaiting confirmation` : ''}
             {checked ? ` · ${openFindings} open ${openFindings === 1 ? 'question' : 'questions'}` : ''}
             {checked && withdrawn ? ` · ${withdrawn} withdrawn after review` : ''}</Text>
+          {matching && matching.revision !== props.data.revision &&
+            <Text style={ui.small}>{pending ? 'New evidence needs confirmation. Review those lines before continuing.'
+              : checked ? 'FairBill checked the updated case. The remaining steps use the current findings.'
+              : 'The confirmed evidence changed. Run the checks again before continuing.'}</Text>}
           {closedSinceGoal.length > 0 && <Text style={ui.small}>Closed after new evidence: {closedSinceGoal.map(item => item.title).join(', ')}.</Text>}
         </Card>
-      </Animated.View>}
+        <Button label="Edit question" icon="edit-2" tone="ghost" disabled={props.busy}
+          onPress={() => setEditingQuestion(true)} />
+      </ScrollView>
+    </Sheet>;
+  }
+
+  return <Sheet title="Case assistant" onClose={props.onClose}>
+    <ScrollView key="question" contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={ui.content}>
+      <View style={[ui.row, styles.intro]}>
+        <Text accessibilityRole="header" style={[ui.title, ui.grow]}>{editingQuestion ? 'Edit your question' : 'What would you like to do?'}</Text>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <ReviewArt name="evidence" size={58} />
+        </View>
+      </View>
       <Card>
         <Input label="Ask about this case" accessibilityLabel="Ask about this case" value={request}
           placeholder="e.g. Can I check this medicine price?" maxLength={240} onChangeText={setRequest}
@@ -206,6 +224,12 @@ export function CaseAssistant(props: Props) {
           ? <Text accessibilityLiveRegion="polite" style={ui.small}>Try a specific question or choose a task below.</Text>
           : <Text style={ui.small}>Your request is processed on this device.</Text>}
       </Card>
+      {editingQuestion && saved?.intent && saved.intent !== 'unknown' && <Button label="Back to plan" tone="ghost"
+        onPress={() => {
+          Keyboard.dismiss();
+          setRequest(saved.request);
+          setEditingQuestion(false);
+        }} />}
       {suggested.length > 0 && <View style={ui.stack}>
         <SectionHeader>Suggested tasks</SectionHeader>
         <TaskList tasks={suggested} busy={props.busy} onSelect={selectTask} />
