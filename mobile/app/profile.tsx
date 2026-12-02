@@ -11,6 +11,7 @@ import { Illustration } from '../src/illustrations';
 import { ProfileAvatar, profileIconLabels } from '../src/profile-avatar-icons';
 import { EvidencePreference, PreferredCity, ReviewAlertPreference } from '../src/review-preferences';
 import { radius, themedStyles, useFairBillTheme } from '../src/theme';
+import { SuccessPopup, useSuccessPopup } from '../src/success-popup';
 import { ActionBar, Button, Card, ConfirmationOverlay, IconButton, Input, Message, Screen, SectionHeader } from '../src/ui';
 
 type User = NonNullable<ReturnType<typeof accountUser>>;
@@ -69,7 +70,7 @@ function ProfileForm({ user, header }: { user: User; header: ReactNode }) {
   const [coverageDraft, setCoverageDraft] = useState<CoverageProfile>();
   const [coverageError, setCoverageError] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const success = useSuccessPopup();
   const [error, setError] = useState('');
   const [pendingExit, setPendingExit] = useState<(() => void) | null>(null);
   const working = useRef(false);
@@ -102,7 +103,7 @@ function ProfileForm({ user, header }: { user: User; header: ReactNode }) {
   function edit(patch: Partial<typeof draft>) {
     if (working.current) return;
     setDraft(current => ({ ...current, ...patch }));
-    setSaved(false);
+    success.clear();
     setError('');
   }
 
@@ -125,7 +126,7 @@ function ProfileForm({ user, header }: { user: User; header: ReactNode }) {
         await saveCoverageProfile(user.id, coverageDraft);
         setCoverageStored(coverageDraft);
       }
-      setSaved(true);
+      success.show('Profile saved');
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -139,6 +140,7 @@ function ProfileForm({ user, header }: { user: User; header: ReactNode }) {
       pointerEvents={pendingExit ? 'none' : 'auto'} accessibilityElementsHidden={!!pendingExit}
       importantForAccessibility={pendingExit ? 'no-hide-descendants' : 'auto'}>
       {header}
+      <View style={ui.grow}>
       <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
         <Card tone="tonal">
           <View style={styles.identity}>
@@ -174,14 +176,15 @@ function ProfileForm({ user, header }: { user: User; header: ReactNode }) {
         {coverageDraft && <CoverageProfileFields value={coverageDraft} disabled={saving} onChange={next => {
           if (working.current) return;
           setCoverageDraft(next);
-          setSaved(false);
+          success.clear();
           setError('');
         }} />}
         {coverageError && <Message text="Coverage details could not be loaded from this phone." />}
       </ScrollView>
+      <SuccessPopup notice={success.notice} />
+      </View>
       <ActionBar>
         {error ? <Message text={error} /> : null}
-        {saved && <Text accessibilityLiveRegion="polite" style={ui.body}>Profile saved.</Text>}
         <Button label="Save profile" icon="check" busy={saving} disabled={!dirty} onPress={() => void save()} />
       </ActionBar>
     </KeyboardAvoidingView>

@@ -147,6 +147,7 @@ const assistantTools = [
 const releaseHighlights = [
   { title: 'Better table reading in photos', icon: 'file-text', tone: 'blue', detail: 'FairBill can reread supported ruled invoice tables by column when the first scan misses charges.' },
   { title: 'One clear next action', icon: 'shield', tone: 'lavender', detail: 'The Case assistant plan puts the next action above case evidence and lets you edit your question.' },
+  { title: 'Clearer confirmations', icon: 'check', tone: 'action', detail: 'Case changes and successful saves show a short confirmation that closes automatically.' },
 ] as const;
 
 function AssistantArchitecture() {

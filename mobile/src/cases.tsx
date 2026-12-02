@@ -15,6 +15,8 @@ import { accountUser, cloudBuild } from './cloud-auth';
 import { deleteCase, request, type CasePage } from './api';
 import { font } from './typography';
 import { surfaceReveal } from './motion';
+import { dismissBillAlert } from './review-alerts';
+import { SuccessPopup, useSuccessPopup } from './success-popup';
 import { Button, IconButton, Input, LoadingState, Message, SectionHeader, Sheet } from './ui';
 
 const enterShelf = FadeInDown.withInitialValues({ opacity: 0, transform: [{ translateY: 8 }] }).duration(210).reduceMotion(ReduceMotion.System);
@@ -39,7 +41,7 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
   const [options, setOptions] = useState<string>();
   const [labelDraft, setLabelDraft] = useState<{ id: string; value: string }>();
   const [labels, setLabels] = useState<Record<string, string>>({});
-  const [notice, setNotice] = useState('');
+  const success = useSuccessPopup();
   const acting = useRef(false);
   const loadingPage = useRef(false);
   const owner = cloudBuild ? accountUser()?.id : 'installation';
@@ -118,7 +120,7 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
         else next.add(id);
         return next;
       });
-      setNotice(restore ? 'Case restored to your inbox.' : 'Case archived on this device.');
+      success.show(restore ? 'Case restored' : 'Case archived');
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); acting.current = false; }
   }
@@ -134,6 +136,7 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
       else await SecureStore.deleteItemAsync(labelKey(labelDraft.id));
       setLabels(current => ({ ...current, [labelDraft.id]: value }));
       setLabelDraft(undefined);
+      success.show(value ? 'Case label saved' : 'Case label cleared');
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); acting.current = false; }
   }
@@ -154,8 +157,8 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
       void dismissBillAlert(id).catch(() => undefined);
       setCases(items => items.filter(item => item.id !== id));
       onDeleted(id);
-      setNotice('Case deleted.');
       setPendingDelete(undefined);
+      success.show('Case deleted');
       if (labels[id]) void SecureStore.deleteItemAsync(labelKey(id)).catch(() => undefined);
       if (archive.has(id)) void SecureStore.deleteItemAsync(archiveKey(id)).catch(() => undefined);
     } catch (cause) { setError((cause as Error).message); }
@@ -185,7 +188,8 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
     optionsVisible={options === item.id} onDismissOptions={() => setOptions(undefined)} onArchive={() => void toggleArchive(item.id)}
     onDelete={() => confirmDelete(item.id)} />;
 
-  return <GestureDetector gesture={scrollGesture}><ScrollView style={ui.grow} onScroll={onScroll} scrollEventThrottle={16}
+  return <View style={ui.grow}>
+    <GestureDetector gesture={scrollGesture}><ScrollView style={ui.grow} onScroll={onScroll} scrollEventThrottle={16}
     contentContainerStyle={[ui.content, { paddingBottom: clearance }]}>
     <Animated.View entering={enterShelf} style={styles.header}>
       <View style={ui.between}>
@@ -204,7 +208,6 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
         </View>
       </View>
     </Animated.View>
-    {!!notice && <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>}
     <View style={styles.filters} accessibilityRole="tablist">
       {([{ key: 'all', label: 'All' }, { key: 'open', label: 'In review' }, { key: 'complete', label: 'Reviewed' }] as const).map(tab => {
         const selected = filter === tab.key;
@@ -262,7 +265,9 @@ export function CaseList({ onStart, onOpen, onScroll, clearance, onDeleted, onBa
         <Button label="Keep case" tone="ghost" disabled={busy} onPress={() => { setPendingDelete(undefined); setError(''); }} />
       </View>
     </Sheet>}
-  </ScrollView></GestureDetector>;
+    </ScrollView></GestureDetector>
+    <SuccessPopup notice={success.notice} />
+  </View>;
 }
 
 const useStyles = themedStyles(({ color }) => StyleSheet.create({
@@ -274,9 +279,7 @@ const useStyles = themedStyles(({ color }) => StyleSheet.create({
   filterLabel: { fontFamily: font.semibold, color: color.muted, fontSize: 15 },
   activeLabel: { color: color.accentInk },
   shelf: { gap: 12 },
-  notice: { color: color.primary, fontFamily: font.medium },
   archiveBack: { minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center' },
   empty: { padding: 16, gap: 10, borderRadius: 12, borderColor: color.outline,
     borderWidth: 1.5, backgroundColor: color.card, boxShadow: `2px 3px 0px ${color.stamp}` },
 }));
-import { dismissBillAlert } from './review-alerts';

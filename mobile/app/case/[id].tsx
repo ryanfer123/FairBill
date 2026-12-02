@@ -28,6 +28,7 @@ import { AutomaticPriceReview, usePriceLookup, type ManualFallback } from '../..
 import { priceReviewStatus } from '../../src/price-review-status';
 import { ReviewTools, ReviewToolsButton } from '../../src/review-tools';
 import { useAdvancedReview } from '../../src/review-display';
+import { SuccessPopup, useSuccessPopup } from '../../src/success-popup';
 import { SourceSuggestionCard } from '../../src/source-suggestion-card';
 import type { PolicyVersion, SourceSuggestion, TreatmentSelection } from '../../src/source-suggestions';
 import { ReportLinks } from '../../src/report-links';
@@ -74,7 +75,7 @@ export default function CaseScreen() {
   const [followUps, setFollowUps] = useState(false);
   const [outreachConsent, setOutreachConsent] = useState(false);
   const [busy, setBusy] = useState('');
-  const [packetNotice, setPacketNotice] = useState('');
+  const packetSuccess = useSuccessPopup();
   const working = useRef(false);
   const cancelRequested = useRef(false);
   const uploadControl = useRef<AbortController | null>(null);
@@ -342,10 +343,10 @@ export default function CaseScreen() {
     working.current = true;
     setBusy(action);
     setError('');
-    setPacketNotice('');
+    packetSuccess.clear();
     try {
       const saved = await performPacketAction(id, overlay.revision, action);
-      if (saved) setPacketNotice('PDF saved to the selected location.');
+      if (saved) packetSuccess.show('PDF saved to the selected location');
     } catch (cause) { report(cause); }
     finally { setBusy(''); working.current = false; }
   }
@@ -355,7 +356,7 @@ export default function CaseScreen() {
     working.current = true;
     setBusy('preview');
     setError('');
-    setPacketNotice('');
+    packetSuccess.clear();
     try {
       const result = await request<{ lines: string[] }>(`/cases/${id}/packet?revision=${revision}&preview=true`);
       setOverlay({ type: 'packet', lines: result.lines, revision });
@@ -674,6 +675,7 @@ export default function CaseScreen() {
         catch (cause) { report(cause); throw cause; }
       } : undefined} />}
     {overlay?.type === 'packet' && <Sheet title="Redacted PDF preview" onClose={close}>
+      <View style={ui.grow}>
       <ScrollView contentContainerStyle={ui.content}>
         {error ? <Message text={error} /> : null}
         {overlay.lines.length
@@ -684,8 +686,9 @@ export default function CaseScreen() {
         {live && reportLinks && overlay.revision === revision && overlay.lines.length > 0 &&
           <ReportLinks key={`${id}:${revision}`} caseId={id} revision={revision} />}
       </ScrollView>
+      <SuccessPopup notice={packetSuccess.notice} />
+      </View>
       <ActionBar>
-        {!!packetNotice && <Text accessibilityLiveRegion="polite" style={[ui.small, styles.packetNotice]}>{packetNotice}</Text>}
         {supportsLocalPacketActions && <Button label="Open PDF" icon="file-text" busy={busy === 'open'}
           disabled={!canExportPacket || !!busy} onPress={() => void handlePacket('open')} />}
         <View style={supportsLocalPacketActions && !compact ? ui.row : ui.stack}>
@@ -706,7 +709,6 @@ export default function CaseScreen() {
 
 const useStyles = themedStyles(({ color }) => StyleSheet.create({
   toolbar: { paddingHorizontal: 16, paddingVertical: 6, gap: 8 },
-  packetNotice: { color: color.primary },
   tabBar: { flexGrow: 0, borderBottomWidth: 1, borderBottomColor: color.line },
   tabs: { flexGrow: 1, flexDirection: 'row', paddingHorizontal: 8 },
   tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: 8,
