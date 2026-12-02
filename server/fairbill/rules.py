@@ -1,6 +1,7 @@
 """Evidence-led billing questions for the V1 API."""
 
 import json
+import re
 from collections import defaultdict
 from copy import deepcopy
 
@@ -9,6 +10,10 @@ from .investigation import (
     grouped_rows, now, patient_report, quantities, ref, settlement,
 )
 from .reference_data import citation, load_fictional
+from .documents import RUPEE_AMOUNT, invoice_money
+from .resolution import money
+
+DAY_RATE = re.compile(rf"\(\s*(\d{{1,4}})\s+days?\s+@\s*({RUPEE_AMOUNT})\s*\)\s*$", re.I)
 
 
 def missing_itemisation(rows, loaded):
@@ -41,18 +46,67 @@ def invoice_arithmetic(rows, loaded):
     )]
 
 
+def net_payable_arithmetic(rows, loaded):
+    by_document = defaultdict(lambda: defaultdict(list))
+    types = ("invoice_total", "advance_paid", "net_payable")
+    for pair in rows:
+        doc, row = pair
+        if doc["kind"] == "invoice" and row["type"] in types:
+            by_document[doc["id"]][row["type"]].append(pair)
+
+    findings = []
+    for amounts in by_document.values():
+        if any(len(amounts[kind]) != 1 for kind in types):
+            continue
+        gross, advance, net = (amounts[kind][0] for kind in types)
+        gross_amount, advance_amount, net_amount = (pair[1]["amount"] for pair in (gross, advance, net))
+        expected = gross_amount - advance_amount
+        if expected == net_amount or expected < 0:
+            continue
+        direction = "higher" if net_amount > expected else "lower"
+        findings.append(finding(
+            "net_payable_arithmetic", [gross, advance, net], "Net payable doesn’t match",
+            f"{money(gross_amount)} gross total minus {money(advance_amount)} advance paid gives {money(expected)}. "
+            f"The bill shows {money(net_amount)}, which is {money(abs(expected - net_amount))} {direction}. "
+            "Ask billing which adjustments explain the difference.",
+            abs(expected - net_amount), [ref(pair, "supports") for pair in (gross, advance, net)],
+        ))
+    return findings
+
+
 def line_arithmetic(rows, loaded):
-    return [
-        finding(
-            "line_arithmetic", [pair], "Line amount needs reconciliation",
-            "Ask billing to confirm how the listed unit price and quantity produce this line amount.",
-            None, [ref(pair, "supports")],
-        )
-        for pair in rows
-        for row in [pair[1]]
-        if row["type"] == "charge" and row["unit_price"] is not None
-        and row["units"] * row["unit_price"] != row["amount"]
-    ]
+    findings = []
+    for pair in rows:
+        row = pair[1]
+        rate = row["unit_price"]
+        if row["type"] != "charge" or rate is None:
+            continue
+        printed = row["amount"]
+        count = row["units"]
+        title = row["description"]
+        expected = count * rate
+        calculation = f"The quantity and rate give {count} × {money(rate)} = {money(expected)}."
+        day_rate = DAY_RATE.search(title)
+        try:
+            described_rate = invoice_money(day_rate[2], True) if day_rate else None
+        except ValueError:
+            described_rate = None
+        if day_rate and 0 < int(day_rate[1]) and described_rate == rate:
+            days = int(day_rate[1])
+            if days != count:
+                title = title[:day_rate.start()].strip() or title
+                expected = days * rate
+                calculation = (f"The description lists {days} days at {money(rate)} = {money(expected)}. "
+                               f"The quantity column lists {count}.")
+        if expected == printed and count * rate == printed:
+            continue
+        difference = abs(printed - expected)
+        direction = "higher" if printed > expected else "lower"
+        comparison = f"The bill shows {money(printed)}, {money(difference)} {direction}." if difference else (
+            f"The bill shows {money(printed)}. Ask billing to confirm the quantity.")
+        findings.append(finding("line_arithmetic", [pair], title, f"{calculation} {comparison}",
+                                difference or None, [ref(pair, "supports")]))
+    return findings
 
 
 def duplicate_questions(rows, loaded):
@@ -150,6 +204,7 @@ RULES = {
     "duplicates": duplicate_questions,
     "quantities": documented_quantities,
     "unit_limit": unit_limit,
+    "net_payable_arithmetic": net_payable_arithmetic,
     "line_arithmetic": line_arithmetic,
     "invoice_arithmetic": invoice_arithmetic,
     "missing_itemisation": missing_itemisation,

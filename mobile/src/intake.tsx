@@ -128,13 +128,13 @@ export function Intake({ busy, startKind, onClose, onPaste, onFile, discarding, 
 }
 
 const ROWS: Record<Kind, RowType[]> = {
-  invoice: ['charge', 'invoice_total'],
+  invoice: ['charge', 'invoice_total', 'advance_paid', 'net_payable'],
   policy: ['clause'],
   settlement: ['deduction'],
   service_record: ['order', 'quantity'],
 };
 const ROW_LABEL: Record<RowType, string> = {
-  charge: 'Charge', invoice_total: 'Invoice total', deduction: 'Deduction',
+  charge: 'Charge', invoice_total: 'Invoice total', advance_paid: 'Advance paid', net_payable: 'Net payable', deduction: 'Deduction',
   clause: 'Policy clause', order: 'Service order', quantity: 'Documented quantity',
 };
 type EditFields = { description: string; page: string; line: string; code: string; service_date: string;
@@ -166,11 +166,11 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
   const { ui, color } = useFairBillTheme();
   const styles = useStyles();
   const { width, fontScale } = useWindowDimensions();
-  const stackAmount = width / fontScale < 300;
+  const compactAmounts = width / fontScale < 340;
   const [rows, setRows] = useState(doc.rows);
   const [sourceOverride, setSource] = useState<boolean>();
   const advancedReview = useAdvancedReview();
-  const source = sourceOverride ?? advancedReview;
+  const source = advancedReview && !!sourceOverride;
   const [addLines, setAddLines] = useState(false);
   const [readingNotes, setReadingNotes] = useState(false);
   const [leave, setLeave] = useState<'line' | 'review'>();
@@ -307,7 +307,7 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
             ...(['charge', 'order', 'quantity'].includes(editing.type)
               ? [['code', 'Service code', 'default'], ['service_date', 'Service date (YYYY-MM-DD)', 'default'],
                 ['units', 'Quantity', 'number-pad']] : []),
-            ...(['charge', 'invoice_total', 'deduction'].includes(editing.type) ? [['amount', 'Line amount in rupees', 'decimal-pad']] : []),
+            ...(['charge', 'invoice_total', 'advance_paid', 'net_payable', 'deduction'].includes(editing.type) ? [['amount', 'Line amount in rupees', 'decimal-pad']] : []),
             ...(editing.type === 'charge' ? [['unit_price', 'Unit price in rupees', 'decimal-pad']] : []),
             ...(['charge', 'deduction', 'clause', 'order', 'quantity'].includes(editing.type)
               ? [['reference', editing.type === 'clause' || editing.type === 'deduction' ? 'Policy clause ID' : 'Service record ID', 'default']] : []),
@@ -351,7 +351,7 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
           title={title}
           detail={!doc.confirmed && !readOnly ? 'Compare each line with the document before confirming.' : undefined}
           metadata={`${sourceLabel} · ${itemCount} ${itemName}${itemCount === 1 ? '' : 's'}`} />
-        {(photo || hasSourceText) && <Button label={photo ? 'Original image' : 'Extracted text'}
+        {(photo || (advancedReview && hasSourceText)) && <Button label={photo ? 'Original image' : 'Extracted text'}
           icon={photo ? 'image' : 'file-text'} tone="light" onPress={() => {
             if (photo) setShowOriginal(true);
             else setSource(true);
@@ -363,11 +363,13 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
         }}>
           {rows.map((row, index) => {
             const isTotal = row.type === 'invoice_total';
+            const formattedAmount = row.amount === null ? undefined : money(row.amount);
+            const stackAmount = compactAmounts || (formattedAmount?.length ?? 0) > 11;
             const isOpen = openLine === row.id;
             const flagged = doc.notes.some((note) => note.startsWith(`Page ${row.page}, line ${row.line} `));
             const units = row.units === null ? '' : `${row.units} ${row.units === 1 ? 'unit' : 'units'}`;
             const detail = [units && row.unit_price !== null && (row.units !== 1 || row.unit_price !== row.amount) ? `${units} × ${money(row.unit_price)}` : units,
-              isTotal || row.type === 'charge' ? '' : ROW_LABEL[row.type], flagged ? 'Needs review' : '',
+              isTotal || row.type === 'charge' || row.type === 'advance_paid' || row.type === 'net_payable' ? '' : ROW_LABEL[row.type], flagged ? 'Needs review' : '',
               row.received === false ? 'Service not received' : ''].filter(Boolean).join(' · ');
             return <View key={row.id} style={[index > 0 && styles.lineRule, isTotal && styles.totalStrip]}
               onLayout={(event) => {
@@ -384,8 +386,8 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
                       <Text style={isTotal ? styles.totalLabel : styles.lineTitle}>{row.description}</Text>
                       {!!detail && <CurrencyText style={ui.small}>{detail}</CurrencyText>}
                     </View>
-                    {row.amount !== null && <Text style={[styles.amount, !stackAmount && styles.inlineAmount,
-                      isTotal && styles.totalAmount]}>{money(row.amount)}</Text>}
+                    {formattedAmount && <Text numberOfLines={1} style={[styles.amount, !stackAmount && styles.inlineAmount,
+                      isTotal && styles.totalAmount]}>{formattedAmount}</Text>}
                   </View>
                   <AppIcon name={isOpen ? 'chevron-up' : 'chevron-down'} size={15} color={color.muted} />
                 </Pressable>
@@ -396,9 +398,12 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
                 <Text style={ui.small}>Check this extraction against the bill.</Text>
               </View>}
               {isOpen && <Animated.View entering={evidenceReveal} style={styles.lineDetails}>
-                <Text style={ui.label}>Source · Page {row.page}, line {row.line}</Text>
-                <CurrencyText selectable style={styles.quote}>{doc.pages[row.page - 1]?.split(/\r?\n/)[row.line - 1]?.trim()
-                  || 'No text found on this line.'}</CurrencyText>
+                {advancedReview && <>
+                  <Text style={ui.label}>Source · Page {row.page}, line {row.line}</Text>
+                  <CurrencyText selectable style={styles.quote}>{doc.pages[row.page - 1]?.split(/\r?\n/)[row.line - 1]?.trim()
+                    || 'No text found on this line.'}</CurrencyText>
+                </>}
+                {!advancedReview && <Text style={ui.small}>Page {row.page}, line {row.line} on the original</Text>}
                 {!!row.reference && <Text style={ui.small}>{row.type === 'deduction' || row.type === 'clause'
                   ? `Policy clause ${row.reference}` : `Reference ${row.reference}`}</Text>}
                 {!readOnly && row.type === 'charge' && <Pressable accessibilityRole="checkbox" accessibilityLabel="I did not receive this service"
@@ -415,10 +420,11 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
           })}
         </View> : <View style={styles.empty}>
           <Illustration name="confirm" size={46} />
-          <Text style={ui.heading}>{doc.pages.some((page) => page.trim()) ? 'Review the extracted text' : 'No readable text found'}</Text>
+          <Text style={ui.heading}>{advancedReview && hasSourceText ? 'Review the extracted text' : 'No itemised lines found'}</Text>
           <Text style={ui.body}>{doc.pages.some((page) => page.trim())
-            ? (quoteTextOnly ? 'If this is a written hospital quote, check the text below against the original before confirming it.'
-              : readOnly ? 'The extracted text could not be grouped into bill lines.' : 'Use the extracted text to add each line you recognise.')
+            ? (quoteTextOnly ? (advancedReview ? 'Check the quote text against the original before confirming it.'
+              : 'Use Advanced review view in Settings to verify quote text.')
+              : readOnly ? 'FairBill could not find the document lines.' : 'Add lines from the original or try a clearer photo.')
             : (readOnly ? 'This document contains no readable lines.' : 'Try a sharper photo or paste the itemised text.')}</Text>
           {!readOnly && !doc.confirmed && <Button label="Replace unreadable document" tone="light"
             disabled={busy || !!editing} onPress={() => {
@@ -431,7 +437,7 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
           {ROWS[doc.kind].map((type) => <Button key={type} label={`Add ${ROW_LABEL[type].toLowerCase()}`} icon="plus"
             tone="ghost" disabled={busy} onPress={() => add(type)} />)}
         </Disclosure>}
-        <View onLayout={event => { sourceTop.current = event.nativeEvent.layout.y; }}>
+        {(photo || (advancedReview && hasSourceText)) && <View onLayout={event => { sourceTop.current = event.nativeEvent.layout.y; }}>
         <Card>
           <Text style={ui.label}>{sourceLabel}</Text>
           {photo && <>
@@ -442,19 +448,19 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
           </>}
           {!photo && (mediaType === 'application/pdf' || mediaType?.startsWith('image/')) && hasSourceText &&
             <Text style={ui.small}>Only extracted text is available here. Keep the original bill handy.</Text>}
-          {hasSourceText && <Disclosure label={source ? 'Hide extracted text' : 'Show extracted text'} open={source} onToggle={() => setSource(!source)}>
+          {hasSourceText && advancedReview && <Disclosure label={source ? 'Hide extracted text' : 'Show extracted text'} open={source} onToggle={() => setSource(!source)}>
             {doc.pages.map((page, index) => <View key={index} style={styles.original}>
               <Text style={ui.kicker}>Page {index + 1}</Text>
               <CurrencyText selectable style={styles.raw}>{page.trim() ? page.split(/\r?\n/).map((line, i) => `${i + 1}  ${line}`).join('\n') : 'No text found'}</CurrencyText>
             </View>)}
           </Disclosure>}
         </Card>
-        </View>
-        {doc.notes.length > 0 && <Disclosure label={readingNotes ? 'Hide reading notes' : `Reading notes (${doc.notes.length})`}
+        </View>}
+        {advancedReview && doc.notes.length > 0 && <Disclosure label={readingNotes ? 'Hide reading notes' : `Reading notes (${doc.notes.length})`}
           open={readingNotes} onToggle={() => setReadingNotes(!readingNotes)}>
           {doc.notes.map((note, index) => <Text key={index} style={ui.small}>{note}</Text>)}
         </Disclosure>}
-          {!readOnly && !doc.confirmed && quoteTextOnly && <Pressable accessibilityRole="checkbox"
+          {!readOnly && !doc.confirmed && quoteTextOnly && advancedReview && <Pressable accessibilityRole="checkbox"
             accessibilityState={{ checked: confirmedQuoteText, disabled: busy }} disabled={busy}
             onPress={() => setConfirmedQuoteText(value => !value)} style={styles.received}>
             <AppIcon name={confirmedQuoteText ? 'check-square' : 'square'} size={19} color={color.primary} />
@@ -467,7 +473,7 @@ export function Review({ doc, busy, onClose, onConfirm, onDiscard, onReplace, or
       {!editing && !readOnly && (!doc.confirmed || changed) && <ActionBar>
           <Button label={doc.confirmed ? 'Save corrections' : quoteTextOnly ? 'Confirm quote text' : doc.kind === 'invoice' ? 'Confirm charges'
             : doc.kind === 'settlement' ? 'Confirm deductions' : 'Confirm document lines'} icon="check"
-            disabled={(!rows.length && (!quoteTextOnly || !confirmedQuoteText)) || !!editing} busy={busy} onPress={() => void confirm()} />
+            disabled={(!rows.length && (!quoteTextOnly || !advancedReview || !confirmedQuoteText)) || !!editing} busy={busy} onPress={() => void confirm()} />
       </ActionBar>}
     </KeyboardAvoidingView>
   </Sheet>;
@@ -484,8 +490,8 @@ const useStyles = themedStyles(({ color }) => StyleSheet.create({
   stackedLine: { flexDirection: 'column', alignItems: 'stretch' },
   lineSummary: { flexShrink: 1, flexGrow: 1, minWidth: 0, gap: 3 },
   lineTitle: { fontFamily: font.semibold, fontSize: 17, lineHeight: 22, color: color.ink },
-  amount: { fontFamily: font.uiSans, fontSize: 15, color: color.ink, fontVariant: ['tabular-nums'], flexShrink: 1 },
-  inlineAmount: { maxWidth: '56%', textAlign: 'right' },
+  amount: { fontFamily: font.uiSans, fontSize: 15, color: color.ink, fontVariant: ['tabular-nums'], flexShrink: 0 },
+  inlineAmount: { textAlign: 'right' },
   totalStrip: { backgroundColor: color.primaryContainer },
   totalLabel: { fontFamily: font.semibold, fontSize: 17, color: color.onPrimaryContainer },
   totalAmount: { fontSize: 17, color: color.onPrimaryContainer },

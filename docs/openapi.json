@@ -1692,6 +1692,8 @@
             "enum": [
               "charge",
               "invoice_total",
+              "advance_paid",
+              "net_payable",
               "deduction",
               "clause",
               "order",

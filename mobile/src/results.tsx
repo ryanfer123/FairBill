@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Case, Finding, History, KINDS, Source, money } from './api';
 import { Disclosure } from './disclosure';
+import { useAdvancedReview } from './review-display';
 import { font } from './typography';
 import { Badge, Button, Card, CurrencyText, Divider, EmptyState, SectionHeader, Sheet } from './ui';
 
@@ -21,6 +22,7 @@ const RULES: Record<string, string> = {
   settlement: 'Settlement deductions and cited policy clauses',
   patient_report: 'Patient-reported service receipt',
   line_arithmetic: 'Line quantity times unit price',
+  net_payable_arithmetic: 'Gross total minus advance paid',
   daily_unit_limit: 'Fictional daily unit limit',
   tariff: 'Fictional reference tariff',
   bill_total: 'Invoice total and sum of lines',
@@ -217,6 +219,7 @@ export function FindingCard({ finding, onPress, detailed = true }:
   const { ui, color } = useFairBillTheme();
   const styles = useStyles();
   const withdrawn = finding.status === 'withdrawn';
+  const isArithmetic = finding.check === 'net_payable_arithmetic' || finding.check === 'line_arithmetic';
   const entry: EvidenceView = { ...finding, rule: RULES[finding.check], evidence: unique(finding.evidence) };
   return <View style={[styles.finding, withdrawn && styles.withdrawnFinding]}>
     {(detailed || withdrawn || finding.status === 'linked') && <View style={ui.row}>
@@ -229,14 +232,12 @@ export function FindingCard({ finding, onPress, detailed = true }:
       accessibilityLabel={`${finding.title}, ${withdrawn ? 'withdrawn' : finding.amount === null ? finding.status : money(finding.amount)}. View evidence`}
       style={[ui.between, styles.findingHeading]}>
       <Text style={[ui.label, ui.grow]}>{finding.title}</Text>
-      {finding.amount !== null && <Text style={[ui.money, styles.value]}>{money(finding.amount)}</Text>}
+      {!isArithmetic && finding.amount !== null && <Text style={[ui.money, styles.value]}>{money(finding.amount)}</Text>}
       <AppIcon name="arrow-up-right" size={17} color={color.primary} />
     </Pressable>
-    {detailed && <>
-      {entry.rule && <Text style={ui.small}>{entry.rule}</Text>}
-      <CurrencyText style={ui.body}>{finding.explanation}</CurrencyText>
-      <SourceChips evidence={entry.evidence} onPress={(selected) => onPress({ ...entry, selected })} />
-    </>}
+    {detailed && entry.rule && <Text style={ui.small}>{entry.rule}</Text>}
+    {(detailed || (isArithmetic && !withdrawn)) && <CurrencyText style={ui.body}>{finding.explanation}</CurrencyText>}
+    {detailed && <SourceChips evidence={entry.evidence} onPress={(selected) => onPress({ ...entry, selected })} />}
   </View>;
 }
 
@@ -245,6 +246,7 @@ export function Evidence({ entry, canOpenSource, onSource, onClose }:
     onSource: (source: Source) => void; onClose: () => void }) {
   const { ui } = useFairBillTheme();
   const styles = useStyles();
+  const advancedReview = useAdvancedReview();
   const [opened, setOpened] = useState<number | null>(entry.selected ?? 0);
   const order = entry.evidence.map((source, index) => ({ source, index }));
   const selected = entry.selected;
@@ -268,17 +270,19 @@ export function Evidence({ entry, canOpenSource, onSource, onClose }:
         <Badge tone={source.relation === 'contradicts' ? 'amber' : source.relation === 'supports' ? 'green' : 'neutral'}>
           {RELATION[source.relation]}
         </Badge>
-        <Text style={ui.label}>{KINDS[source.document_kind]}</Text>
+        <Text style={ui.label}>{entry.rule === RULES.net_payable_arithmetic
+          ? ['Gross total', 'Advance paid', 'Net payable'][index] ?? KINDS[source.document_kind]
+          : KINDS[source.document_kind]}</Text>
         <Text style={ui.small}>Page {source.page} · Line {source.line}
           {source.basis === 'patient_confirmed' ? ' · Patient-edited row' : ''}</Text>
-        <Disclosure label={opened === index ? 'Hide source line' : 'View source line'} open={opened === index}
+        {advancedReview ? <Disclosure label={opened === index ? 'Hide source line' : 'View source line'} open={opened === index}
           onToggle={() => setOpened(opened === index ? null : index)}>
           <Animated.View entering={evidenceReveal}>
             <CurrencyText selectable style={styles.excerpt}>{source.quote || 'No source excerpt is available for this row.'}</CurrencyText>
           </Animated.View>
           {canOpenSource(source) && <Button label="Open document at this line" icon="file-text" tone="ghost" onPress={() => onSource(source)} />}
           <Text selectable style={styles.hash}>Source fingerprint {source.sha256.slice(0, 12)}</Text>
-        </Disclosure>
+        </Disclosure> : canOpenSource(source) && <Button label="Open document at this line" icon="file-text" tone="ghost" onPress={() => onSource(source)} />}
       </Card>)}
       {!entry.evidence.length && <EmptyState>No source excerpts are available for this finding.</EmptyState>}
     </ScrollView>

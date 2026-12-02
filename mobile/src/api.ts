@@ -11,7 +11,7 @@ export type AssistanceResult = V1['AssistanceResult'];
 export type CasePage = V1['CasePage'];
 
 export type Kind = 'invoice' | 'policy' | 'settlement' | 'service_record';
-export type RowType = 'charge' | 'invoice_total' | 'deduction' | 'clause' | 'order' | 'quantity';
+export type RowType = V1['ObservedRow']['type'];
 export type Action = 'letter' | 'call';
 
 export interface Row {

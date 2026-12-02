@@ -13,7 +13,7 @@
       "rows": [
         "L01"
       ],
-      "impact_paise": null
+      "impact_paise": 10000
     }
   ],
   "expected_conditional_paise": null,

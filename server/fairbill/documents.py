@@ -17,7 +17,8 @@ from .document_media import (
 )
 
 Kind = Literal["invoice", "policy", "settlement", "service_record"]
-RowKind = Literal["charge", "invoice_total", "deduction", "clause", "order", "quantity"]
+RowKind = Literal["charge", "invoice_total", "advance_paid", "net_payable", "deduction", "clause", "order", "quantity"]
+PAYMENT_ROWS = {"advance_paid", "net_payable"}
 MAX_BYTES = 10 * 1024 * 1024
 MAX_PAGES = 10
 MAX_MONEY = 10**12
@@ -42,7 +43,7 @@ class Row(BaseModel):
     def check_required_fields(self):
         if self.service_date:
             date.fromisoformat(self.service_date)
-        if self.type in {"charge", "invoice_total", "deduction"} and self.amount is None:
+        if self.type in {"charge", "invoice_total", "deduction"} | PAYMENT_ROWS and self.amount is None:
             raise ValueError("Enter an amount in paise.")
         if self.type in {"charge", "order", "quantity"} and self.units is None:
             raise ValueError("Enter a quantity.")
@@ -71,7 +72,7 @@ class ObservedRow(Row):
 
 
 ROW_TYPES = {
-    "invoice": {"charge", "invoice_total"},
+    "invoice": {"charge", "invoice_total"} | PAYMENT_ROWS,
     "policy": {"clause"},
     "settlement": {"deduction"},
     "service_record": {"order", "quantity"},
@@ -98,6 +99,9 @@ ITEM_ROW = re.compile(
 INVOICE_TOTAL = re.compile(
     rf"(?P<label>(?:total\s+(?:invoice|bill)\s+amount|(?:invoice|bill)\s+total(?:\s+amount)?|"
     rf"(?:grand|gross)\s+total|total))(?:\s*:\s*|\s+)(?P<amount>{RUPEE_AMOUNT})", re.IGNORECASE,
+)
+PAYMENT_LABEL = re.compile(
+    r"\s*(?P<advance>advance\s+(?:paid|received))\b|\s*(?P<net>net\s+(?:payable|due))\b", re.IGNORECASE,
 )
 SUMMARY = re.compile(
     r"(?:sub\s?total\b|(?:grand|gross|invoice|bill)\s+total\b|(?:[ics]?gst|vat|tax)\b|"
@@ -273,7 +277,8 @@ def observed_invoice_rows(pages: list[str]) -> tuple[list[dict], list[str]]:
                     notes.append(f"Page {page}, line {line} has an unclear charge table. Check its columns on the original.")
                 continue
             total = INVOICE_TOTAL.fullmatch(text)
-            if not header and not (total and rows):
+            payment = PAYMENT_LABEL.match(text)
+            if not header and not ((total or payment) and rows):
                 continue
             location = {"id": f"p{page}-l{line}", "page": page, "line": line}
             try:
@@ -281,7 +286,14 @@ def observed_invoice_rows(pages: list[str]) -> tuple[list[dict], list[str]]:
                     summary_text = cells[list(header).index("description")]
                 else:
                     summary_text = re.sub(r"^[0-9]+\.?\s+", "", text) if "serial" in header else text
-                if total or SUMMARY.match(summary_text):
+                if payment and (totals or (header and rows)):
+                    summary = True
+                    value = text[payment.end():].lstrip(" :")
+                    if re.fullmatch(RUPEE_AMOUNT, value, re.IGNORECASE):
+                        currency = page_currency or header.get("net_amount", header.get("amount", False))
+                        rows.append(ObservedRow(**location, type="advance_paid" if payment["advance"] else "net_payable",
+                                                description=payment[0].strip(), amount=invoice_money(value, currency)).model_dump())
+                elif total or SUMMARY.match(summary_text):
                     summary = True
                     if total and rows:
                         total_currency = page_currency or header.get("net_amount", header.get("amount", False))
@@ -480,7 +492,7 @@ def extracted_pages(extracted: list[list[dict]]) -> list[str]:
 def invoice_coverage(rows: list[dict]) -> tuple[bool, int]:
     charges = [row["amount"] for row in rows if row["type"] == "charge"]
     totals = [row["amount"] for row in rows if row["type"] == "invoice_total"]
-    return bool(charges) and totals == [sum(charges)], len(rows)
+    return bool(charges) and totals == [sum(charges)], len(charges) + len(totals)
 
 
 def read_invoice_photo(image):

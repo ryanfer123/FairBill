@@ -65,7 +65,7 @@ def test_photo_rereads_cell_geometry_and_preserves_printed_amounts(client, monke
                            files={"file": ("fictional.jpg", image, "image/jpeg")})
     assert response.status_code == 200, response.text
     result, = response.json()["documents"]
-    rows = result["rows"]
+    rows = [row for row in result["rows"] if row["type"] in {"charge", "invoice_total"}]
     assert not result["confirmed"]
     assert [(r["units"], r["unit_price"], r["amount"]) for r in rows[:-1]] == [
         (1, 14000, 70000), (2, 15000, 30000), (1, None, 0),
@@ -102,7 +102,7 @@ def test_ruled_photo_with_a_merged_subtotal_and_ambiguous_footer(monkeypatch, cu
     result = documents.make_document("photo", "invoice", image, versioned=True)
     assert not result["confirmed"]
     if currency == "₹":
-        assert [(r["type"], r["amount"]) for r in result["rows"]] == [
+        assert [(r["type"], r["amount"]) for r in result["rows"] if r["type"] in {"charge", "invoice_total"}] == [
             ("charge", 70000), ("charge", 30000), ("charge", 0), ("invoice_total", 100000),
         ]
         assert result["rows"][2]["unit_price"] is None

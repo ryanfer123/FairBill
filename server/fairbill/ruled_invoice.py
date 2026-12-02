@@ -12,6 +12,7 @@ import numpy as np
 import pymupdf
 
 from .document_media import HOCR_BOX, enhanced_pixmap
+from .documents import PAYMENT_LABEL as PAYABLE_LABEL
 
 DESCRIPTION_HEADER = re.compile(r"\b(?:description(?: of charges)?|particulars)\b", re.I)
 TOTAL_LABEL = re.compile(r"\s*((?:gross|grand|invoice|bill)\s+total)\b", re.I)
@@ -177,6 +178,24 @@ def read_printed_total(gray, columns, box, x_scale, y_scale, symbol_conflict):
     return totals[0] if len(totals) == 1 else None
 
 
+def read_payment_cell(gray, columns, box, x_scale, y_scale):
+    _, y0, x1, y1 = box
+    top, bottom = round(y0 * y_scale), round(y1 * y_scale)
+    right = round(x1 * x_scale) + 4
+    amounts = []
+    # Independently crop the amount column twice. The gross row already established the currency.
+    for padding in (2, 12):
+        crop = gray[max(0, top - 1):bottom + 1, columns[-2] + padding:right]
+        if not crop.size:
+            return None
+        text = read_strip(enlarge(crop, 4), "eng+hin", "7", "txt", timeout=1).strip()
+        match = re.fullmatch(r"[\s|\[\]%=₹]*([0-9][0-9,]*\.[0-9]{2})[\s|\[\]]*", text)
+        if not match:
+            return None
+        amounts.append(match[1])
+    return amounts[0] if amounts[0] == amounts[1] else None
+
+
 def read_grid_columns(gray, grid, selected, scale):
     columns, rows, *_ = grid
     # Separate non-adjacent cells so OCR cannot join a quantity to a neighbouring amount.
@@ -286,4 +305,14 @@ def ruled_invoice(pixmap, observed):
         result.append(record(f"{description} | {' | '.join(values)}", top, bottom))
     label = TOTAL_LABEL.match(total_line["raw_text"])[1]
     result.append({**total_line, "raw_text": f"{label} ₹{total}"})
-    return [*observed[:header_index], *result, *observed[total_index + 1:]]
+    for index, line in enumerate(observed[total_index + 1:]):
+        payment = PAYABLE_LABEL.match(line["raw_text"])
+        if index < 6 and payment and line["bbox"]:
+            amount = read_payment_cell(gray, columns, line["bbox"], x_scale, y_scale)
+            # Mask a weak footer read from the parser while retaining it as source text when unambiguous.
+            if amount:
+                line = {**line, "raw_text": f"{payment[0].strip()} ₹{amount}"}
+            else:
+                line = {**line, "raw_text": f"Unverified payment line: {line['raw_text']}"}
+        result.append(line)
+    return [*observed[:header_index], *result]

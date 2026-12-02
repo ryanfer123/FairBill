@@ -87,7 +87,7 @@ def test_ordinary_invoice_ignores_summary_and_ambiguous_lines():
     )).encode()
     document = make_document("bill", "invoice", data, pasted=True, versioned=True)
     assert [(row["line"], row["type"], row["amount"]) for row in document["rows"]] == [
-        (4, "charge", 24000), (11, "invoice_total", 24000),
+        (4, "charge", 24000), (10, "net_payable", 24000), (11, "invoice_total", 24000),
     ]
     assert document["rows"][0]["unit_price"] == 12050
     assert document["extracted_lines"][2]["needs_manual_entry"]

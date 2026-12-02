@@ -96,7 +96,7 @@ def test_report_links_are_private_and_bearer_only(reviewed, tmp_path, caplog):
     assert downloaded.headers["content-disposition"].startswith("attachment")
     with pymupdf.open(stream=downloaded.content, filetype="pdf") as pdf:
         text = "".join(page.get_text() for page in pdf)
-        assert "₹740.00" in text and "Line amount needs reconciliation" in text
+        assert "₹740.00" in text and "Blood count" in text
         assert "Synthetic Fixture" not in text and "person@example.invalid" not in text
         assert "Blood count 2 130.00" not in text
         assert not pdf.embfile_names()
