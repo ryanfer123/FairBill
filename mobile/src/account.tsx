@@ -145,9 +145,9 @@ const assistantTools = [
 ] as const;
 
 const releaseHighlights = [
-  { title: 'Better table reading in photos', icon: 'file-text', tone: 'blue', detail: 'FairBill can reread supported ruled invoice tables by column when the first scan misses charges.' },
-  { title: 'One clear next action', icon: 'shield', tone: 'lavender', detail: 'The Case assistant plan puts the next action above case evidence and lets you edit your question.' },
-  { title: 'Clearer confirmations', icon: 'check', tone: 'action', detail: 'Case changes and successful saves show a short confirmation that closes automatically.' },
+  { title: 'Check insurance deductions', icon: 'shield', tone: 'blue', detail: 'See whether the deduction on a final insurer statement matches the claimed and admitted amounts. Tap to see the calculation and source.' },
+  { title: 'Compare medicine pack prices', icon: 'file-text', tone: 'lavender', detail: 'FairBill counts tablets in clearly labelled packs and strips when it finds a matching official price.' },
+  { title: 'See how the net payable adds up', icon: 'check', tone: 'action', detail: 'Review the bill total and advance paid side by side with the printed net payable.' },
 ] as const;
 
 function AssistantArchitecture() {
@@ -193,7 +193,7 @@ function ReleaseNotes() {
         <Mark size={46} />
         <View style={styles.modelBody}>
           {!!appVersion && <Text style={ui.kicker}>Version {appVersion}</Text>}
-          <Text accessibilityRole="header" style={ui.heading}>Compare prices against their sources</Text>
+          <Text accessibilityRole="header" style={ui.heading}>Clearer billing checks</Text>
         </View>
       </View>
     </Card>

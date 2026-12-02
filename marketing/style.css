@@ -180,8 +180,8 @@ main:focus { outline: none; }
 .release-price figcaption span, .release-price-scale { color: var(--muted); font-size: .85rem; }
 .release-price-label { margin-block: .3rem .2rem; font-size: .93rem; }
 .release-price-bar { height: .55rem; border-radius: 1rem; }
-.release-price-bar.billed { background: linear-gradient(90deg, var(--mint) 80%, var(--yellow) 80%); }
-.release-price-bar.reference { background: linear-gradient(90deg, var(--muted) 80%, color-mix(in srgb, var(--muted) 14%, var(--surface)) 80%); }
+.release-price-bar.billed { background: linear-gradient(90deg, var(--mint) 64.3%, var(--yellow) 64.3%); }
+.release-price-bar.reference { background: linear-gradient(90deg, var(--muted) 64.3%, color-mix(in srgb, var(--muted) 14%, var(--surface)) 64.3%); }
 .release-price-scale { margin-top: .4rem; border-top: 1px solid var(--line); padding-top: .16rem; }
 .release-price p { margin-top: .4rem; color: var(--ink); font-size: .93rem; }
 .release-entry figcaption { margin-bottom: .95rem; }
