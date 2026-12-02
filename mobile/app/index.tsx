@@ -18,6 +18,7 @@ import { importedDocument } from '../src/import-result';
 import { dockTiming, surfaceReveal } from '../src/motion';
 import { AccountSettings } from '../src/account';
 import { CoverageGuide } from '../src/coverage-guide';
+import { PreTreatmentPrices } from '../src/pre-treatment-prices';
 import { FirstBillGuide, useFirstBillGuide } from '../src/first-run';
 import { PaperGrain } from '../src/paper-grain';
 import { GuestReview } from '../src/guest-review';
@@ -112,6 +113,7 @@ export default function Home() {
   const [failedFile, setFailedFile] = useState<{ method: CaptureMethod; asset: PickedDocument; message: string; importId: string }>();
   const [guest, setGuest] = useState(false);
   const [coverage, setCoverage] = useState(false);
+  const [preTreatmentPrices, setPreTreatmentPrices] = useState(false);
   const [capture, setCapture] = useState<'upload' | 'paste' | null>(null);
   const [text, setText] = useState('');
   const importing = useRef(false);
@@ -364,6 +366,9 @@ export default function Home() {
         {!hostedBuild && <View style={styles.linkGroup}>
           <CaseLink title="Government health cover" label="Government health cover" detail="Check schemes and participating hospitals"
             icon="shield" disabled={!!busy} onPress={() => setCoverage(true)} />
+          <Divider />
+          <CaseLink title="Compare test prices" label="Compare test prices" detail="Find published rates before booking"
+            icon="search" disabled={!!busy} onPress={() => setPreTreatmentPrices(true)} />
         </View>}
         {!hostedBuild && <View style={ui.stack}>
           <SectionHeader>Other ways to add a bill</SectionHeader>
@@ -409,6 +414,7 @@ export default function Home() {
         setError('');
       }} />}
       {coverage && <CoverageGuide onClose={() => setCoverage(false)} />}
+      {preTreatmentPrices && <PreTreatmentPrices onClose={() => setPreTreatmentPrices(false)} />}
     {guest && <GuestReview onClose={() => setGuest(false)} onAdopted={(adopted) => {
         setGuest(false);
         void rememberCase(adopted.id).catch(() => undefined);

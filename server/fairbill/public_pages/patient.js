@@ -158,6 +158,27 @@
         documentCard.append(form);
     }
 
+    function balanceSummary(value, finding) {
+        if (finding.check !== 'patient_balance' || finding.status !== 'active') return null;
+        const rows = ['invoice', 'settlement'].map(kind => {
+            const source = finding.evidence.find(item => item.document_kind === kind && item.relation === 'supports');
+            const doc = source && value.documents.find(item => item.id === source.document_id && item.confirmed &&
+                item.sha256 === source.sha256);
+            return doc?.rows.find(row => row.type === 'patient_balance' && row.id === source.row_id &&
+                row.page === source.page && row.line === source.line);
+        });
+        const [hospital, insurer] = rows;
+        if (hospital?.amount == null || insurer?.amount == null ||
+            Math.abs(hospital.amount - insurer.amount) !== finding.amount) return null;
+        const amounts = element('dl');
+        amounts.className = 'patient-balances';
+        for (const [label, amount] of [['Hospital bill', hospital.amount], ['Insurer statement', insurer.amount],
+                                       ['Difference', finding.amount]]) {
+            amounts.append(element('dt', label), element('dd', rupees(amount)));
+        }
+        return amounts;
+    }
+
     function showCase(value) {
         current = value;
         $('login').hidden = $('case-library').hidden = true;
@@ -195,12 +216,22 @@
             findings.append(element('h3', 'Evidence and findings'), element('p', 'Invoice total ' + rupees(value.scenario?.billed)));
             for (const item of value.findings) {
                 const card = element('article');
-                card.append(element('h4', item.title), element('p', item.explanation));
+                const balances = balanceSummary(value, item);
+                card.append(element('h4', item.title));
+                if (balances) {
+                    card.className = 'patient-comparison';
+                    card.append(balances, element('p', 'Ask billing and the insurer to explain the difference.'));
+                } else card.append(element('p', item.explanation));
                 const sources = element('ul');
                 for (const source of item.evidence) {
-                    sources.append(element('li', 'Page ' + source.page + ', line ' + source.line + ' · ' + source.quote));
+                    const label = balances ? (source.document_kind === 'invoice' ? 'Hospital bill · ' : 'Insurer statement · ') : '';
+                    sources.append(element('li', label + 'Page ' + source.page + ', line ' + source.line + ' · ' + source.quote));
                 }
-                card.append(sources);
+                if (balances) {
+                    const details = element('details');
+                    details.append(element('summary', 'View both sources'), sources);
+                    card.append(details);
+                } else card.append(sources);
                 findings.append(card);
             }
         }

@@ -39,6 +39,7 @@ export interface EvidenceView {
   status?: Finding['status'];
   selected?: number;
   settlement?: NonNullable<ReturnType<typeof readSettlementAmounts>> & { expected: number };
+  patientBalances?: ReadonlyArray<readonly [string, number]>;
 }
 
 function sourceKey(source: Source) {
@@ -221,13 +222,28 @@ export function ReviewChange({ data, onEvidence, onRevision }:
   </Animated.View>;
 }
 
-export function FindingCard({ finding, onPress, detailed = true, settlementRow }:
-  { finding: Finding; onPress: (entry: EvidenceView) => void; detailed?: boolean; settlementRow?: Row }) {
+export function FindingCard({ finding, onPress, detailed = true, settlementRow, invoiceBalanceRow }:
+  { finding: Finding; onPress: (entry: EvidenceView) => void; detailed?: boolean; settlementRow?: Row; invoiceBalanceRow?: Row }) {
   const { ui, color } = useFairBillTheme();
   const styles = useStyles();
   const withdrawn = finding.status === 'withdrawn';
   const isArithmetic = finding.check === 'net_payable_arithmetic' || finding.check === 'line_arithmetic';
   const entry: EvidenceView = { ...finding, rule: RULES[finding.check], evidence: unique(finding.evidence) };
+  if (finding.status === 'active' && finding.check === 'patient_balance'
+      && invoiceBalanceRow?.type === 'patient_balance' && invoiceBalanceRow.amount != null
+      && settlementRow?.type === 'patient_balance' && settlementRow.amount != null
+      && Math.abs(invoiceBalanceRow.amount - settlementRow.amount) === finding.amount) {
+    entry.patientBalances = [['Hospital bill', invoiceBalanceRow.amount], ['Insurer statement', settlementRow.amount]];
+    return <View style={styles.finding}>
+      <Text style={ui.label}>{entry.title}</Text>
+      <SettlementAmountRows rows={entry.patientBalances} />
+      <View style={styles.settlementFooter}>
+        <Badge tone="amber">{`${money(finding.amount)} difference`}</Badge>
+        <Button label="View both sources" tone="ghost" icon="arrow-up-right" onPress={() => onPress(entry)} />
+      </View>
+      {detailed && <Text style={ui.small}>Both documents show the same bill number.</Text>}
+    </View>;
+  }
   const amounts = !withdrawn && finding.check === 'settlement' ? readSettlementAmounts(settlementRow) : undefined;
   if (amounts && settlementRow) {
     const expected = amounts.claimed - amounts.admitted;
@@ -303,9 +319,13 @@ export function Evidence({ entry, canOpenSource, onSource, onClose }:
         </> : <>
           <View style={ui.between}><View style={ui.grow}><SectionHeader>{entry.title}</SectionHeader></View><Illustration name="evidence" size={42} /></View>
           {entry.status === 'withdrawn' && <Badge tone="neutral">Finding withdrawn</Badge>}
-          {entry.amount !== null && <Text style={[ui.money, styles.value]}>{money(entry.amount)}</Text>}
-          {entry.rule && <Text style={ui.small}>Rule · {entry.rule}</Text>}
-          <CurrencyText style={ui.body}>{entry.explanation}</CurrencyText>
+          {entry.patientBalances && <SettlementAmountRows rows={entry.patientBalances} />}
+          {entry.patientBalances ? <Badge tone="amber">{`${money(entry.amount)} difference`}</Badge>
+            : entry.amount !== null && <Text style={[ui.money, styles.value]}>{money(entry.amount)}</Text>}
+          {(!entry.patientBalances || advancedReview) && entry.rule && <Text style={ui.small}>Rule · {entry.rule}</Text>}
+          {entry.patientBalances && !advancedReview
+            ? <Text style={ui.body}>Ask billing and the insurer to explain the difference.</Text>
+            : <CurrencyText style={ui.body}>{entry.explanation}</CurrencyText>}
         </>}
       </Card>
       </Animated.View>

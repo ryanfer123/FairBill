@@ -65,3 +65,13 @@ The authenticated API accepts only a case revision and a selected catalog ID. Th
 When one confirmed final cashless invoice and one confirmed final insurer or TPA advice contain the same printed bill number and explicitly state the patient balance in rupees, FairBill compares those two source lines. When an advance or deposit is mentioned, both balances must be explicitly on the after-deposit basis. The app places a difference under **Insurance review** with the source page and line from each document. The difference stays outside the conditional billing total.
 
 Generic net payable, insurer-approved amounts, reimbursement, provisional advice and ambiguous references do not establish a comparable patient balance. Indian insurers describe cashless and reimbursement as different payment flows. [New India Assurance health claim guide](https://www.newindia.co.in/health-claim-info)
+
+## Before booking a test
+
+**Compare test prices** on the Android home screen searches a dated catalogue kept on the phone. The initial set contains CBC city prices for all five supported cities and selected Mumbai outpatient tests. The search never sends a patient query or location to a provider. Opening a source opens the publisher’s public page.
+
+The first catalogue was checked on 2 December 2026. The app stops showing saved amounts after 31 December 2026 until a refreshed catalogue is bundled. Keep outpatient tariffs and online or home-collection prices labelled separately. A shared test name does not guarantee matching components, collection fees or eligibility.
+
+- [HNCII diagnostic charges](https://hncii.org/room-tariff) supplies the Mumbai OPD column. The separately listed MCGM category is excluded.
+- [Apollo Diagnostics city table](https://apollodiagnostics.in/tests/complete-blood-count-cbc) supplies CBC rates for Delhi, Mumbai, Bangalore, Chennai and Hyderabad. The general page headline price is excluded.
+- Dr Lal PathLabs supplies the independent listings for [Mumbai CBC](https://www.lalpathlabs.com/test/pathology/complete-blood-count/mumbai), [Hyderabad CBC](https://www.lalpathlabs.com/test/pathology/complete-blood-count/hyderabad) and [Mumbai HbA1c](https://www.lalpathlabs.com/test/pathology/hba1c/mumbai).

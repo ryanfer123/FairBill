@@ -382,6 +382,10 @@ export default function CaseScreen() {
   const sourceDocument = (source: Source) => data.documents.find((doc) => doc.id === source.document_id
     && doc.sha256 === source.sha256 && doc.rows.some((row) =>
       row.id === source.row_id && row.page === source.page && row.line === source.line));
+  const sourceRow = (source?: Source) => {
+    const doc = source && sourceDocument(source);
+    return doc?.confirmed ? doc.rows.find(row => row.id === source?.row_id) : undefined;
+  };
   const openEvidence = (entry: EvidenceView) => setOverlay({ type: 'evidence', entry });
   const addEvidence = () => setOverlay({ type: 'intake', kind: hasInvoice &&
     (preferredEvidence === 'service_record' || preferredEvidence === 'settlement' || preferredEvidence === 'policy')
@@ -483,11 +487,12 @@ export default function CaseScreen() {
         {ready && (hasSettlement || insuranceFindings.length > 0) && <>
           <SectionHeader>Insurance review</SectionHeader>
           {insuranceFindings.map(finding => {
-            const source = finding.evidence.find(item => item.document_kind === 'settlement' && item.relation === 'supports');
-            const document = source && sourceDocument(source);
-            const row = document?.confirmed ? document.rows.find(item => item.id === source?.row_id) : undefined;
+            const confirmedRow = (kind: 'invoice' | 'settlement') => sourceRow(finding.evidence.find(item =>
+              item.document_kind === kind && item.relation === 'supports'));
             return <FindingCard key={finding.id} finding={finding} detailed={advancedReview}
-              settlementRow={row} onPress={openEvidence} />;
+              settlementRow={confirmedRow('settlement')}
+              invoiceBalanceRow={finding.check === 'patient_balance' ? confirmedRow('invoice') : undefined}
+              onPress={openEvidence} />;
           })}
           {hasSettlement && !insuranceFindings.length &&
             <Text style={ui.body}>No insurance questions were flagged in the confirmed statement.</Text>}
