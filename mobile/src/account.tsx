@@ -145,9 +145,8 @@ const assistantTools = [
 ] as const;
 
 const releaseHighlights = [
-  { title: 'One place for prices', icon: 'folder', tone: 'blue', detail: 'Open Price check in Simple Review to see automatic matches and comparisons you add.' },
-  { title: 'An assistant that uses your results', icon: 'shield', tone: 'lavender', detail: 'Start with a suggested task or ask a question. The assistant shows current price checks and the next action.' },
-  { title: 'More medicine prices', icon: 'receipt', tone: 'action', detail: 'Price check now supports four strengths of atorvastatin tablets when the bill specifies the matching unit.' },
+  { title: 'Better table reading in photos', icon: 'file-text', tone: 'blue', detail: 'FairBill can reread supported ruled invoice tables by column when the first scan misses charges.' },
+  { title: 'One clear next action', icon: 'shield', tone: 'lavender', detail: 'The Case assistant plan puts the next action above case evidence and lets you edit your question.' },
 ] as const;
 
 function AssistantArchitecture() {

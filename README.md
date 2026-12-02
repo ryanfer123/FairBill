@@ -2,14 +2,14 @@
 <h1 align="center">FairBill</h1>
 <p align="center">Understand an itemised hospital bill and prepare evidence-backed questions for billing.</p>
 <p align="center">
-  <strong><a href="https://github.com/ryanfer123/FairBill/releases/tag/v3.1.6">Download FairBill 3.1.6 for Android</a></strong>
+  <strong><a href="https://github.com/ryanfer123/FairBill/releases/tag/v3.1.7">Download FairBill 3.1.7 for Android</a></strong>
   · <a href="https://fairbill-product.onrender.com/">Product site</a>
   · <a href="https://fairbill-api.onrender.com/privacy">Privacy</a>
 </p>
 
 ## Get started
 
-Install the signed **ARM64 APK** from the release page, where you’ll also find its SHA-256 checksum. On first launch, FairBill downloads and verifies the **2.29 GB base model** before sign-in. The APK includes FairBill’s trained adapter. Start on Wi-Fi or choose to continue on your current connection. If the download stalls or times out, tap **Retry model setup** to resume. [FairBill 3.1.6 release](https://github.com/ryanfer123/FairBill/releases/tag/v3.1.6)
+Install the signed **ARM64 APK** from the release page, where you’ll also find its SHA-256 checksum. On first launch, FairBill downloads and verifies the **2.29 GB base model** before sign-in. The APK includes FairBill’s trained adapter. Start on Wi-Fi or choose to continue on your current connection. If the download stalls or times out, tap **Retry model setup** to resume. [FairBill 3.1.7 release](https://github.com/ryanfer123/FairBill/releases/tag/v3.1.7)
 
 Open **Try a bill review** to see how FairBill reads an itemised bill, checks charges, and updates a question when new evidence arrives. The practice uses fictional charges on your device.
 
