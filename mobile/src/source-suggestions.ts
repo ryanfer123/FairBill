@@ -1,6 +1,7 @@
 import type { Case, Kind } from './api';
 import { cities, cityInfo, type City } from './india-cities';
 import { hospitalDirectory, stateSchemes } from './india-coverage';
+import { policyTaskLabel, policyTaskStatus, type PolicyTask } from './policy-lookup-tasks';
 
 export type SourceTool = 'source_tariff' | 'source_insurance' | 'source_schemes' | 'source_hospital';
 export type TreatmentSelection = { city: City; hospital: string };
@@ -61,8 +62,15 @@ export function hospitalFromBillHeader(data: SourceCase): TreatmentSelection | u
   return matches.length === 1 ? matches[0] : undefined;
 }
 
+export function treatmentForPolicy(policyId: string): TreatmentSelection | undefined {
+  for (const { id: city } of cities) {
+    const campus = hospitalDirectory[city].find(item => item.policyId === policyId);
+    if (campus) return { city, hospital: campus.id };
+  }
+}
+
 export function sourceSuggestions(data: SourceCase, preferredCity: City | undefined, supportsReview: boolean,
-  treatment?: TreatmentSelection, priceChecks = false): SourceSuggestion[] {
+  treatment?: TreatmentSelection, priceChecks = false, policyTask?: PolicyTask): SourceSuggestion[] {
   if (!canSuggestSources(data)) return [];
   const invoices = data.documents.filter(doc => doc.kind === 'invoice');
   const city = treatment?.city ?? preferredCity;
@@ -100,7 +108,14 @@ export function sourceSuggestions(data: SourceCase, preferredCity: City | undefi
   if (tariff) suggested.push({ tool: 'source_tariff', title: 'Check published hospital rates',
     detail: 'The invoice may match a supported Tata Memorial Parel tariff line. Confirm the campus, category, and service dates before comparing.',
     label: 'Review tariff applicability', source: 'https://tmc.gov.in/assets/PDF/SoC.pdf', action: { type: 'tariff' } });
-  if (treatment && campus) suggested.push({
+  const policyTreatment = policyTask && treatmentForPolicy(policyTask.hospital);
+  const policyCampus = policyTreatment && hospitalDirectory[policyTreatment.city].find(item => item.id === policyTreatment.hospital);
+  if (policyTask && policyTreatment && policyCampus) suggested.unshift({
+    tool: 'source_hospital', title: `Assistance policy at ${policyCampus.name}`,
+    detail: policyTaskStatus(policyTask), label: policyTaskLabel(policyTask),
+    action: { type: 'hospital', ...policyTreatment },
+  });
+  else if (treatment && campus) suggested.push({
     tool: 'source_hospital', title: `Ask about help paying at ${campus.name}`,
     detail: campus.next, label: 'Open hospital assistance',
     source: campus.source.url, sourceLabel: campus.source.title,

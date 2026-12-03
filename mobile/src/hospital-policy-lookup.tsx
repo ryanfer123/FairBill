@@ -1,81 +1,90 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { ApiError, request } from './api';
-import type { components } from './generated/fairbill-v1';
+import { accountUser, listenAccount } from './cloud-auth';
+import { hospitalPolicyTasks, policyTaskStatus, type PolicyResult, type PolicyScope, type PolicyTask } from './policy-lookup-tasks';
+import { useAdvancedReview } from './review-display';
 import { useFairBillTheme } from './theme';
 import { Badge, Button, Card, Message, SectionHeader } from './ui';
 
-type Result = components['schemas']['PolicyLookup'];
+const getOwner = () => accountUser()?.id;
+let previousOwner = getOwner();
+listenAccount(() => {
+  const owner = getOwner();
+  if (owner !== previousOwner) {
+    previousOwner = owner;
+    hospitalPolicyTasks.clear();
+  }
+});
 
-const statusCopy = {
-  verified: 'Excerpt verified',
-  failed: 'Source could not be checked',
-  unsupported: 'Hospital not covered',
-  stale: 'Published excerpt needs review',
-} as const;
+export function useHospitalPolicyLookup(caseId: string, revision?: number) {
+  const owner = useSyncExternalStore(listenAccount, getOwner);
+  const scope = owner && revision !== undefined ? { owner, caseId, revision } : undefined;
+  useEffect(() => { if (owner && revision !== undefined) hospitalPolicyTasks.invalidate({ owner, caseId, revision }); },
+    [owner, caseId, revision]);
+  const task = useSyncExternalStore(hospitalPolicyTasks.subscribe, () => scope ? hospitalPolicyTasks.get(scope) : undefined);
+  return { scope, task };
+}
 
-export function HospitalPolicyLookup({ caseId, revision, hospital, onRefreshCase }:
-  { caseId: string; revision: number; hospital: string; onRefreshCase: () => void }) {
+type LookupProps = { scope: PolicyScope; task?: PolicyTask; onRefreshCase: () => void };
+
+export function HospitalPolicyLookup({ scope, task, hospital, onRefreshCase }: LookupProps & { hospital: string }) {
   const { ui } = useFairBillTheme();
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<Result>();
+  const advanced = useAdvancedReview();
   const [error, setError] = useState('');
-  const [needsRefresh, setNeedsRefresh] = useState(false);
-  const activeLookup = useRef<AbortController | null>(null);
+  const current = task?.hospital === hospital ? task : undefined;
+  const result = current?.phase === 'result' ? current.result : undefined;
+  const busy = task?.phase === 'checking';
 
-  useEffect(() => () => activeLookup.current?.abort(), []);
-
-  async function check() {
-    if (!hospital || activeLookup.current || needsRefresh) return;
-    const control = new AbortController();
-    activeLookup.current = control;
-    setBusy(true);
+  function check() {
+    if (getOwner() !== scope.owner) return;
     setError('');
-    setResult(undefined);
-    try {
-      const value = await request<Result>(`/cases/${caseId}/assistance/policy-lookup`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ hospital, revision }), signal: control.signal,
-      });
-      if (control.signal.aborted) return;
-      if (value.revision === revision) setResult(value);
-      else setNeedsRefresh(true);
-    } catch (cause) {
-      if (!control.signal.aborted) {
-        if (cause instanceof ApiError && cause.status === 409) setNeedsRefresh(true);
-        else setError((cause as Error).message);
+    void hospitalPolicyTasks.start(scope, hospital, async signal => {
+      try {
+        const result = await request<PolicyResult>(`/cases/${scope.caseId}/assistance/policy-lookup`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ hospital, revision: scope.revision }), signal,
+        });
+        return { phase: 'result', result };
+      } catch (cause) {
+        if (cause instanceof ApiError && cause.status === 409) return { phase: 'refresh' };
+        throw cause;
       }
-    } finally {
-      activeLookup.current = null;
-      if (!control.signal.aborted) setBusy(false);
-    }
+    });
   }
 
   return <View style={ui.stack}>
     <Card>
-      <SectionHeader>Verify the published assistance policy</SectionHeader>
-      <Text style={ui.body}>FairBill checks the public policy page for this campus. Your bill and personal details stay private.</Text>
-      {needsRefresh ? <>
-          <Text style={ui.body}>This case changed. Reload it before checking again.</Text>
-          <Button label="Reload case" icon="refresh-cw" onPress={() => onRefreshCase()} />
-        </> : <Button label={busy ? 'Checking official page' : 'Check official page'} icon="search"
-          busy={busy} onPress={() => void check()} />}
-      {error ? <Message text={error} /> : null}
+      <SectionHeader>Hospital policy check</SectionHeader>
+      {advanced && <Text style={ui.small}>FairBill checks the hospital’s public page. Your bill and personal details stay private.</Text>}
+      {current?.phase === 'refresh' ? <>
+        <Text accessibilityLiveRegion="polite" style={ui.body}>The case changed during the check. Reload it before trying again.</Text>
+        <Button label="Reload case" icon="refresh-cw" onPress={onRefreshCase} />
+      </> : busy ? <>
+        <Text accessibilityLiveRegion="polite" style={ui.label}>{current ? 'Checking this hospital' : 'Checking another campus for this case'}</Text>
+        <Text style={ui.small}>You can close this screen and come back to the case for the result.</Text>
+        <Button label="Cancel policy check" tone="ghost" onPress={() => hospitalPolicyTasks.cancel(scope)} />
+      </> : <Button label={current?.phase === 'retry' ? 'Retry policy check' : result ? 'Check official page again' : 'Check official page'}
+      icon="search" onPress={check} />}
+      {current?.phase === 'retry' && <Message text="The check could not finish. Check your connection and try again." />}
+      {!!error && <Message text={error} onClose={() => setError('')} />}
     </Card>
-    {result && <Card>
+    {result && current && <Card>
       <View accessibilityLiveRegion="polite" style={ui.stack}>
-        <Badge tone={result.status === 'verified' ? 'green' : 'amber'}>{statusCopy[result.status]}</Badge>
+        <Badge tone={result.status === 'verified' ? 'green' : 'amber'}>{policyTaskStatus(current)}</Badge>
         {result.source && <SectionHeader>{result.source.hospital}</SectionHeader>}
         {result.status === 'verified' && result.source && result.excerpt && <>
-          <Text selectable style={ui.body}>“{result.excerpt}”</Text>
-          <Text style={ui.small}>{result.source.title} · {result.source.section}</Text>
           <Text style={ui.body}>{result.source.next_step}</Text>
           <Text style={ui.small}>The hospital determines eligibility.</Text>
+          {advanced && <>
+            <Text selectable style={ui.body}>“{result.excerpt}”</Text>
+            <Text style={ui.small}>{result.source.title} · {result.source.section}</Text>
+          </>}
         </>}
         {result.status === 'failed' && <Text style={ui.body}>Try again or open the registered page directly.</Text>}
-        {result.status === 'stale' && <Text style={ui.body}>The current page no longer matches the reviewed excerpt. Open the page for the latest wording.</Text>}
-        {result.status === 'unsupported' && <Text style={ui.body}>Ask your hospital’s billing or medical social work office about its assistance process.</Text>}
-        {result.source && <Text style={ui.small}>Checked {new Date(result.checked_at).toLocaleString()}</Text>}
+        {result.status === 'stale' && <Text style={ui.body}>Open the hospital page for the latest wording.</Text>}
+        {result.status === 'unsupported' && <Text style={ui.body}>Ask billing or medical social work about the hospital’s assistance process.</Text>}
+        {result.source && <Text style={ui.small}>Checked {new Date(result.checked_at).toLocaleString('en-IN')}</Text>}
       </View>
       {result.source && <Button label="Open official hospital page" icon="external-link" tone="ghost" onPress={() => {
         const source = result.source;

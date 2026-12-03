@@ -114,3 +114,25 @@ test('additional surgery and procedure hints require the supporting backend, exa
   assert(!offersPriceCheck({ ...procedure, service_date: '2026-12-02' }, true));
   assert(!offersPriceCheck(procedure, true, { city: 'mumbai', hospital: 'actrec' }));
 });
+
+test('a running policy check offers a scoped hospital action alongside the existing model choices', () => {
+  const valid = sample([invoice, settlement], [deduction]);
+  const task = { hospital: 'actrec-navi-mumbai', phase: 'checking' };
+  const [assistance, ...remaining] = sourceSuggestions(valid, 'chennai', true, undefined, false, task);
+  assert.equal(assistance.tool, 'source_hospital');
+  assert.equal(assistance.label, 'View policy check');
+  assert.deepEqual(assistance.action, { type: 'hospital', city: 'mumbai', hospital: 'actrec' });
+  assert(!remaining.some(option => option.tool === 'source_hospital'));
+  assert(remaining.some(option => option.tool === 'source_insurance'));
+  assert(remaining.some(option => option.action.type === 'schemes' && option.action.city === 'chennai'));
+
+  const completed = { ...task, phase: 'result', result: { status: 'stale' } };
+  const [result] = sourceSuggestions(valid, 'chennai', true, undefined, false, completed);
+  assert.equal(result.tool, 'source_hospital');
+  assert.equal(result.label, 'View policy result');
+  assert.equal(result.detail, 'Published wording changed');
+
+  assert.deepEqual(sourceSuggestions({ ...valid, revision: 3 }, 'chennai', true, undefined, false, task), []);
+  assert(!sourceSuggestions(valid, 'chennai', true, undefined, false, { ...task, hospital: 'unknown' })
+    .some(option => option.tool === 'source_hospital'));
+});

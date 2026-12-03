@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { accountUser, cloudAuthorization, cloudBuild, rejectAccount } from './cloud-auth';
 import { clearCaseGoal } from './case-goal';
 import { forgetDocumentPreview } from './document-preview';
+import { hospitalPolicyTasks } from './policy-lookup-tasks';
 import type { components } from './generated/fairbill-v1';
 
 type V1 = components['schemas'];
@@ -311,7 +312,9 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
 export const getCase = (id: string) => request<Case>(`/cases/${id}`);
 export const createCase = (sample: boolean) => postCase('/cases', { sample });
 export const deleteCase = async (id: string) => {
+  const owner = accountUser()?.id;
   await request<void>(`/cases/${id}`, { method: 'DELETE' });
+  if (owner) hospitalPolicyTasks.dropCase(owner, id);
   forgetDocumentPreview(id);
   await clearCaseGoal(id).catch(() => undefined);
 };

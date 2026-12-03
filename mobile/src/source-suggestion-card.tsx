@@ -11,6 +11,7 @@ import { HospitalChoices } from './hospital-choices';
 import { hospitalDirectory } from './india-coverage';
 import { accountUser } from './cloud-auth';
 import { chooseDeviceSource } from './device-orchestrator';
+import type { PolicyTask } from './policy-lookup-tasks';
 import { cityInfo, readCity, type City } from './india-cities';
 import { canSuggestSources, hospitalFromBillHeader, sourceSuggestions, type SourceSuggestion, type SourceTool, type TreatmentSelection } from './source-suggestions';
 import { radius, themedStyles, useFairBillTheme } from './theme';
@@ -23,16 +24,16 @@ const actionStyle = {
   source_schemes: { label: 'Government cover', art: 'packet' },
 } as const;
 
-export function SourceSuggestionCard({ data, supportsReview, priceChecks, busy, treatment, onTreatmentChange, onOpen }: {
-  data: Case; supportsReview: boolean; priceChecks: boolean; busy: boolean; treatment?: TreatmentSelection;
+export function SourceSuggestionCard({ data, supportsReview, priceChecks, busy, treatment, policyTask, onTreatmentChange, onOpen }: {
+  data: Case; supportsReview: boolean; priceChecks: boolean; busy: boolean; treatment?: TreatmentSelection; policyTask?: PolicyTask;
   onTreatmentChange: (value: TreatmentSelection) => void; onOpen: (suggestion: SourceSuggestion) => void;
 }) {
   const { color, ui } = useFairBillTheme();
   const styles = useStyles();
   const owner = accountUser()?.id;
   const city = readCity(accountUser()?.user_metadata?.home_city);
-  const candidates = useMemo(() => sourceSuggestions(data, city, supportsReview, treatment, priceChecks),
-    [data, city, supportsReview, treatment, priceChecks]);
+  const candidates = useMemo(() => sourceSuggestions(data, city, supportsReview, treatment, priceChecks, policyTask),
+    [data, city, supportsReview, treatment, priceChecks, policyTask]);
   const guess = useMemo(() => hospitalFromBillHeader(data), [data]);
   const [editing, setEditing] = useState(false);
   const [draftCity, setDraftCity] = useState<City>();

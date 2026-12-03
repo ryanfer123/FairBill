@@ -11,20 +11,22 @@ import { HospitalPolicyLookup } from './hospital-policy-lookup';
 import { Illustration } from './illustrations';
 import { cityInfo, readCity, type City } from './india-cities';
 import { hospitalDirectory } from './india-coverage';
-import type { TreatmentSelection } from './source-suggestions';
+import { treatmentForPolicy, type TreatmentSelection } from './source-suggestions';
+import type { PolicyScope, PolicyTask } from './policy-lookup-tasks';
 import { ActionBar, Badge, Button, Card, EmptyState, Input, Message, SectionHeader, Sheet } from './ui';
 
 export function AssistanceSources({ onClose, lookup, onCategoryReview, treatment }: {
   onClose: () => void;
-  lookup?: { caseId: string; revision: number; onRefreshCase: () => void };
+  lookup?: { scope: PolicyScope; task?: PolicyTask; onRefreshCase: () => void };
   onCategoryReview?: () => void;
   treatment?: TreatmentSelection;
 }) {
   const { ui } = useFairBillTheme();
   const [error, setError] = useState('');
   const [coverage, setCoverage] = useState(false);
-  const [city, setCity] = useState<City | undefined>(() => treatment?.city ?? readCity(accountUser()?.user_metadata?.home_city));
-  const [hospital, setHospital] = useState(treatment?.hospital ?? '');
+  const initialTreatment = treatment ?? (lookup?.task && treatmentForPolicy(lookup.task.hospital));
+  const [city, setCity] = useState<City | undefined>(() => initialTreatment?.city ?? readCity(accountUser()?.user_metadata?.home_city));
+  const [hospital, setHospital] = useState(initialTreatment?.hospital ?? '');
   const [editingCity, setEditingCity] = useState(!city);
   const campus = city ? hospitalDirectory[city].find(item => item.id === hospital) : undefined;
   if (coverage) return <CoverageGuide initialCity={city} initialHospital={hospital} onClose={() => setCoverage(false)} />;
@@ -58,7 +60,7 @@ export function AssistanceSources({ onClose, lookup, onCategoryReview, treatment
         }} />
         {campus.categoryReview && onCategoryReview && <Button label="Review a Parel bill category" tone="ghost" onPress={onCategoryReview} />}
       </Card>}
-      {lookup && campus?.policyId && <HospitalPolicyLookup key={`${lookup.caseId}:${lookup.revision}:${campus.policyId}`}
+      {lookup && campus?.policyId && <HospitalPolicyLookup key={`${lookup.scope.caseId}:${lookup.scope.revision}:${campus.policyId}`}
         hospital={campus.policyId} {...lookup} />}
       {error ? <Message text={error} onClose={() => setError('')} /> : null}
       <Card>

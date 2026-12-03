@@ -9,6 +9,7 @@ import { classifyRequest, type CaseGoal, type Intent, type StoredCaseGoal } from
 import { AppIcon, type IconName } from './icons';
 import { Disclosure } from './disclosure';
 import { ReviewArt } from './review-art';
+import { policyTaskLabel, policyTaskStatus, type PolicyTask } from './policy-lookup-tasks';
 import { Button, Card, Input, SectionHeader, Sheet } from './ui';
 
 export type AssistantAction =
@@ -28,6 +29,7 @@ type Props = {
   canReviewDocuments: boolean;
   supportsAssistance: boolean;
   supportsPolicyLookup: boolean;
+  policyTask?: PolicyTask;
   supportsPriceChecks: boolean;
   priceStatus?: string;
   live: boolean;
@@ -92,6 +94,10 @@ function makePlan(goal: Goal, props: Props): { next?: Step; explanation?: string
     action: { type: 'investigate' } as const };
 
   if (goal === 'assistance') {
+    if (supportsPolicyLookup && props.policyTask) return {
+      next: { label: policyTaskLabel(props.policyTask), action: { type: 'assistance' } },
+      explanation: policyTaskStatus(props.policyTask),
+    };
     return {
       next: supportsAssistance ? { label: live ? 'View assistance resources' : 'Check financial assistance',
         action: { type: 'assistance' } } : undefined,

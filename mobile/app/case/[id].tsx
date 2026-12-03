@@ -22,6 +22,8 @@ import { CaseActions } from '../../src/case-actions';
 import { CaseAssistant, resumeCaseGoal, type AssistantAction, type SavedPlan } from '../../src/case-assistant';
 import { clearCaseGoal, loadCaseGoal, saveCaseGoal } from '../../src/case-goal';
 import { Assistance, AssistanceSources } from '../../src/assistance';
+import { useHospitalPolicyLookup } from '../../src/hospital-policy-lookup';
+import { policyTaskLabel, policyTaskStatus } from '../../src/policy-lookup-tasks';
 import { CoverageGuide } from '../../src/coverage-guide';
 import { IndiaReview, PriceCheckDetails, type PriceCheck } from '../../src/india-review';
 import { AutomaticPriceReview, usePriceLookup, type ManualFallback } from '../../src/auto-price-review';
@@ -71,6 +73,7 @@ export default function CaseScreen() {
   const [indiaPriceChecks, setIndiaPriceChecks] = useState(false);
   const [autoPriceLookup, setAutoPriceLookup] = useState(false);
   const [policyLookup, setPolicyLookup] = useState(false);
+  const hospitalLookup = useHospitalPolicyLookup(id, policyLookup && data?.id === id ? data.revision : undefined);
   const [reportLinks, setReportLinks] = useState(false);
   const [followUps, setFollowUps] = useState(false);
   const [outreachConsent, setOutreachConsent] = useState(false);
@@ -376,6 +379,12 @@ export default function CaseScreen() {
     savedPriceResults.reduce((total, item) => total + item.result.findings.length, 0)) : undefined;
   const openQuestions = billingFindings.filter(finding => finding.status !== 'withdrawn');
   const resolvedQuestions = billingFindings.filter(finding => finding.status === 'withdrawn');
+  const policyTask = live && policyLookup ? hospitalLookup.task : undefined;
+  const assistanceLookup = live && policyLookup && hospitalLookup.scope
+    ? { scope: hospitalLookup.scope, task: policyTask, onRefreshCase: () => {
+      setOverlay(undefined);
+      void refresh();
+    } } : undefined;
   const showAssistance = (ready || (live && policyLookup)) && versioned && (!cloudBuild || !data.sample);
   const canCheckPolicy = ready && live && indiaReview;
   const canAddSettlement = ready && !hasSettlement && canAddEvidence;
@@ -430,7 +439,7 @@ export default function CaseScreen() {
   const manageFollowUps = live && followUps && <Button label="Manage follow-ups" icon="receipt" tone="light" disabled={!!busy}
     onPress={() => setOverlay({ type: 'follow-ups' })} />;
   const suggestedSources = live && canAct && <SourceSuggestionCard data={data}
-    supportsReview={indiaReview} priceChecks={indiaPriceChecks} busy={!!busy} treatment={treatment}
+    supportsReview={indiaReview} priceChecks={indiaPriceChecks} busy={!!busy} treatment={treatment} policyTask={policyTask}
     onTreatmentChange={(choice) => setSelection({ caseId: id, revision, treatment: choice })}
     onOpen={openSource} />;
 
@@ -456,6 +465,17 @@ export default function CaseScreen() {
     <ScrollView key={activeTab === 'Review' ? `review-${revision}` : activeTab} contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
       {error && !overlay ? <Message text={error} onClose={() => setError('')} /> : null}
       {activeTab === 'Review' && <>
+        {policyTask && <TouchableRipple accessibilityRole="button" accessibilityLabel={policyTaskLabel(policyTask)}
+          disabled={!!busy} onPress={() => setOverlay({ type: 'assistance' })} style={styles.reviewShortcut}>
+          <View accessibilityLiveRegion="polite" style={ui.row}>
+            <AppIcon name="heart" color={color.primary} size={21} />
+            <View style={ui.grow}>
+              <Text style={ui.label}>{policyTaskLabel(policyTask)}</Text>
+              <Text style={ui.small}>{policyTaskStatus(policyTask)}</Text>
+            </View>
+            <AppIcon name="chevron-right" color={color.primary} size={17} />
+          </View>
+        </TouchableRipple>}
         {busy === 'investigate' ? <Card tone="tonal">
           <LoadingState label="Checking the confirmed evidence" detail="This check uses the lines you reviewed." icon="search" />
         </Card> : ready ? <ReviewHeadline data={data} animate={revealedRevision === revision} detailed={advancedReview} /> :
@@ -581,7 +601,7 @@ export default function CaseScreen() {
     </ScrollView>
     {overlay?.type === 'assistant' && <CaseAssistant data={data} busy={!!busy} canAct={canAct}
       canAddEvidence={canAddEvidence} canReviewDocuments={!hostedBuild && !(cloudBuild && data.sample)}
-      supportsAssistance={versioned && (!cloudBuild || !data.sample)} supportsPolicyLookup={live && policyLookup}
+      supportsAssistance={versioned && (!cloudBuild || !data.sample)} supportsPolicyLookup={live && policyLookup} policyTask={policyTask}
       supportsPriceChecks={live && indiaPriceChecks} priceStatus={automaticPriceStatus}
       live={live} savedPlan={assistantPlan} onPlan={rememberGoal} onAction={takeAssistantAction} onClose={close} />}
     {canAddEvidence && overlay?.type === 'intake' && <Intake busy={!!busy} startKind={overlay.kind ?? (hasInvoice ? 'service_record' : 'invoice')} onClose={close}
@@ -618,7 +638,7 @@ export default function CaseScreen() {
     {live && overlay?.type === 'scheme-guide' && <CoverageGuide onClose={close}
       initialCity={overlay.city} initialHospital={overlay.hospital} />}
     {live && overlay?.type === 'hospital-source' && <AssistanceSources onClose={close} treatment={overlay.treatment}
-      lookup={policyLookup ? { caseId: id, revision, onRefreshCase: refresh } : undefined}
+      lookup={assistanceLookup}
       onCategoryReview={indiaReview ? () => setOverlay({ type: 'india-aid' }) : undefined} />}
     {overlay?.type === 'review-tools' && <ReviewTools onClose={close} tools={[
       ...(showAssistance ? [{ label: live ? 'Help with paying' : 'Check assistance', icon: 'heart' as const,
@@ -644,7 +664,7 @@ export default function CaseScreen() {
     {live && overlay?.type === 'india-aid' && <IndiaReview data={data} initial="aid"
       onClose={() => setOverlay({ type: 'assistance' })} />}
     {overlay?.type === 'assistance' && (live ? (policyLookup
-      ? <AssistanceSources onClose={close} lookup={{ caseId: id, revision, onRefreshCase: refresh }}
+      ? <AssistanceSources onClose={close} lookup={assistanceLookup}
         onCategoryReview={indiaReview ? () => setOverlay({ type: 'india-aid' }) : undefined} />
       : indiaReview ? <IndiaReview data={data} initial="aid" onClose={close} /> : <AssistanceSources onClose={close} />)
       : <Assistance caseId={id} revision={revision} onClose={close} />)}
