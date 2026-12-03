@@ -2,7 +2,7 @@ import Animated from 'react-native-reanimated';
 import { quickReveal } from './motion';
 import { ModelActivity } from './model-activity';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Checkbox } from 'react-native-paper';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
@@ -10,17 +10,17 @@ import { getBackend, money, parseRupees, request, type Case } from './api';
 import { chooseDeviceTool } from './device-orchestrator';
 import type { LedgerTool } from './workflow-tools';
 import { accountUser } from './cloud-auth';
-import { useFairBillTheme } from './theme';
-import { Button, Card, CurrencyText, Input, Message, SectionHeader, Sheet } from './ui';
+import { pickDocument, readInvoicePhoto, removePhotoCache, supportsLocalPhotoRead, type PickedDocument } from './document-picker';
+import { maxGuestAmount, maxGuestLines, readGuestCharges, type GuestCharge as Charge } from './guest-photo';
+import { radius, themedStyles, useFairBillTheme } from './theme';
+import { Button, Card, CurrencyText, Divider, IconButton, Input, Message, SectionHeader, Sheet } from './ui';
 
 const storageKey = 'fairbill_device_ledger_v1';
-const maxAmount = 1_000_000_000;
-type Charge = { description: string; units: number; amount: number };
 type Ledger = { id: string; rows: Charge[]; invoiceTotal: number | null; transferOwner?: string };
 
 function amount(value: string): number | null {
   const paise = parseRupees(value);
-  if (paise !== null && paise > maxAmount) throw new Error('Enter an amount up to ₹1,00,00,000.00.');
+  if (paise !== null && paise > maxGuestAmount) throw new Error('Enter an amount up to ₹1,00,00,000.00.');
   return paise;
 }
 
@@ -29,6 +29,9 @@ export function GuestReview({ onClose, onAdopted }: {
   onAdopted?: (caseData: Case) => void;
 }) {
   const { ui } = useFairBillTheme();
+  const styles = useGuestStyles();
+  const { width, fontScale } = useWindowDimensions();
+  const compactRows = width / fontScale < 340;
   const [ledger, setLedger] = useState<Ledger>();
   const [coordinated, setCoordinated] = useState<{ ledger: Ledger; tool?: LedgerTool; checking: boolean }>();
   const [ready, setReady] = useState(false);
@@ -38,6 +41,13 @@ export function GuestReview({ onClose, onAdopted }: {
   const [charge, setCharge] = useState('');
   const [invoiceTotal, setInvoiceTotal] = useState('');
   const [consent, setConsent] = useState(false);
+  const [manual, setManual] = useState(false);
+  const [editing, setEditing] = useState<number>();
+  const [reading, setReading] = useState(false);
+  const [photoConfirmed, setPhotoConfirmed] = useState(false);
+  const [preview, setPreview] = useState<NonNullable<ReturnType<typeof readGuestCharges>>>();
+  const [photo, setPhoto] = useState<PickedDocument>();
+  const [viewPhoto, setViewPhoto] = useState(false);
   const [remove, setRemove] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -77,6 +87,8 @@ export function GuestReview({ onClose, onAdopted }: {
     });
     return () => { current = false; };
   }, []);
+
+  useEffect(() => () => { if (photo) removePhotoCache(photo); }, [photo]);
 
   useEffect(() => {
     if (!owner) return;
@@ -119,13 +131,113 @@ export function GuestReview({ onClose, onAdopted }: {
       if (!name || paise === null || !/^\d{1,4}$/.test(units.trim()) || count < 1) {
         throw new Error('Enter a description, a whole quantity and a line amount.');
       }
-      const current = currentLedger();
-      if (current.rows.length >= 15) throw new Error('An on-device review can hold up to 15 charges.');
-      await save({ ...current, rows: [...current.rows, { description: name, units: count, amount: paise }] });
-      setDescription('');
-      setUnits('');
-      setCharge('');
+      const current = preview ?? currentLedger();
+      if (editing === undefined && current.rows.length >= maxGuestLines) throw new Error('An on-device review can hold up to 15 charges.');
+      const row = { description: name, units: count, amount: paise };
+      const next = editing === undefined ? [...current.rows, row] : current.rows.map((item, index) => index === editing ? row : item);
+      if (preview) {
+        setPreview({ ...preview, rows: next });
+        setPhotoConfirmed(false);
+      } else {
+        await save({ ...currentLedger(), rows: next });
+      }
+      cancelEdit();
     });
+  }
+
+  function cancelEdit() {
+    setManual(false);
+    setEditing(undefined);
+    setDescription('');
+    setUnits('');
+    setCharge('');
+  }
+
+  function editCharge(row: Charge, index: number) {
+    setEditing(index);
+    setDescription(row.description);
+    setUnits(String(row.units));
+    setCharge((row.amount / 100).toFixed(2));
+    setManual(true);
+  }
+
+  function removeCharge(index: number) {
+    const next = (preview?.rows ?? rows).filter((_, position) => index !== position);
+    if (preview) {
+      if (!next.length) {
+        setPreview(undefined);
+        setViewPhoto(true);
+        setManual(true);
+      } else {
+        setPreview({ ...preview, rows: next });
+      }
+      setPhotoConfirmed(false);
+    } else {
+      void run(() => save({ ...currentLedger(), rows: next }));
+    }
+  }
+
+  const editor = <View style={[ui.stack, styles.editor]}>
+    <Input label="Charge description" value={description} onChangeText={setDescription} maxLength={72} disabled={busy || !ready} />
+    <Input label="Quantity" value={units} onChangeText={setUnits} keyboardType="number-pad" maxLength={4} disabled={busy || !ready} />
+    <Input label="Line amount (₹)" value={charge} onChangeText={setCharge} keyboardType="decimal-pad" disabled={busy || !ready} />
+    <Button label={editing === undefined ? 'Add charge' : 'Save charge'} icon="check" disabled={busy || !ready} onPress={addCharge} />
+    <Button label="Cancel editing" tone="ghost" disabled={busy} onPress={cancelEdit} />
+  </View>;
+
+  function chargeRows(items: Charge[]) {
+    return items.map((row, index) => <View key={index} style={ui.stack}>
+      {index > 0 && <Divider />}
+      <View style={[styles.charge, compactRows && styles.chargeCompact]}>
+        <View style={styles.chargeCopy}>
+          <Text style={ui.label}>{row.description}</Text>
+          <View style={styles.amountLine}>
+            <Text style={ui.small}>{row.units} {row.units === 1 ? 'unit' : 'units'}</Text>
+            <CurrencyText style={[ui.money, styles.amount]}>{money(row.amount)}</CurrencyText>
+          </View>
+        </View>
+        {!locked && <View style={styles.actions}>
+          <IconButton label={`Edit charge ${index + 1}`} icon="edit-2" disabled={busy || manual}
+            onPress={() => editCharge(row, index)} />
+          <IconButton label={`Remove charge ${index + 1}`} icon="trash-2" disabled={busy || manual}
+            onPress={() => removeCharge(index)} />
+        </View>}
+      </View>
+      {manual && editing === index && editor}
+    </View>);
+  }
+
+  function readPhoto(method: 'camera' | 'image-file') {
+    if (locked || rows.length || ledger?.invoiceTotal != null) return;
+    void run(async () => {
+      const asset = await pickDocument(method);
+      if (!asset) return;
+      setReading(true);
+      let keep = false;
+      try {
+        const text = await readInvoicePhoto(asset.uri);
+        let result: ReturnType<typeof readGuestCharges>;
+        try { result = readGuestCharges(text); }
+        catch (cause) { setError((cause as Error).message); }
+        if (!result) setError(previous => previous || 'FairBill could not fill in the charges. You can enter them from the photo or try another image.');
+        setPhotoConfirmed(false);
+        setViewPhoto(false);
+        setPhoto(asset);
+        setPreview(result);
+        keep = true;
+      } finally {
+        if (!keep) removePhotoCache(asset);
+        setReading(false);
+      }
+    });
+  }
+
+  function closePhoto() {
+    setPreview(undefined);
+    setPhoto(undefined);
+    setPhotoConfirmed(false);
+    setViewPhoto(false);
+    cancelEdit();
   }
 
   function transfer() {
@@ -151,24 +263,62 @@ export function GuestReview({ onClose, onAdopted }: {
     </View>
   </Sheet>;
 
+  if (photo && !viewPhoto) return <Sheet title="Check photo charges" onClose={() => { if (!busy) closePhoto(); }}>
+    <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
+      <Card>
+        <Image source={{ uri: photo.uri }} style={{ width: '100%', height: 190 }} resizeMode="contain"
+          accessibilityLabel="Original bill photo" />
+        <Text style={ui.body}>Compare these lines with your photo. Only the charges and printed total are saved on this phone.</Text>
+      </Card>
+      {preview && <Card>
+        <SectionHeader>Charges read from your photo</SectionHeader>
+        {chargeRows(preview.rows)}
+        {manual && editing === undefined && editor}
+        {!manual && preview.rows.length < maxGuestLines && <Button label="Add a missing charge"
+          icon="plus" tone="ghost" disabled={busy} onPress={() => setManual(true)} />}
+        <CurrencyText style={ui.label}>{preview.invoiceTotal === null ? 'Check and enter the printed total separately.'
+          : `Printed total read: ${money(preview.invoiceTotal)}`}</CurrencyText>
+      </Card>}
+      {error && <Message text={error} />}
+      {preview && <><Checkbox.Item label="I checked the rupee amounts and looked for missing charges."
+        status={photoConfirmed ? 'checked' : 'unchecked'} disabled={busy || manual} onPress={() => setPhotoConfirmed(value => !value)} />
+      <Button label="Use these charges" icon="check" busy={busy} disabled={!photoConfirmed || busy || manual} onPress={() => void run(async () => {
+        await save({ ...currentLedger(), ...preview });
+        setInvoiceTotal(preview.invoiceTotal == null ? '' : (preview.invoiceTotal / 100).toFixed(2));
+        closePhoto();
+      })} /></>}
+      {!preview && <Button label="Enter charges from photo" icon="file-text" tone="ghost" disabled={busy} onPress={() => {
+        setPreview(undefined);
+        setViewPhoto(true);
+        setManual(true);
+        setError('');
+      }} />}
+      <Button label="Discard photo" icon="x" tone="light" disabled={busy} onPress={closePhoto} />
+    </ScrollView>
+  </Sheet>;
+
   return <Sheet title="On-device review" onClose={() => { if (!busy) onClose(); }}>
     <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
-      <Text style={ui.body}>Enter charges from your bill to check the total. The ledger stays on this device until you choose to transfer it to your account.</Text>
+      <Text style={ui.body}>Check the charges and total on this phone. Share them with your account only if you choose to transfer the review.</Text>
+      {viewPhoto && photo && <Card>
+        <Image source={{ uri: photo.uri }} style={{ width: '100%', height: 190 }} resizeMode="contain"
+          accessibilityLabel="Original bill photo" />
+        <Button label="Close photo" tone="ghost" icon="x" onPress={closePhoto} disabled={busy} />
+      </Card>}
+      {!photo && !locked && supportsLocalPhotoRead && !rows.length && ledger?.invoiceTotal == null && <Card tone="tonal">
+        <SectionHeader>Review a bill photo</SectionHeader>
+        {reading ? <ModelActivity label="Reading the bill on this phone" /> : <>
+          <Button label="Scan a bill" icon="camera" disabled={!ready || busy} onPress={() => readPhoto('camera')} />
+          <Button label="Choose a bill photo" icon="file-text" tone="light" disabled={!ready || busy} onPress={() => readPhoto('image-file')} />
+        </>}
+      </Card>}
       {error ? <Message text={error} /> : null}
       <Card>
         <SectionHeader>Bill charges</SectionHeader>
-        {rows.map((row, index) => <View key={index} style={ui.stack}>
-          <Text style={ui.label}>{row.description}</Text>
-          <CurrencyText style={ui.small}>{`${row.units} ${row.units === 1 ? 'unit' : 'units'} · ${money(row.amount)}`}</CurrencyText>
-          {!locked && <Button label={`Remove charge ${index + 1}`} tone="ghost" disabled={busy}
-            onPress={() => void run(() => save({ ...currentLedger(), rows: rows.filter((_, position) => index !== position) }))} />}
-        </View>)}
-        {!locked && <>
-          <Input label="Charge description" value={description} onChangeText={setDescription} maxLength={72} disabled={busy || !ready} />
-          <Input label="Quantity" value={units} onChangeText={setUnits} keyboardType="number-pad" maxLength={4} disabled={busy || !ready} />
-          <Input label="Line amount (₹)" value={charge} onChangeText={setCharge} keyboardType="decimal-pad" disabled={busy || !ready} />
-          <Button label="Add charge" icon="plus" disabled={busy || !ready} onPress={addCharge} />
-        </>}
+        {chargeRows(rows)}
+        {!locked && (manual && editing === undefined ? editor
+          : !manual && <Button label={rows.length ? 'Add another charge' : 'Enter a charge manually'} icon="plus" tone="light"
+            disabled={busy || !ready} onPress={() => setManual(true)} />)}
       </Card>
       {!locked && recommended && <Card>
         <Text style={ui.small}>{activeChoice?.tool ? 'Suggested by the on-device assistant' : 'Based on the charges entered'}</Text>
@@ -215,3 +365,13 @@ export function GuestReview({ onClose, onAdopted }: {
     </ScrollView>
   </Sheet>;
 }
+
+const useGuestStyles = themedStyles(({ color }) => StyleSheet.create({
+  charge: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 },
+  chargeCompact: { flexDirection: 'column', alignItems: 'stretch' },
+  chargeCopy: { flex: 1, minWidth: 0, gap: 6 },
+  amountLine: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  amount: { flexShrink: 0 },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  editor: { padding: 12, borderRadius: radius.control, backgroundColor: color.surfaceContainer },
+}));

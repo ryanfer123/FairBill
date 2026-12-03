@@ -35,7 +35,7 @@ export function AssistanceSources({ onClose, lookup, onCategoryReview, onPolicyF
     campus.policyId === lookup?.task?.hospital;
   const policyPanel = lookup && campus?.policyId
     ? <HospitalPolicyLookup key={`${lookup.scope.caseId}:${lookup.scope.revision}:${campus.policyId}`}
-        hospital={campus.policyId} {...lookup} onFollowUp={onPolicyFollowUp} />
+        hospital={campus.policyId} {...lookup} onFollowUp={onPolicyFollowUp} directorySource={campus.source} />
     : null;
   if (coverage) return <CoverageGuide initialCity={city} initialHospital={hospital} onClose={() => setCoverage(false)} />;
   return <Sheet title="Help with paying" onClose={onClose}>

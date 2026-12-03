@@ -11,7 +11,7 @@ from fairbill.v1 import store
 
 AUTH = {"Authorization": f"Bearer {'a' * 64}"}
 OTHER = {"Authorization": f"Bearer {'b' * 64}"}
-AIIMS, VARANASI, ACTREC = policies.SOURCES
+AIIMS, VARANASI, ACTREC, NIMHANS, RGGGH = policies.SOURCES
 PUBLIC_IP = "93.184.216.34"
 
 
@@ -39,7 +39,8 @@ def public_transport(monkeypatch):
     real_client = httpx.AsyncClient
 
     async def resolve(host):
-        assert host in {"aiims.edu", "www.aiims.edu", "mpmmcc.tmc.gov.in", "actrec.gov.in", "www.actrec.gov.in"}
+        assert host in {"aiims.edu", "www.aiims.edu", "mpmmcc.tmc.gov.in", "actrec.gov.in", "www.actrec.gov.in",
+                        "www.nimhans.ac.in", "mmc.tn.gov.in"}
         return PUBLIC_IP
 
     monkeypatch.setattr(policies, "_public_ip", resolve)
@@ -72,7 +73,7 @@ def test_catalog_and_patient_case_return_verified_source_without_disclosing_case
     public_transport(upstream)
     catalog = client.get("/v1/assistance/policy-sources")
     assert catalog.status_code == 200 and catalog.headers["cache-control"] == "no-store"
-    assert [entry["id"] for entry in catalog.json()] == [AIIMS.source.id, VARANASI.source.id, ACTREC.source.id]
+    assert [entry["id"] for entry in catalog.json()] == [entry.source.id for entry in policies.SOURCES]
     assert calls == []
     case_path = path.removesuffix("/assistance/policy-lookup")
     imported = client.post(case_path + "/documents/text", headers={"Idempotency-Key": "fictional-source"}, json={
@@ -204,3 +205,19 @@ def test_whole_fetch_deadline_includes_dns(monkeypatch):
     monkeypatch.setattr(policies, "DEADLINE", 0.01)
     monkeypatch.setattr(policies, "_public_ip", slow_resolver)
     assert asyncio.run(policies.lookup(AIIMS.source.id, 1)).status == "failed"
+
+
+@pytest.mark.parametrize("entry", [NIMHANS, RGGGH])
+def test_expanded_policy_sources_require_the_exact_campus_section(public_transport, entry):
+    def upstream(request):
+        assert request.headers["host"] == httpx.URL(entry.source.url).host
+        assert request.url.path == httpx.URL(entry.source.url).path
+        assert not request.content and not request.url.query
+        return response(page(entry))
+
+    public_transport(upstream)
+    verified = asyncio.run(policies.lookup(entry.source.id, 12))
+    assert verified.status == "verified"
+    assert verified.revision == 12
+    assert verified.excerpt == entry.excerpt
+    assert verified.source.url == entry.source.url

@@ -32,6 +32,10 @@ export const hospitalDirectory: Record<City, Hospital[]> = {
     name: 'Kidwai Memorial Institute of Oncology',
     source: { title: 'Government of India institute listing', url: 'https://www.indiascienceandtechnology.gov.in/allstinstitutions/kidwai-memorial-institute-oncology-0?language=en' },
     next: 'Ask Kidwai’s admissions desk which public scheme can cover the planned cancer treatment and whether you need a referral.',
+  }, {
+    id: 'nimhans', policyId: 'nimhans-bengaluru', name: 'NIMHANS, Bengaluru',
+    source: { title: 'NIMHANS patient welfare schemes', url: 'https://www.nimhans.ac.in/welfare-schemes' },
+    next: 'Ask Patient Welfare about hospital levy exemptions and which documents they need to assess this case.',
   }, listed('bengaluru', 'bowring', 'Bowring and Lady Curzon Hospital'),
     listed('bengaluru', 'jayadeva', 'Jayadeva Institute of Cardiology'),
     listed('bengaluru', 'kc-general', 'K.C. General Hospital'),
@@ -52,7 +56,7 @@ export const hospitalDirectory: Record<City, Hospital[]> = {
       next: 'Ask the ACTREC Front Office about speaking with a Medical Social Worker for a patient category assessment.',
     }],
   chennai: [{
-    id: 'rgggh',
+    id: 'rgggh', policyId: 'rgggh-chennai',
     name: 'Rajiv Gandhi Government General Hospital',
     source: { title: 'Madras Medical College insurance page', url: 'https://mmc.tn.gov.in/en/teaching-hospitals/rgggh/insurance/' },
     next: 'Ask the hospital’s CMCHIS desk for the current enrolment rules and whether the planned treatment is a listed package.',

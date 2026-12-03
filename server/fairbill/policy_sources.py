@@ -81,6 +81,30 @@ SOURCES = (
         excerpt="The Medical Social Worker will interview general patients and depending on the patient's financial capacity will be assigned to ‘C’ or ‘NC’ categories.",
         redirect_urls=("https://www.actrec.gov.in/out-patient-procedure",),
     ),
+    RegisteredSource(
+        source=PolicySource(
+            id="nimhans-bengaluru",
+            hospital="NIMHANS, Bengaluru",
+            title="NIMHANS patient welfare schemes",
+            url="https://www.nimhans.ac.in/welfare-schemes",
+            section="Exemption of Hospital Levy Charges for BPL and Indigent Patients:",
+            next_step="Ask NIMHANS Patient Welfare which levy charges and documents apply to this case.",
+        ),
+        excerpt=("In recognition of the challenges faced by marginalized communities, NIMHANS exempts Below "
+                 "Poverty Line (BPL) and indigent patients from hospital levy charges."),
+    ),
+    RegisteredSource(
+        source=PolicySource(
+            id="rgggh-chennai",
+            hospital="Rajiv Gandhi Government General Hospital, Chennai",
+            title="Madras Medical College hospital insurance guidance",
+            url="https://mmc.tn.gov.in/en/teaching-hospitals/rgggh/insurance/",
+            section="03 Features & Benefits of CMCHIS",
+            next_step="Ask the CMCHIS desk to check current enrolment, the exact campus and treatment package.",
+        ),
+        excerpt="Cashless treatments at empanelled hospitals.",
+        preceding_text="Some key features of the scheme include: Coverage for family members under a family floater plan.",
+    ),
 )
 
 

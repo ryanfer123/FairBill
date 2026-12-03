@@ -75,3 +75,10 @@ The first catalogue was checked on 2 December 2026. The app stops showing saved 
 - [HNCII diagnostic charges](https://hncii.org/room-tariff) supplies the Mumbai OPD column. The separately listed MCGM category is excluded.
 - [Apollo Diagnostics city table](https://apollodiagnostics.in/tests/complete-blood-count-cbc) supplies CBC rates for Delhi, Mumbai, Bangalore, Chennai and Hyderabad. The general page headline price is excluded.
 - Dr Lal PathLabs supplies the independent listings for [Mumbai CBC](https://www.lalpathlabs.com/test/pathology/complete-blood-count/mumbai), [Hyderabad CBC](https://www.lalpathlabs.com/test/pathology/complete-blood-count/hyderabad) and [Mumbai HbA1c](https://www.lalpathlabs.com/test/pathology/hba1c/mumbai).
+
+
+### Additional assistance sources
+
+- [NIMHANS patient welfare schemes](https://www.nimhans.ac.in/welfare-schemes) describes levy exemptions in its welfare guidance. The next step is a Patient Welfare assessment for the exact charges.
+- [Rajiv Gandhi Government General Hospital insurance guidance](https://mmc.tn.gov.in/en/teaching-hospitals/rgggh/insurance/) describes CMCHIS cashless treatment at empanelled hospitals. Treat eligibility and the exact campus and package as questions for the scheme desk.
+- The candidate backend verified the wording on both sites. On a hosted backend without those entries, FairBill labels live verification as unavailable and links the official page. The hospital or scheme decides eligibility.

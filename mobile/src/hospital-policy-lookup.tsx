@@ -39,15 +39,17 @@ export function PolicyCompletionNotice() {
   return <SuccessPopup notice={notice} topInset={top} />;
 }
 
-type LookupProps = { scope: PolicyScope; task?: PolicyTask; onRefreshCase: () => void; onFollowUp?: () => void };
+type LookupProps = { scope: PolicyScope; task?: PolicyTask; onRefreshCase: () => void; onFollowUp?: () => void; directorySource?: { url: string; title: string } };
 
-export function HospitalPolicyLookup({ scope, task, hospital, onRefreshCase, onFollowUp }: LookupProps & { hospital: string }) {
+export function HospitalPolicyLookup({ scope, task, hospital, onRefreshCase, onFollowUp, directorySource }: LookupProps & { hospital: string }) {
   const { ui } = useFairBillTheme();
   const advanced = useAdvancedReview();
   const [error, setError] = useState('');
   const current = task?.hospital === hospital ? task : undefined;
   const result = current?.phase === 'result' ? current.result : undefined;
   const busy = task?.phase === 'checking';
+  const officialLink = result?.source
+    ?? (result?.status === 'unsupported' ? directorySource : undefined);
 
   function check() {
     if (getOwner() !== scope.owner) return;
@@ -69,11 +71,11 @@ export function HospitalPolicyLookup({ scope, task, hospital, onRefreshCase, onF
   return <View style={ui.stack}>
     {result && current && <Card>
       <View accessibilityLiveRegion="polite" style={ui.stack}>
-        <Badge tone={result.status === 'verified' ? 'green' : 'amber'}>{policyTaskStatus(current)}</Badge>
+        <Badge tone={result.status === 'verified' ? 'green' : 'amber'}>{result.status === 'unsupported' && directorySource ? 'Official link available' : policyTaskStatus(current)}</Badge>
         {result.source && <SectionHeader>{result.source.hospital}</SectionHeader>}
         {result.status === 'verified' && result.source && result.excerpt && <>
           <Text style={ui.body}>{result.source.next_step}</Text>
-          <Text style={ui.small}>The hospital determines eligibility.</Text>
+          <Text style={ui.small}>Confirm eligibility with the hospital or scheme.</Text>
           {advanced && <>
             <Text selectable style={ui.body}>“{result.excerpt}”</Text>
             <Text style={ui.small}>{result.source.title} · {result.source.section}</Text>
@@ -81,15 +83,17 @@ export function HospitalPolicyLookup({ scope, task, hospital, onRefreshCase, onF
         </>}
         {result.status === 'failed' && <Text style={ui.body}>Try again or open the registered page directly.</Text>}
         {result.status === 'stale' && <Text style={ui.body}>Open the hospital page for the latest wording.</Text>}
-        {result.status === 'unsupported' && <Text style={ui.body}>Ask billing or medical social work about the hospital’s assistance process.</Text>}
+        {result.status === 'unsupported' && <Text style={ui.body}>{directorySource
+          ? 'Live verification is unavailable for this hospital. Open the published guidance and check with its assistance desk.'
+          : 'Ask billing or medical social work about the hospital’s assistance process.'}</Text>}
         {result.source && <Text style={ui.small}>Checked {new Date(result.checked_at).toLocaleString('en-IN')}</Text>}
       </View>
       {result.status === 'verified' && onFollowUp && <Button label="Plan a follow-up" icon="check-square" tone="light"
         onPress={onFollowUp} />}
-      {result.source && <Button label="Open official hospital page" icon="external-link" tone="ghost" onPress={() => {
-        const source = result.source;
-        if (source) void Linking.openURL(source.url).catch(() => setError('Could not open the hospital page.'));
+      {officialLink && <Button label="Open official hospital page" icon="external-link" tone="ghost" onPress={() => {
+        void Linking.openURL(officialLink.url).catch(() => setError('Could not open the hospital page.'));
       }} />}
+      {!!error && <Message text={error} onClose={() => setError('')} />}
     </Card>}
     <Card>
       <SectionHeader>Hospital policy check</SectionHeader>
@@ -104,7 +108,6 @@ export function HospitalPolicyLookup({ scope, task, hospital, onRefreshCase, onF
       </> : <Button label={current?.phase === 'retry' ? 'Retry policy check' : result ? 'Check official page again' : 'Check official page'}
       icon="search" onPress={check} />}
       {current?.phase === 'retry' && <Message text="The check could not finish. Check your connection and try again." />}
-      {!!error && <Message text={error} onClose={() => setError('')} />}
     </Card>
   </View>;
 }

@@ -380,7 +380,7 @@ export default function Home() {
               icon="file-text" disabled={!!busy} onPress={() => chooseCapture('paste')} />
           </View>
           {cloudBuild && <View style={styles.linkGroup}>
-            <CaseLink title="Enter charges manually" label="Enter charges manually" detail="Check the total on this device"
+            <CaseLink title="Review on this device" label="Review on this device" detail="Use a photo or enter charges manually"
               icon="receipt" disabled={!!busy} onPress={() => setGuest(true)} />
           </View>}
         </View>}

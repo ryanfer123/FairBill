@@ -37,8 +37,8 @@ function paise(rupees: string, fraction = '') {
   return Number(rupees.replaceAll(',', '')) * 100 + Number(fraction.padEnd(2, '0'));
 }
 
-function inspect(text: string | null) {
-  const rows: string[] = [];
+export function inspectInvoicePhoto(text: string | null) {
+  const rows: { description: string; units: number; unitPrice: number; amount: number }[] = [];
   const totals: number[] = [];
   const lines = (text ?? '').split('\n');
   const currencies = lines.flatMap(line => printedCurrency.exec(line.trim())?.[1] ?? []);
@@ -65,7 +65,7 @@ function inspect(text: string | null) {
       if (!hasCurrency && (!rupeeMark.test(row[3]) || !rupeeMark.test(row[6]))) continue;
       const rate = paise(row[4], row[5]);
       const listed = paise(row[7], row[8]);
-      rows.push(JSON.stringify([row[1].toLowerCase(), Number(row[2]), rate, listed]));
+      rows.push({ description: row[1], units: Number(row[2]), unitPrice: rate, amount: listed });
       sum += listed;
     }
   }
@@ -73,18 +73,21 @@ function inspect(text: string | null) {
 }
 
 export function needsDetailedInvoiceRead(standard: string | null) {
-  return !inspect(standard).reconciled;
+  return !inspectInvoicePhoto(standard).reconciled;
 }
 
 export function chooseInvoiceText(standard: string | null, proposed: string | null) {
   if (!proposed) return standard;
-  const original = inspect(standard);
-  const candidate = inspect(proposed);
+  const original = inspectInvoicePhoto(standard);
+  const candidate = inspectInvoicePhoto(proposed);
+  const signature = (row: typeof original.rows[number]) =>
+    JSON.stringify([row.description.toLowerCase(), row.units, row.unitPrice, row.amount]);
   if (candidate.rows.length <= original.rows.length) return standard;
   if (original.totals.length && candidate.totals.join() !== original.totals.join()) return standard;
+  const candidates = candidate.rows.map(signature);
   let previous = -1;
   for (const row of original.rows) {
-    previous = candidate.rows.indexOf(row, previous + 1);
+    previous = candidates.indexOf(signature(row), previous + 1);
     if (previous === -1) return standard;
   }
   return candidate.reconciled ? proposed : standard;
