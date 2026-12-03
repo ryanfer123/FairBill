@@ -77,6 +77,7 @@ export default function CaseScreen() {
   const [reportLinks, setReportLinks] = useState(false);
   const [followUps, setFollowUps] = useState(false);
   const [outreachConsent, setOutreachConsent] = useState(false);
+  const [canSendEmail, setCanSendEmail] = useState(false);
   const [busy, setBusy] = useState('');
   const packetSuccess = useSuccessPopup();
   const working = useRef(false);
@@ -143,6 +144,7 @@ export default function CaseScreen() {
       setReportLinks(backend.reportLinks === true);
       setFollowUps(backend.followUps === true);
       setOutreachConsent(backend.outreachConsent === true);
+      setCanSendEmail(snapshot.email_delivery_available === true);
       setData(snapshot);
     } catch (cause) { setError((cause as Error).message); }
   }, [id]);
@@ -699,6 +701,16 @@ export default function CaseScreen() {
           if (cause instanceof ApiError && cause.status === 409) await refresh();
           throw cause;
         }
+      } : undefined}
+      emailStatus={action === 'letter' && draft ? data.email_deliveries?.[`${draft.revision}:${draft.hash}`]?.status : undefined}
+      onSendApprovedEmail={live && canSendEmail && action === 'letter' && draft ? async (expected, recipient) => {
+        const delivery = await request<NonNullable<Case['email_deliveries']>[string]>(`/cases/${id}/deliveries/email`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'letter', revision: expected.revision, hash: expected.hash, recipient, confirmed: true }),
+        });
+        setData(current => current?.id === id ? { ...current, email_deliveries: {
+          ...current.email_deliveries, [`${delivery.revision}:${delivery.hash}`]: delivery,
+        } } : current);
       } : undefined}
       onPreview={live && canAct ? () => void previewPacket() : undefined}
       onFollowUp={live && followUps ? () => setOverlay({ type: 'follow-ups', initialTitle: 'Check back with hospital billing' }) : undefined}

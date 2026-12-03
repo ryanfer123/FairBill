@@ -94,10 +94,12 @@ function Transcript({ draft, receipt }: { draft: Draft; receipt: Receipt }) {
   </View>;
 }
 
-export function Outreach({ action, draft, receipt, approved, busy, error, live = false, animateDraft = false, onDismissError, onClose, onApprove, onAuthorize, onWithdrawApproval, onSimulate, onEdit, onPreview, onFollowUp, onLetter }:
+export function Outreach({ action, draft, receipt, approved, busy, error, live = false, animateDraft = false, onDismissError, onClose, onApprove, onAuthorize, onSendApprovedEmail, emailStatus, onWithdrawApproval, onSimulate, onEdit, onPreview, onFollowUp, onLetter }:
   { action: Action; draft?: Draft; receipt?: Receipt; approved: boolean; busy: string; error: string; live?: boolean; animateDraft?: boolean;
     onDismissError: () => void; onClose: () => void; onApprove: () => void;
     onAuthorize?: (draft: Draft) => Promise<void>; onWithdrawApproval?: () => void;
+    onSendApprovedEmail?: (draft: Draft, recipient: string) => Promise<void>;
+    emailStatus?: 'sending' | 'accepted' | 'rejected' | 'unknown';
     onPreview?: () => void; onFollowUp?: () => void; onLetter?: () => void;
     onSimulate: (step: SimulationStep) => void; onEdit?: (text: string) => Promise<void> }) {
   const { ui } = useFairBillTheme();
@@ -119,6 +121,12 @@ export function Outreach({ action, draft, receipt, approved, busy, error, live =
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const campus = city ? hospitalDirectory[city].find(item => item.id === hospital) : undefined;
   const contact = campus ? hospitalOutreach[campus.id]?.[call ? 'phone' : 'email'] : undefined;
+  const emailMessage = emailStatus ? {
+    sending: 'Checking the email request.',
+    accepted: 'The email provider accepted this message.',
+    rejected: 'The email provider rejected this message.',
+    unknown: 'Email status is unknown. Check before sending another copy.',
+  }[emailStatus] : undefined;
   const activeCall = call && !!receipt;
   const pending = receipt?.state === 'awaiting_identity';
   const complete = receipt?.state === 'completed';
@@ -172,6 +180,22 @@ export function Outreach({ action, draft, receipt, approved, busy, error, live =
     }
   }
 
+  async function sendApprovedEmail() {
+    if (call || !confirmation || openingApp.current || busy || emailStatus || !onSendApprovedEmail) return;
+    openingApp.current = true;
+    setOpening(true);
+    setHandoffError('');
+    try {
+      await onSendApprovedEmail(confirmation.draft, confirmation.target);
+      if (mounted.current) setConfirmation(undefined);
+    } catch (cause) {
+      if (mounted.current) setHandoffError((cause as Error).message);
+    } finally {
+      openingApp.current = false;
+      if (mounted.current) setOpening(false);
+    }
+  }
+
   const title = confirmation ? call ? 'Confirm phone number' : 'Confirm email draft'
     : call ? live ? 'Billing call script' : 'Three-way call plan' : 'Clarification letter';
   return <Sheet title={title} onClose={() => {
@@ -184,6 +208,7 @@ export function Outreach({ action, draft, receipt, approved, busy, error, live =
       {!live && <Badge tone="amber">Simulated outreach</Badge>}
       {error ? <Message text={error} onClose={onDismissError} /> : null}
       {handoffError ? <Message text={handoffError} onClose={() => setHandoffError('')} /> : null}
+      {emailMessage && <Text style={ui.body} accessibilityLiveRegion="polite">{emailMessage}</Text>}
       {confirmation ? <>
         <Card tone="tonal">
           <SectionHeader>{call ? 'Number to open in Phone' : 'Address to open in Mail'}</SectionHeader>
@@ -274,7 +299,10 @@ export function Outreach({ action, draft, receipt, approved, busy, error, live =
     {draft && !terminal && <ActionBar>
       {confirmation ? <>
         <Button label={call ? 'Confirm and open Phone' : 'Confirm and open Mail'} icon={call ? 'phone' : 'mail'}
-          busy={opening} disabled={!!busy || opening} onPress={() => void openPhoneApp()} />
+          busy={opening} disabled={!!busy || opening || emailStatus === 'accepted' || emailStatus === 'unknown' || emailStatus === 'sending'}
+          onPress={() => void openPhoneApp()} />
+        {!call && onSendApprovedEmail && !emailStatus && <Button label="Send approved email"
+          icon="send" tone="light" busy={opening} disabled={!!busy || opening} onPress={() => void sendApprovedEmail()} />}
         <Button label="Back to draft" tone="ghost" disabled={opening} onPress={() => { setConfirmation(undefined); setHandoffError(''); }} />
       </> : editing ? <>
         <Button label="Save letter edits" icon="check" busy={busy === 'edit-letter'}

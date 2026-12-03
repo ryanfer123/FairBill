@@ -122,3 +122,12 @@ Samsung SM-S942B ran in-place QA updates with the existing FairBill 3.1.9 packag
 - Simple showed the next step and hospital source. Advanced also showed the official excerpt and section. The result survived navigating to Settings and reopening the case. Next steps showed the on-device model selecting the ACTREC policy action in both views.
 - The follow-up build showed a completion popup after the verified answer, reopened the result above the hospital picker and saved a dated assistance follow-up on the fictional case. Back returned to the policy result. Restored the original Simple preference.
 - TypeScript, 72 mobile tests and 204 backend tests passed. The backend suite skipped 15 tests. Device checks used the existing hosted service with a fictional document and kept the installed sign-in. OS notification delivery and task recovery after a full process restart are outside this app-session workflow.
+
+## Guest photo and expanded assistance sources
+
+The Samsung SM-S942B used a same-signer in-place FairBill 3.1.9 QA update with the existing Android resources and hosted configuration.
+
+- Selected a fictional JPEG from Downloads and confirmed three OCR lines against the source preview. The ledger showed ₹400 in charges, ₹450 printed and a ₹50 difference. Gemma chose the printed-total check given the total and matching-line options. The fictional charges transferred only after the account consent checkbox and action.
+- The revised charge rows kept the amount and edit controls beside the charge. Changed the fictional consultation from ₹100 to ₹110 in the inline editor before confirming any change. A cover-sheet image with no charges still displayed the original with manual entry. These checks used the signed-in entry to the same device-only review component. Signed-out launch and a physical camera scan through the guest entry still need their own run.
+- NIMHANS and Rajiv Gandhi Government General Hospital appeared in the installed app. The live service returned its unavailable state for the new entries and the app offered the correct official link. In Chrome on the same Samsung, an isolated local candidate API fetched and verified the real wording from both public sites. No backend deployment was needed for the isolated test.
+- The controlled email adapter passed tests for exact text and recipient, duplicate requests, ownership, withdrawn approval and an uncertain provider response using a fake transport. The pilot remains disabled. Live email delivery and voice or transcript capture were not part of the device check.

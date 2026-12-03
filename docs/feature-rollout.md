@@ -69,8 +69,8 @@ The comparison follows the [BetterBill feature map](https://github.com/matmanna/
 | --- | --- |
 | Bill intake, line confirmation and evidence | Android supports photo, PDF and text intake with editable lines and a care-not-received flag. Deterministic checks cover duplicate orders, quantity evidence, missing itemisation, bill arithmetic and insurer balance. |
 | Published prices and help paying | Published rate and medicine comparisons use supported Indian sources. The policy lookup shows a verified source for a registered campus. Reopening shows the result first and can start a dated follow-up on the case. Verified lookups can show an in-app completion popup. The check and popup use the active app session. |
-| Action, timeline and PDF | FairBill drafts billing questions, gates the device handoff on exact approval and tracks patient-confirmed follow-up outcomes. Patients can export a redacted PDF. Automated delivery, a live voice advocate and call transcripts require provider and consent decisions. |
-| Private report links, guest review and web | FairBill has revocable report links, device-only manual review with an explicit account transfer, and a web patient portal. Public report links and the web portal still have separate staging and release checks. Guest photo audit is pending. |
+| Action, timeline and PDF | FairBill drafts billing questions, gates the device handoff on exact approval and tracks patient-confirmed follow-up outcomes. Patients can export a redacted PDF. Automated email has a controlled, disabled-by-default Resend pilot. Live voice and transcripts await a team telephony account, consent flow and test destinations. |
+| Private report links, guest review and web | FairBill has revocable report links, device-only manual review with an explicit account transfer, and a web patient portal. Guest photo review reads supported tables locally and keeps the original visible for corrections. Public report links and the web portal still have separate staging and release checks. |
 | Employer and payment workflows | Group review, bulk checkout and verified-savings fees require product and consent decisions before implementation. |
 
 ## Report sharing release gate
@@ -93,7 +93,7 @@ Before enabling sharing, verify the migration and end-to-end flow on isolated Su
 
 ## On-device ledger
 
-The sign-in and Summary screens offer manual device-only review. Store up to 15 entered charges and an optional printed total in device secure storage. FairBill calculates totals in paise. The on-device flow does not scan files or call the assistance service. A signed-in patient can explicitly transfer those values when the API advertises `guest-adoption`.
+The sign-in and Summary screens offer manual device-only review. Store up to 15 entered charges and an optional printed total in device secure storage. FairBill calculates totals in paise. On supported Android devices, the guest flow reads a local camera scan or a selected JPEG or PNG. The applicant confirms all visible charges in rupees and can edit rows beside the photo. When the table cannot be filled in safely, the photo stays visible for manual entry. Only confirmed charge values and the printed total enter the ledger. The guest flow does not call the assistance service. A signed-in patient can explicitly transfer those values when the API advertises `guest-adoption`.
 
 A transfer is bound to its target account before upload. If the response is ambiguous, retry from the same account. The server returns the same private case for the same ledger. FairBill removes the local copy after receiving the saved case. The patient must review the imported lines against the original bill before confirming them.
 
@@ -110,6 +110,12 @@ Local Chromium verification used two fictional accounts behind an isolated auth 
 The hosted app validates the destination locally. On a backend that advertises `outreach-consent`, opening the device email app or dialer requires an explicit handoff tied to the current revision and approved draft hash. The patient can withdraw that approval before opening the external app. The case timeline records the patient's authorisation or withdrawal. The destination and delivery result stay out of that request, and the patient places the call or sends the letter from their own app.
 
 Before connecting any delivery provider, approve sender and caller identities, test with controlled destinations, bind each approved action to the exact wording and verified recipient, and define cancellation, consent withdrawals, audit access and provider receipt handling. Obtain a separate decision on processing patient records with any external model or call provider.
+
+### Controlled email pilot
+
+The email control appears only for an explicitly enrolled case and uses the existing approval of the exact text. Selecting the email recipient and pressing Send approved email is a separate confirmation. FairBill records one attempt for the approved draft. An ambiguous provider response remains unknown and does not trigger a resend. Provider acceptance confirms submission to the provider.
+
+To start a staging pilot, set `FAIRBILL_APPROVED_EMAIL=1`, `FAIRBILL_RESEND_API_KEY`, `FAIRBILL_EMAIL_FROM`, `FAIRBILL_EMAIL_CASE_ALLOWLIST`, and `FAIRBILL_EMAIL_RECIPIENT_ALLOWLIST` in the staging backend. The allowlists are comma separated. Use a verified sender domain, a fictional case and a team test inbox. Verify arrival in that inbox before enabling any broader rollout. Keep the key in server configuration. [Resend sender and domain setup](https://resend.com/docs/dashboard/domains/introduction)
 
 ## Pilot decisions
 

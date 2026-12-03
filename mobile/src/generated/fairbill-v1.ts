@@ -159,6 +159,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cases/{case_id}/deliveries/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Approved Email */
+        post: operations["send_approved_email_cases__case_id__deliveries_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cases/{case_id}/documents/file": {
         parameters: {
             query?: never;
@@ -776,6 +793,15 @@ export interface components {
             drafts: {
                 [key: string]: components["schemas"]["Draft"];
             };
+            /** Email Deliveries */
+            email_deliveries?: {
+                [key: string]: components["schemas"]["EmailDelivery"];
+            };
+            /**
+             * Email Delivery Available
+             * @default false
+             */
+            email_delivery_available: boolean;
             /** Findings */
             findings: components["schemas"]["Flag"][];
             /** Follow Ups */
@@ -947,6 +973,28 @@ export interface components {
             /** Revision */
             revision: number;
             row: components["schemas"]["ObservedRow"];
+        };
+        /** EmailDelivery */
+        EmailDelivery: {
+            /** Hash */
+            hash: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Revision */
+            revision: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "sending" | "accepted" | "rejected" | "unknown";
         };
         /** Error */
         Error: {
@@ -1511,6 +1559,26 @@ export interface components {
             };
             /** Unresolved Deduction */
             unresolved_deduction: number | null;
+        };
+        /** SendApprovedEmail */
+        SendApprovedEmail: {
+            /**
+             * Action
+             * @default letter
+             * @constant
+             */
+            action: "letter";
+            /**
+             * Confirmed
+             * @constant
+             */
+            confirmed: true;
+            /** Hash */
+            hash: string;
+            /** Recipient */
+            recipient: string;
+            /** Revision */
+            revision: number;
         };
         /** Simulate */
         Simulate: {
@@ -2782,6 +2850,115 @@ export interface operations {
                 };
             };
             /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    send_approved_email_cases__case_id__deliveries_email_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-FairBill-Invite"?: string | null;
+            };
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendApprovedEmail"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailDelivery"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;

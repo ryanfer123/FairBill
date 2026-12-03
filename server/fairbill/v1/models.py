@@ -139,6 +139,27 @@ class HandoffInput(ApprovalInput):
         return value
 
 
+class SendApprovedEmail(ApprovalInput):
+    action: Literal["letter"] = "letter"
+    recipient: str = Field(min_length=3, max_length=254)
+    confirmed: Literal[True]
+
+    @field_validator("confirmed", mode="before")
+    @classmethod
+    def exact_confirmation(cls, value):
+        if value is not True:
+            raise ValueError("Confirm the recipient and approve sending.")
+        return value
+
+
+class EmailDelivery(BaseModel):
+    id: UUID
+    revision: int
+    hash: Hash
+    started_at: datetime
+    status: Literal["sending", "accepted", "rejected", "unknown"]
+
+
 class Simulate(ApprovalInput):
     step: Literal["start", "identity", "identity_failed", "activate", "finish"] = "start"
 
@@ -343,6 +364,8 @@ class Case(BaseModel):
     drafts: dict[Action, Draft]
     approvals: dict[Action, Approval]
     receipts: dict[str, Receipt]
+    email_delivery_available: bool = False
+    email_deliveries: dict[str, EmailDelivery] = Field(default_factory=dict)
     draft_history: list[Draft] = []
 
 

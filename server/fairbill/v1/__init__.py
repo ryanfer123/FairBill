@@ -28,7 +28,7 @@ from ..price_lookup import PriceLookup, PriceLookupInput, lookup_prices
 from ..rules import run_rules
 from ..sample import fixtures
 from . import models as m
-from . import cloud, follow_ups, guest_review, report_links, store
+from . import cloud, email_delivery, follow_ups, guest_review, report_links, store
 from .middleware import RequestContext, error, profile, route_error
 from .operations import add_draft_version, document, edit_draft, for_local, invalidate, is_live_case, make_case, simulated
 
@@ -134,6 +134,8 @@ def health(response: Response):
         return JSONResponse(health_result, status_code=503)
     if current == "hosted":
         features = ["india-review", "india-price-checks", "auto-price-lookup", "policy-lookup", "follow-ups", "guest-adoption", "outreach-consent"]
+        if email_delivery.config():
+            features.append("approved-email")
         if report_links.enabled():
             features.append("report-links")
         response.headers["X-FairBill-Features"] = ", ".join(features)
@@ -167,7 +169,15 @@ def list_cases(owner: Owner, after: Annotated[str, Query(max_length=36)] = "",
 
 @app.get("/cases/{case_id}", response_model=m.Case)
 def get_case(case_id: str, owner: Owner):
-    return store.get(owner, case_id)
+    case = store.get(owner, case_id)
+    if case.get("email_deliveries"):
+        case = {**case, "email_deliveries": {
+            key: email_delivery.public_status(item) for key, item in case["email_deliveries"].items()
+        }}
+    settings = email_delivery.config()
+    if settings and case_id in settings.cases and not case["sample"]:
+        return {**case, "email_delivery_available": True}
+    return case
 
 
 @app.delete("/cases/{case_id}", status_code=204, response_class=Response)
@@ -605,6 +615,15 @@ def authorize_handoff(case_id: str, data: m.HandoffInput, owner: Owner, key: Key
     current = store.get(owner, case_id)
     require_handoff_approval(current, data)
     return current
+
+
+@app.post("/cases/{case_id}/deliveries/email", response_model=m.EmailDelivery)
+def send_approved_email(case_id: str, data: m.SendApprovedEmail, owner: Owner):
+    for_local()
+    settings = email_delivery.config()
+    if settings is None:
+        raise HTTPException(404, "Automated email is disabled.")
+    return email_delivery.send(owner, case_id, data, settings)
 
 
 @app.post("/cases/{case_id}/simulations", response_model=m.Case)

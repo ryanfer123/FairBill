@@ -116,6 +116,8 @@ export interface Case {
   drafts: Partial<Record<Action, Draft>>;
   approvals: Partial<Record<Action, Draft>>;
   receipts: Record<string, Receipt>;
+  email_delivery_available?: boolean;
+  email_deliveries?: Record<string, V1['EmailDelivery']>;
 }
 
 const hostedApi: string | undefined = Constants.expoConfig?.extra?.fairbillHostedApi;
