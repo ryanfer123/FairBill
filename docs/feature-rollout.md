@@ -61,6 +61,18 @@ Verified in the installed Android app on the Samsung with the approved fictional
 | Payments or success fees | Not shipped | Define what counts as verified savings, how consent and disputes work, and the financial obligations before choosing a payment provider. |
 
 
+## BetterBill feature comparison
+
+The comparison follows the [BetterBill feature map](https://github.com/matmanna/betterbill#feature-map). FairBill uses Indian hospital tariffs, medicine references, insurer documents and scheme guidance.
+
+| Workflow | FairBill status |
+| --- | --- |
+| Bill intake, line confirmation and evidence | Android supports photo, PDF and text intake with editable lines and a care-not-received flag. Deterministic checks cover duplicate orders, quantity evidence, missing itemisation, bill arithmetic and insurer balance. |
+| Published prices and help paying | Published rate and medicine comparisons use supported Indian sources. The policy lookup shows a verified source for a registered campus. Reopening shows the result first and can start a dated follow-up on the case. Verified lookups can show an in-app completion popup. The check and popup use the active app session. |
+| Action, timeline and PDF | FairBill drafts billing questions, gates the device handoff on exact approval and tracks patient-confirmed follow-up outcomes. Patients can export a redacted PDF. Automated delivery, a live voice advocate and call transcripts require provider and consent decisions. |
+| Private report links, guest review and web | FairBill has revocable report links, device-only manual review with an explicit account transfer, and a web patient portal. Public report links and the web portal still have separate staging and release checks. Guest photo audit is pending. |
+| Employer and payment workflows | Group review, bulk checkout and verified-savings fees require product and consent decisions before implementation. |
+
 ## Report sharing release gate
 
 Sharing is disabled unless the API is explicitly started with `FAIRBILL_REPORT_SHARING=1`. The Android screen appears only when the hosted API advertises `report-links`. The existing local PDF export is available independently.

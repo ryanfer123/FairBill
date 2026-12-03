@@ -1,9 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { AppState, Linking, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, request } from './api';
 import { accountUser, listenAccount } from './cloud-auth';
 import { hospitalPolicyTasks, policyTaskStatus, type PolicyResult, type PolicyScope, type PolicyTask } from './policy-lookup-tasks';
 import { useAdvancedReview } from './review-display';
+import { SuccessPopup, useSuccessPopup } from './success-popup';
 import { useFairBillTheme } from './theme';
 import { Badge, Button, Card, Message, SectionHeader } from './ui';
 
@@ -26,9 +28,20 @@ export function useHospitalPolicyLookup(caseId: string, revision?: number) {
   return { scope, task };
 }
 
-type LookupProps = { scope: PolicyScope; task?: PolicyTask; onRefreshCase: () => void };
+export function PolicyCompletionNotice() {
+  const { top } = useSafeAreaInsets();
+  const { notice, show } = useSuccessPopup();
+  useEffect(() => hospitalPolicyTasks.subscribeVerified(scope => {
+    if (AppState.currentState === 'active' && scope.owner === getOwner()) {
+      show('Hospital policy checked');
+    }
+  }), [show]);
+  return <SuccessPopup notice={notice} topInset={top} />;
+}
 
-export function HospitalPolicyLookup({ scope, task, hospital, onRefreshCase }: LookupProps & { hospital: string }) {
+type LookupProps = { scope: PolicyScope; task?: PolicyTask; onRefreshCase: () => void; onFollowUp?: () => void };
+
+export function HospitalPolicyLookup({ scope, task, hospital, onRefreshCase, onFollowUp }: LookupProps & { hospital: string }) {
   const { ui } = useFairBillTheme();
   const advanced = useAdvancedReview();
   const [error, setError] = useState('');
@@ -54,21 +67,6 @@ export function HospitalPolicyLookup({ scope, task, hospital, onRefreshCase }: L
   }
 
   return <View style={ui.stack}>
-    <Card>
-      <SectionHeader>Hospital policy check</SectionHeader>
-      {advanced && <Text style={ui.small}>FairBill checks the hospital’s public page. Your bill and personal details stay private.</Text>}
-      {current?.phase === 'refresh' ? <>
-        <Text accessibilityLiveRegion="polite" style={ui.body}>The case changed during the check. Reload it before trying again.</Text>
-        <Button label="Reload case" icon="refresh-cw" onPress={onRefreshCase} />
-      </> : busy ? <>
-        <Text accessibilityLiveRegion="polite" style={ui.label}>{current ? 'Checking this hospital' : 'Checking another campus for this case'}</Text>
-        <Text style={ui.small}>You can close this screen and come back to the case for the result.</Text>
-        <Button label="Cancel policy check" tone="ghost" onPress={() => hospitalPolicyTasks.cancel(scope)} />
-      </> : <Button label={current?.phase === 'retry' ? 'Retry policy check' : result ? 'Check official page again' : 'Check official page'}
-      icon="search" onPress={check} />}
-      {current?.phase === 'retry' && <Message text="The check could not finish. Check your connection and try again." />}
-      {!!error && <Message text={error} onClose={() => setError('')} />}
-    </Card>
     {result && current && <Card>
       <View accessibilityLiveRegion="polite" style={ui.stack}>
         <Badge tone={result.status === 'verified' ? 'green' : 'amber'}>{policyTaskStatus(current)}</Badge>
@@ -86,10 +84,27 @@ export function HospitalPolicyLookup({ scope, task, hospital, onRefreshCase }: L
         {result.status === 'unsupported' && <Text style={ui.body}>Ask billing or medical social work about the hospital’s assistance process.</Text>}
         {result.source && <Text style={ui.small}>Checked {new Date(result.checked_at).toLocaleString('en-IN')}</Text>}
       </View>
+      {result.status === 'verified' && onFollowUp && <Button label="Plan a follow-up" icon="check-square" tone="light"
+        onPress={onFollowUp} />}
       {result.source && <Button label="Open official hospital page" icon="external-link" tone="ghost" onPress={() => {
         const source = result.source;
         if (source) void Linking.openURL(source.url).catch(() => setError('Could not open the hospital page.'));
       }} />}
     </Card>}
+    <Card>
+      <SectionHeader>Hospital policy check</SectionHeader>
+      {advanced && <Text style={ui.small}>FairBill checks the hospital’s public page. Your bill and personal details stay private.</Text>}
+      {current?.phase === 'refresh' ? <>
+        <Text accessibilityLiveRegion="polite" style={ui.body}>The case changed during the check. Reload it before trying again.</Text>
+        <Button label="Reload case" icon="refresh-cw" onPress={onRefreshCase} />
+      </> : busy ? <>
+        <Text accessibilityLiveRegion="polite" style={ui.label}>{current ? 'Checking this hospital' : 'Checking another campus for this case'}</Text>
+        <Text style={ui.small}>You can close this screen and come back to the case for the result.</Text>
+        <Button label="Cancel policy check" tone="ghost" onPress={() => hospitalPolicyTasks.cancel(scope)} />
+      </> : <Button label={current?.phase === 'retry' ? 'Retry policy check' : result ? 'Check official page again' : 'Check official page'}
+      icon="search" onPress={check} />}
+      {current?.phase === 'retry' && <Message text="The check could not finish. Check your connection and try again." />}
+      {!!error && <Message text={error} onClose={() => setError('')} />}
+    </Card>
   </View>;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeOut, ReduceMotion } from 'react-native-reanimated';
 import { AppIcon } from './icons';
@@ -18,17 +18,17 @@ export function useSuccessPopup() {
   }, [notice]);
   return {
     notice,
-    show: (text: string) => setNotice({ text }),
+    show: useCallback((text: string) => setNotice({ text }), []),
     clear: () => setNotice(undefined),
   };
 }
 
-export function SuccessPopup({ notice }: { notice?: Notice }) {
+export function SuccessPopup({ notice, topInset = 0 }: { notice?: Notice; topInset?: number }) {
   const { color, ui } = useFairBillTheme();
   const styles = useStyles();
   if (!notice) return null;
 
-  return <View pointerEvents="none" style={styles.anchor}>
+  return <View pointerEvents="none" style={[styles.anchor, { top: topInset + 10 }]}>
     <Animated.View entering={evidenceReveal} exiting={fadeOut} style={styles.popup}>
       <View style={styles.mark} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <AppIcon name="check" size={17} color={color.accentInk} />
@@ -39,7 +39,7 @@ export function SuccessPopup({ notice }: { notice?: Notice }) {
 }
 
 const useStyles = themedStyles(({ color }) => StyleSheet.create({
-  anchor: { position: 'absolute', zIndex: 10, top: 10, left: 16, right: 16, alignItems: 'center' },
+  anchor: { position: 'absolute', zIndex: 10, left: 16, right: 16, alignItems: 'center' },
   popup: { flexDirection: 'row', alignItems: 'center', minHeight: 50, gap: 10,
     paddingHorizontal: 12, paddingVertical: 8, maxWidth: 440, alignSelf: 'stretch',
     backgroundColor: color.card, borderColor: color.outline, borderWidth: 1.5,

@@ -12,6 +12,7 @@ const entryKey = ({ owner, caseId }: PolicyScope) => JSON.stringify([owner, case
 export function createPolicyLookupTasks() {
   const entries = new Map<string, Entry>();
   const listeners = new Set<() => void>();
+  const verifiedListeners = new Set<(scope: PolicyScope) => void>();
   const notify = () => listeners.forEach(listener => listener());
 
   function find(scope: PolicyScope) {
@@ -31,6 +32,10 @@ export function createPolicyLookupTasks() {
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
+    },
+    subscribeVerified(listener: (scope: PolicyScope) => void) {
+      verifiedListeners.add(listener);
+      return () => { verifiedListeners.delete(listener); };
     },
     get(scope: PolicyScope) { return find(scope)?.task; },
     invalidate(scope: PolicyScope) {
@@ -74,6 +79,9 @@ export function createPolicyLookupTasks() {
       if (entries.get(key) === entry && !entry.control.signal.aborted) {
         entry.task = { hospital, ...outcome };
         notify();
+        if (entries.get(key) === entry && outcome.phase === 'result' && outcome.result.status === 'verified') {
+          verifiedListeners.forEach(listener => listener(scope));
+        }
       }
     },
   };

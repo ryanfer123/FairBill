@@ -123,3 +123,25 @@ test('unavailable, changed and unreachable sources keep their distinct outcomes'
     assert.equal(policyTaskStatus(tasks.get(scope)), label);
   }
 });
+
+test('only a verified result for the current scope emits a completion notice', async () => {
+  const tasks = createPolicyLookupTasks();
+  const completed = [];
+  const unsubscribe = tasks.subscribeVerified(item => completed.push(item));
+  await tasks.start(scope, hospital, async () => response({ ...verified, status: 'stale' }));
+  await tasks.start(scope, hospital, async () => response({ ...verified, revision: 3 }));
+  assert.deepEqual(completed, []);
+
+  const reader = pendingRead();
+  const request = tasks.start(scope, hospital, reader.read);
+  tasks.cancel(scope);
+  reader.finish(response());
+  await request;
+  assert.deepEqual(completed, []);
+
+  await tasks.start(scope, hospital, async () => response());
+  assert.deepEqual(completed, [scope]);
+  unsubscribe();
+  await tasks.start({ ...scope, revision: 5 }, hospital, async () => response({ ...verified, revision: 5 }));
+  assert.deepEqual(completed, [scope]);
+});

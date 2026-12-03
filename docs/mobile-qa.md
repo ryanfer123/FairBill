@@ -113,3 +113,12 @@ The Samsung was used for navigation only in the case library. The preview expans
 - The loading screenshot was captured during a real PDF request. The screen kept the selected file and discard action visible. The duplicate fixture was rejected, the recovery action appeared, and the fictional case kept its two confirmed documents.
 - Next steps opened the saved unsent letter, prepared an unapproved billing call script, and opened the redacted PDF preview. Open, Save and Share actions were present. This pass stopped at preview with no contact or sharing.
 - The release build, TypeScript, 141 backend tests, 21 mobile tests and isolated PostgreSQL checks passed. Physical paper capture, iOS and the new loading screen with Android Reduce Motion were outside this pass.
+
+## Hospital policy and model ranking on Samsung
+
+Samsung SM-S942B ran in-place QA updates with the existing FairBill 3.1.9 package, matching signer, native resources and hosted configuration. The Gradle cache could not resolve the native build. The test APKs embedded the verified current JavaScript bundles into the existing native package. These APKs are for device checks.
+
+- Started a fictional bill through Paste text, confirmed the extracted charge and ran the bill review. Opened ACTREC assistance through More review tools, started the live lookup and left the sheet. Review showed the running check and then the verified result for the same case.
+- Simple showed the next step and hospital source. Advanced also showed the official excerpt and section. The result survived navigating to Settings and reopening the case. Next steps showed the on-device model selecting the ACTREC policy action in both views.
+- The follow-up build showed a completion popup after the verified answer, reopened the result above the hospital picker and saved a dated assistance follow-up on the fictional case. Back returned to the policy result. Restored the original Simple preference.
+- TypeScript, 72 mobile tests and 204 backend tests passed. The backend suite skipped 15 tests. Device checks used the existing hosted service with a fictional document and kept the installed sign-in. OS notification delivery and task recovery after a full process restart are outside this app-session workflow.

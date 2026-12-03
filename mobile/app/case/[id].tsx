@@ -54,7 +54,7 @@ type Overlay = { type: 'intake'; kind?: Kind; quote?: QuoteContinuation }
   | { type: 'price-lookup'; quote?: QuoteContinuation; quoteId?: string } | { type: 'review-tools' }
   | { type: 'hospital-source'; treatment: TreatmentSelection }
   | { type: 'india-review'; uin?: PolicyVersion; initial?: 'insurance' | ManualFallback; quote?: QuoteContinuation; quoteId?: string; fallback?: ManualFallback } | { type: 'india-aid' }
-  | { type: 'follow-ups'; initialTitle?: string } | { type: 'revision'; revision: History } | { type: 'action'; action: Action; animateDraft?: boolean } | { type: 'packet'; lines: string[]; revision: number };
+  | { type: 'follow-ups'; initialTitle?: string; fromAssistance?: boolean } | { type: 'revision'; revision: History } | { type: 'action'; action: Action; animateDraft?: boolean } | { type: 'packet'; lines: string[]; revision: number };
 type Tab = 'Review' | 'Evidence' | 'Timeline' | 'Act';
 const tabLabel: Record<Tab, string> = { Review: 'Review', Evidence: 'Evidence', Timeline: 'Timeline', Act: 'Next steps' };
 const caseID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -436,6 +436,11 @@ export default function CaseScreen() {
       item.result.revision === revision && item.key !== check.key)]);
   }
 
+  const planPolicyFollowUp = live && followUps ? () => setOverlay({
+    type: 'follow-ups',
+    initialTitle: 'Ask the hospital about financial assistance',
+    fromAssistance: true,
+  }) : undefined;
   const manageFollowUps = live && followUps && <Button label="Manage follow-ups" icon="receipt" tone="light" disabled={!!busy}
     onPress={() => setOverlay({ type: 'follow-ups' })} />;
   const suggestedSources = live && canAct && <SourceSuggestionCard data={data}
@@ -634,11 +639,12 @@ export default function CaseScreen() {
       </ScrollView>
     </Sheet>}
     {live && followUps && overlay?.type === 'follow-ups' &&
-      <FollowUps data={data} initialTitle={overlay.initialTitle} onUpdate={setData} onClose={close} />}
+      <FollowUps data={data} initialTitle={overlay.initialTitle} onUpdate={setData}
+        onClose={overlay.fromAssistance ? () => setOverlay({ type: 'assistance' }) : close} />}
     {live && overlay?.type === 'scheme-guide' && <CoverageGuide onClose={close}
       initialCity={overlay.city} initialHospital={overlay.hospital} />}
     {live && overlay?.type === 'hospital-source' && <AssistanceSources onClose={close} treatment={overlay.treatment}
-      lookup={assistanceLookup}
+      lookup={assistanceLookup} onPolicyFollowUp={planPolicyFollowUp}
       onCategoryReview={indiaReview ? () => setOverlay({ type: 'india-aid' }) : undefined} />}
     {overlay?.type === 'review-tools' && <ReviewTools onClose={close} tools={[
       ...(showAssistance ? [{ label: live ? 'Help with paying' : 'Check assistance', icon: 'heart' as const,
@@ -664,7 +670,7 @@ export default function CaseScreen() {
     {live && overlay?.type === 'india-aid' && <IndiaReview data={data} initial="aid"
       onClose={() => setOverlay({ type: 'assistance' })} />}
     {overlay?.type === 'assistance' && (live ? (policyLookup
-      ? <AssistanceSources onClose={close} lookup={assistanceLookup}
+      ? <AssistanceSources onClose={close} lookup={assistanceLookup} onPolicyFollowUp={planPolicyFollowUp}
         onCategoryReview={indiaReview ? () => setOverlay({ type: 'india-aid' }) : undefined} />
       : indiaReview ? <IndiaReview data={data} initial="aid" onClose={close} /> : <AssistanceSources onClose={close} />)
       : <Assistance caseId={id} revision={revision} onClose={close} />)}

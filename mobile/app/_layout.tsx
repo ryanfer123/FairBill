@@ -15,6 +15,7 @@ import { SignIn } from '../src/account';
 import { accountState, cloudBuild, listenAccount } from '../src/cloud-auth';
 import { fairBillThemes, FairBillThemeProvider } from '../src/theme';
 import { ModelSetup } from '../src/model-setup';
+import { PolicyCompletionNotice } from '../src/hospital-policy-lookup';
 import { fonts } from '../src/typography';
 import { clearDocumentCache } from '../src/document-cache';
 import { forgetDocumentPreview } from '../src/document-preview';
@@ -60,6 +61,7 @@ export default function Layout() {
               {!modelReady ? <ModelSetup onReady={() => setModelReady(true)} />
                 : cloudBuild && session !== 'signed-in' ? <SignIn restoring={session === 'loading'} />
                 : <Stack screenOptions={{ headerShown: false, animation: reduceMotion ? 'none' : 'fade', contentStyle: { backgroundColor } }} />}
+              {modelReady && cloudBuild && session === 'signed-in' && <PolicyCompletionNotice />}
             </ReviewDisplayProvider>
           </PaperProvider>
         </ThemeProvider>

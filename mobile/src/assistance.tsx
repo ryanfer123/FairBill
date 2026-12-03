@@ -1,6 +1,6 @@
 import { useFairBillTheme } from './theme';
 import { AppIcon } from './icons';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { hostedBuild, parseRupees, request, type AssistanceResult } from './api';
 import { accountUser } from './cloud-auth';
@@ -15,10 +15,11 @@ import { treatmentForPolicy, type TreatmentSelection } from './source-suggestion
 import type { PolicyScope, PolicyTask } from './policy-lookup-tasks';
 import { ActionBar, Badge, Button, Card, EmptyState, Input, Message, SectionHeader, Sheet } from './ui';
 
-export function AssistanceSources({ onClose, lookup, onCategoryReview, treatment }: {
+export function AssistanceSources({ onClose, lookup, onCategoryReview, onPolicyFollowUp, treatment }: {
   onClose: () => void;
   lookup?: { scope: PolicyScope; task?: PolicyTask; onRefreshCase: () => void };
   onCategoryReview?: () => void;
+  onPolicyFollowUp?: () => void;
   treatment?: TreatmentSelection;
 }) {
   const { ui } = useFairBillTheme();
@@ -29,9 +30,17 @@ export function AssistanceSources({ onClose, lookup, onCategoryReview, treatment
   const [hospital, setHospital] = useState(initialTreatment?.hospital ?? '');
   const [editingCity, setEditingCity] = useState(!city);
   const campus = city ? hospitalDirectory[city].find(item => item.id === hospital) : undefined;
+  const resumedHospital = useRef(lookup?.task?.hospital);
+  const openPolicyFirst = !!campus?.policyId && campus.policyId === resumedHospital.current &&
+    campus.policyId === lookup?.task?.hospital;
+  const policyPanel = lookup && campus?.policyId
+    ? <HospitalPolicyLookup key={`${lookup.scope.caseId}:${lookup.scope.revision}:${campus.policyId}`}
+        hospital={campus.policyId} {...lookup} onFollowUp={onPolicyFollowUp} />
+    : null;
   if (coverage) return <CoverageGuide initialCity={city} initialHospital={hospital} onClose={() => setCoverage(false)} />;
   return <Sheet title="Help with paying" onClose={onClose}>
     <ScrollView contentContainerStyle={ui.content}>
+      {openPolicyFirst && policyPanel}
       <Card tone="tonal">
         <View style={ui.between}>
           <View style={ui.grow}><SectionHeader>Hospital assistance</SectionHeader></View>
@@ -60,8 +69,7 @@ export function AssistanceSources({ onClose, lookup, onCategoryReview, treatment
         }} />
         {campus.categoryReview && onCategoryReview && <Button label="Review a Parel bill category" tone="ghost" onPress={onCategoryReview} />}
       </Card>}
-      {lookup && campus?.policyId && <HospitalPolicyLookup key={`${lookup.scope.caseId}:${lookup.scope.revision}:${campus.policyId}`}
-        hospital={campus.policyId} {...lookup} />}
+      {!openPolicyFirst && policyPanel}
       {error ? <Message text={error} onClose={() => setError('')} /> : null}
       <Card>
         <SectionHeader>Check government health cover</SectionHeader>
